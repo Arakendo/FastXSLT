@@ -675,6 +675,41 @@ Dynamic Boolean grammar and neighboring path families remain guarded. The
 [B07 review](../Campaigns/processor-edition-profile/evidence/b07-review-2026-10-23.md)
 records 527 selected exact and 2,504 ordinary exact, with all gates/WASM passing.
 
+B08 admits selected value-of Boolean conversion over named relative child paths,
+literal string/signed-i32 Boolean conversions, and finite numeric literals
+accepted by the existing shared XSLT 1.0 formatter. Shared selection, scalar
+evaluation and numeric formatting remain authoritative; broader conversion,
+arithmetic and path grammar remain guarded. The
+[B08 review](../Campaigns/processor-edition-profile/evidence/b08-review-2026-10-23.md)
+records 542 selected exact and 2,504 ordinary exact, with all gates/WASM passing.
+
+B09 adds signed-i32 comparisons, plain string equality/inequality and Boolean
+literal equality/inequality (optionally one not()) through shared scalar lowering.
+C01's shared folding repair preserves string operand types for equality before
+numeric coercion; ordinary numeric/mixed/ordered behavior remains unchanged.
+Selected exact is 569/3,173; ordinary remains 2,504. Wider selected expression
+grammar stays guarded. [B09 completion review](../Campaigns/processor-edition-profile/evidence/b09-completion-review-2026-10-23.md)
+records the repair, full dual replay and passing gates without changing defaults.
+
+B10 adds bounded Boolean-versus-plain-string/signed-i32 equality, numeric/string
+equality with signed-i32 numeric operands, and ordering between two plain strings
+through shared scalar lowering. The approved C01 repair makes numeric-string
+conversion trim XML S only, separately from expression-token handling; its original
+witness now passes normally. Selected **578/3,173**, ordinary **2,504 unchanged**.
+[B10 completion](../Campaigns/processor-edition-profile/evidence/b10-completion-review-2026-10-23.md)
+records full dual replays and passing gates/WASM. Mixed numeric/string ordering,
+compound expressions and wider selected grammar remain guarded.
+
+B11-S1 admits one literal string/signed-i32 `and`/`or` pair through shared
+short-circuit scalar evaluation. Selected **581/3,173**, ordinary **2,504 unchanged**.
+Number-function literal admission remains guarded. The approved
+[B11-C01 repair](../Campaigns/processor-edition-profile/evidence/b11-c01-repair-2026-10-24.md)
+restricts conversion whitespace to XML S without changing corpus totals.
+[B11-C02](../Campaigns/processor-edition-profile/evidence/b11-c02-number-double-blocker-2026-10-24.md)
+now records unrounded decimal-text output where double conversion is required.
+B11 pauses at 1/3 for bounded repair disposition; ordinary declared-version
+controls are not interpreted as selecting the strict legacy processor.
+
 Context-taking helpers that still use declaration-driven lowering accept only
 that processor qualification; a selected processor request fails explicitly
 before compilation or graph fallback. Preprocessing qualification alone does

@@ -1171,7 +1171,16 @@ fn processor_policy_path_syntax_failure_defers_only_in_legacy_forward_context() 
 
 #[test]
 fn processor_policy_path_deferral_does_not_reclassify_unsupported_expressions() {
-    for expression in [".5", "12", "1 + 2", "sum(item)", "item///name", "$missing"] {
+    // B08-S3 admits standalone finite numeric literals through shared lowering;
+    // exponent syntax and arithmetic still must not become deferred errors.
+    for expression in [
+        ".5e2",
+        "12 + 0",
+        "1 + 2",
+        "sum(item)",
+        "item///name",
+        "$missing",
+    ] {
         let sheet = document("urn:expression-guard", format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="2.0"><xsl:template match="never"><xsl:value-of select="{expression}"/></xsl:template></xsl:stylesheet>"#).as_bytes());
         let Err(StrictPreprocessingFailure::Compile(failure)) =
             compile(&sheet, Edition::Legacy, &mut InvocationControl::unbounded())

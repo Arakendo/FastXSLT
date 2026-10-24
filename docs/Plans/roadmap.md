@@ -13,8 +13,11 @@ copy. [B03 completed 3/3; B04 continuation approved](../Campaigns/processor-edit
 No R0 denominator change.
 
 Current operation: [autonomous bounded breadth](../Campaigns/processor-edition-profile/breadth-workflow.md),
-batch **B07**, now at 527/3,173 selected exact (+14) and 2,504/3,173 ordinary
-exact. Record each named blocker, scope, exclusions and stop condition before
+batch **B11**, [stopped 1/3 on number-function double conversion](../Campaigns/processor-edition-profile/evidence/b11-c02-number-double-blocker-2026-10-24.md).
+Selected **581/3,173 (+3)**; ordinary **2,504/3,173** unchanged. C01's whitespace
+repair is verified; remaining S2 preflight exposes decimal-text preservation
+instead of double rounding. No S2 admission, broader repair or S3 before disposition. Record each named
+blocker, scope, exclusions and stop condition before
 coding; eligible routine slices need no individual approval. Carry the live
 counter across sessions/commits/handoffs and return after three semantic slices
 or an earlier architectural, correctness, security, regression or scope trigger.

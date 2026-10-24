@@ -62,8 +62,29 @@ pub(super) fn value_with_leaf(
 ) -> Result<Option<BooleanExpression>, CompileFailure> {
     Ok(
         compile_with_leaf(expression, version, location, bindings, static_leaf)?
-            .or_else(|| constant_value(expression, version, location)),
+            .or_else(|| constant_value(expression, version, location))
+            .or_else(|| source_boolean_value(expression, version, location)),
     )
+}
+
+fn source_boolean_value(
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if expression.len() > 4096 || matches!(version, LocalVersion::ModernWitness(_)) {
+        return None;
+    }
+    let path = expression
+        .trim()
+        .strip_prefix("boolean(")?
+        .strip_suffix(')')?
+        .trim();
+    if !path.split('/').all(is_ascii_ncname) {
+        return None;
+    }
+    let (value, _) = parse(expression, location, version, 0, &|_| None)?;
+    matches!(value, BooleanExpression::NodeExists(_)).then_some(value)
 }
 
 #[cfg(test)]

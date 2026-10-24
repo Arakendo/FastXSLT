@@ -207,7 +207,7 @@ pub(crate) fn fold_xpath10_mixed_equality(expression: &str) -> Option<bool> {
             _ => return None,
         },
     };
-    let string = parse_xpath_number_literal(string).unwrap_or(f64::NAN);
+    let string = parse_xpath10_numeric_string(string).unwrap_or(f64::NAN);
     let comparison = compare_numbers(number, BooleanComparison::Equal, string);
     Some(comparison == equal)
 }
@@ -285,7 +285,10 @@ fn split_first_ordered_operator(expression: &str) -> Option<(&str, BooleanCompar
 
 fn xpath10_ordered_literal_operand(source: &str) -> Option<(f64, bool)> {
     if let Some(value) = parse_string_literal(source) {
-        Some((parse_xpath_number_literal(value).unwrap_or(f64::NAN), true))
+        Some((
+            parse_xpath10_numeric_string(value).unwrap_or(f64::NAN),
+            true,
+        ))
     } else if let Some(value) = parse_boolean_literal(source) {
         Some((if value { 1.0 } else { 0.0 }, true))
     } else {
@@ -336,7 +339,16 @@ fn parse_string_literal(source: &str) -> Option<&str> {
 }
 
 pub(crate) fn parse_xpath_number_literal(source: &str) -> Option<f64> {
-    let source = source.trim();
+    parse_number_lexical(source.trim())
+}
+
+// String conversion has XML S whitespace, not Rust's Unicode whitespace.
+// Keep it separate from expression-token trimming and Boolean string truth.
+fn parse_xpath10_numeric_string(source: &str) -> Option<f64> {
+    parse_number_lexical(source.trim_matches([' ', '\t', '\r', '\n']))
+}
+
+fn parse_number_lexical(source: &str) -> Option<f64> {
     let unsigned = source.strip_prefix('-').unwrap_or(source);
     if unsigned.is_empty() || unsigned.starts_with('+') {
         return None;
@@ -674,6 +686,58 @@ mod tests {
         }
         assert_eq!(fold_xpath10_mixed_equality("true()=false()"), None);
         assert_eq!(fold_xpath10_mixed_equality("true()=value"), None);
+    }
+
+    #[test]
+    fn xpath10_numeric_strings_trim_only_xml_whitespace() {
+        for (value, numeric) in [
+            ("1", true),
+            (" 001 ", true),
+            ("\t\r\n1\t\r\n", true),
+            ("\u{a0}1\u{a0}", false),
+            ("\u{2003}1", false),
+            ("1\u{85}", false),
+            ("\u{1680}1", false),
+            ("1\u{202f}", false),
+            ("", false),
+            (" \t", false),
+            ("+1", false),
+            ("1e0", false),
+            ("1 0", false),
+            ("NaN", false),
+            ("Infinity", false),
+            ("1.2.3", false),
+        ] {
+            for expression in [format!("1='{value}'"), format!("'{value}'=1")] {
+                assert_eq!(
+                    fold_xpath10_mixed_equality(&expression),
+                    Some(numeric),
+                    "{expression:?}"
+                );
+            }
+            assert_eq!(
+                fold_xpath10_mixed_equality(&format!("1!='{value}'")),
+                Some(!numeric)
+            );
+            assert_eq!(
+                fold_xpath10_ordered_literal_comparison(&format!("0<'{value}'")),
+                Some(numeric)
+            );
+            // Strings compared with booleans do not undergo numeric conversion.
+            assert_eq!(
+                fold_xpath10_mixed_equality(&format!("true()='{value}'")),
+                Some(!value.is_empty())
+            );
+        }
+        assert_eq!(
+            fold_xpath10_ordered_literal_comparison("'\u{a0}1'<'2'"),
+            Some(false)
+        );
+        assert_eq!(
+            fold_xpath10_chained_ordered_literal_comparison("0<'\u{a0}1'<1"),
+            Some(true)
+        );
+        assert_eq!(fold_xpath10_mixed_equality("-1=' \t-1\r\n'"), Some(true));
     }
 
     #[test]

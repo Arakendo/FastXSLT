@@ -116,6 +116,199 @@ not itself create a new promotion decision.
 
 ## Live batch register
 
+- Batch **B11**, maintainer approved B10 and continuation on 2026-10-24;
+  completed **1/3**. Start selected **578/3,173**, ordinary **2,504/3,173**.
+  S1 [closed](evidence/b11-s1-literal-boolean-pairs-2026-10-24.md): selected
+  **581 (+3)**, ordinary unchanged; gates/WASM pass. S2 preflight may start.
+  **B11-C01 closed** after [approved repair and unchanged replays](evidence/b11-c01-repair-2026-10-24.md).
+  **STOP: B11-C02**, S2's remaining precision preflight demonstrates unrounded
+  number-function output. No S2 admission/S3 or broader repair before review.
+  [Evidence](evidence/b11-c02-number-double-blocker-2026-10-24.md).
+  [Current review](evidence/b11-c02-review-2026-10-24.md) records verified C01
+  closure, final reports and the failing C02 witness. No S2 promotion/admission.
+  Repair is not a breadth slice. No-gain streak 0;
+  R0 remains closed 9/9. See [blocker](evidence/b11-c01-number-conversion-blocker-2026-10-24.md).
+  [Early review](evidence/b11-review-2026-10-24.md) records final verified totals
+  and the explicitly failing manual witness. Maintainer disposition required.
+- Fresh full replay (`.workbench/b11-before.log`) retains 446 mapped value-of
+  refusals versus 128 for-each refusals. Counts are triage, not promised gains.
+- **B11-S1 preimplementation scope:** unchanged boolean20 (`'foo' and 'fop'`),
+  boolean23 (`'1' and '0'`) and boolean27 (`0 or ''`) motivate one binary `and`
+  or `or` with plain strings/signed-i32 operands. Reuse shared scalar lowering
+  and charged short-circuit evaluation. Exclude compound/nested expressions,
+  functions, variables, paths, decimal operands, and string content containing
+  operators/parentheses or Boolean separator tokens. Pin truth versus numeric
+  conversion, short-circuit work, selected versions, exclusions, budgets,
+  cancellation/reuse; stop after full dual replay, repository gates and WASM.
+
+B11-S2 preimplementation declaration (start only after S1 verification closes):
+fresh S1 replay still refuses math12 `number(2)`, math13 `number('3')`, math14
+`number('')` and math15 `number('abc')`. Investigate/admit one unprefixed
+`number(...)` with a signed-i32 or quoted-string literal through shared value
+lowering. Exclude source/context arguments, nested functions, arithmetic,
+Boolean arguments, comparisons and numeric operands outside signed-i32. Before
+admission, pin edition-sensitive lexical conversion (including leading plus),
+whitespace, NaN and double formatting through ordinary and selected paths.
+Stop on a shared defect rather than choosing only flattering literal values;
+otherwise finish focused controls, both full replays and gates/WASM.
+
+## Preserved B10 register
+
+
+- Batch **B10**, maintainer approved continuation after B09; completed **3/3**.
+  [Completion review](evidence/b10-completion-review-2026-10-23.md) due now;
+  no fourth slice before disposition. Selected **578 (+9)**, ordinary **2,504
+  unchanged**, gates/WASM pass, no open blocker or unexplained regression.
+- S3 [closed](evidence/b10-s3-string-ordering-2026-10-23.md): +1 selected exact.
+- S2 [closed](evidence/b10-s2-numeric-string-equality-2026-10-23.md): selected
+  **577 (+2)**, ordinary unchanged, gates/WASM pass. No open blocker.
+- **B10-C01 closed**, [repair and unchanged dual replays](evidence/b10-c01-repair-2026-10-23.md).
+  Maintainer-approved repair passes all gates/WASM. S2 resumes its original
+  declared scope; repair was not a semantic slice or a counter reset.
+- S1 [closed](evidence/b10-s1-mixed-boolean-equality-2026-10-23.md): selected
+  **575 (+6)**, ordinary **2,504 unchanged**, gates/WASM pass, no blocker.
+- Start selected **569/3,173**, ordinary **2,504/3,173**; no active blockers,
+  no-gain streak 0 at batch start. B09 remains 3/3 in the historical register below.
+- Fresh full selected frontier replay (`.workbench/b10-before.log`) ranks value
+  expressions ahead of iteration. B10-S1 targets unchanged `boolean15` through
+  `boolean18`, `boolean82` and `boolean83`: equality between a Boolean literal
+  and a string/integer literal.
+- **B10-S1 preimplementation scope:** admit `=`/`!=` with exactly one `true()`
+  or `false()` operand and one plain string or signed-i32 literal, either order,
+  using existing shared XPath 1.0 mixed equality. Exclude outer `not`, ordered
+  comparisons, decimals, numeric/string comparisons, variables, source-dependent
+  operands, compound expressions and operator/parenthesis-bearing strings.
+  Pin Boolean conversion precedence, symmetry, versions 1/2/3, exclusions,
+  work/result limits, cancellation and reuse. Stop after focused tests,
+  repository/WASM gates and both full 3,173-case replays. Any shared semantic
+  defect triggers review rather than an opportunistic repair.
+
+B10-S2 preimplementation declaration: fresh
+S1 replay still refuses `boolean14` (`1 = '001'`) and `boolean81` (`'001' = 1`).
+Candidate scope is equality/inequality between one signed-i32 and one plain
+string literal, either order, through shared XPath 1.0 numeric conversion.
+Exclude arithmetic, decimal numeric operands, source-dependent values, functions,
+ordered comparisons and compound expressions. Before admission, pin valid XML
+whitespace versus non-XML whitespace, invalid lexical values/NaN, empty strings,
+symmetry and Boolean precedence. Stop for a shared correctness defect; otherwise
+complete focused/control tests, full selected/ordinary replays and gates/WASM.
+No S2 admission is authorized by merely recording this candidate.
+
+B10-S3 preimplementation declaration: fresh S2 full replay and span ranking
+retain `Lotus/boolean_boolean49#1`, `<xsl:value-of select="'2'>'1'"/>`.
+Admit `<`, `<=`, `>`, `>=` between two plain string literals through existing
+XPath 1.0 numeric-conversion ordering. Exclude string/integer ordering, Boolean
+ordering, decimal numeric operands, functions, source values, composition,
+chaining and operator/parenthesis-bearing string contents. Pin numeric rather
+than lexical order, NaN/empty strings, XML versus non-XML whitespace, all four
+operators, declared versions, exclusions, controls/cancellation/reuse. Stop at
+focused and repository/WASM verification plus both full replays, then B10 review.
+
+## Preserved B09 register
+
+
+- Batch **B09**, maintainer approved after B08; completed **3/3**. Stopped for
+  [completion review](evidence/b09-completion-review-2026-10-23.md).
+- Current selected **569/3,173 (+27)**; ordinary **2,504 unchanged**. All gates
+  and WASM pass. C01 closed, no provisional blockers. No fourth slice before
+  disposition; carry B09 3/3 across commits, resumes and handoffs.
+- Start selected **542/3,173**, ordinary **2,504/3,173**; no blockers, no-gain streak 0.
+- **Historical stop: B09-C01 (now closed).** S2 admission
+  withdrawn; no S3. `'0'='00'` returned true instead of false through shared
+  lowering. S2's experimental 564 numerator is not retained progress. S1's
+  checkpoint is 560 selected / 2,504 ordinary, confirmed by post-withdrawal
+  replays. [Blocker](evidence/b09-c01-string-equality-blocker-2026-10-23.md).
+  Maintainer approved bounded C01 repair and continuation. [Repair closed](evidence/b09-c01-repair-2026-10-23.md):
+  all gates/WASM and unchanged dual replays pass. Resume original S2; B09 remains
+  1/3, R0 unchanged. Original stop retained here as history, not an active blocker.
+- Fresh full replay confirms 542; span triage: 482 value-of, 128 for-each.
+- B09-S1 preimplementation scope: unchanged boolean06/07/10/11/13/44–48/50–55/
+  60/61 expose numeric literal comparisons. Admit one comparison of two signed
+  i32 literals using =, !=, <, <=, >, >= through the existing shared value
+  compiler/scalar runtime. Exclude decimals, large integers, mixed types,
+  arithmetic, sources, variables and composition. Pin all six operators, zero,
+  boundaries, malformed refusals, normal/future declarations and controls.
+  Stop after focused tests, both full replays and repository/WASM gates.
+
+S1 closed: selected 542 → 560 (+18), ordinary 2,504 unchanged. All gates
+(2,340 workspace tests), WASM and both replays pass; no blocker.
+
+B09-S2 preimplementation scope: unchanged boolean66–68 first refuse string
+literal inequality. Admit = and != between two complete string literals whose
+contents contain no comparison operators or parentheses, through shared scalar
+lowering. This preserves the existing parser's bounded lexical capability;
+operator-bearing strings and grouping are explicitly excluded, as are mixed
+types, ordering, functions, variables and composition. Pin empty strings,
+whitespace significance, Unicode, quote styles and controls. Stop after focused
+tests, full selected/ordinary replays and all gates, without widening the parser.
+
+S2 resumed and closed after C01: selected 560 → 564 (+4); ordinary 2,504
+unchanged. All gates (2,343 workspace tests), WASM and dual replays pass.
+Failed pre-repair candidate reports remain separately preserved.
+
+B09-S3 preimplementation scope: fresh S2 replay still refuses boolean29/30 and
+63/64/65 at value-of. Admit one =/!= comparison of true()/false() literals,
+optionally enclosed in a single not() call. Reuse shared scalar compiler/runtime.
+Exclude mixed types, ordering, arbitrary nesting/composition, source values,
+variables and other functions. Pin Boolean truth, versions, exclusions,
+cancellation/result limits/reuse. Stop after all gates and dual corpus replay,
+then return at B09 3/3; C01 repair did not count as a breadth slice.
+
+S3 closed: selected 564 → 569 (+5), ordinary unchanged. All gates (2,344 workspace
+tests), 230 policy probes, 24 selected controls and WASM pass. Review due now.
+
+## Preserved B08 register
+
+- Batch **B08**, approved after B07; completed **3/3**, stopped for [review](evidence/b08-review-2026-10-23.md).
+- Start selected **527/3,173**, ordinary **2,504/3,173**. No blockers.
+- Current selected **542/3,173 (+15)**; ordinary unchanged. All gates/WASM pass.
+- No provisional blockers; no-gain/no-risk-closure streak 0. No fourth slice
+  before disposition. Carry B08 3/3 across commits, resumes and handoffs.
+- Fresh `-TraceFrontier FXAR0031` replay: unique-file/valid-span hints are
+  497 value-of, 128 for-each, with Boolean conversion witnesses prominent.
+
+B08-S1 scope before implementation: unchanged `boolean40`/`boolean41` first
+refuse `boolean(doc)`/`boolean(foo)`. Admit only boolean() around unprefixed named
+relative child paths. Before admission pin shared NodeExists behavior: node-set
+truth depends on membership, not text; missing paths are false, not errors.
+Pin malformed/extra arguments, qualified names, variable reads and arbitrary
+functions as still unsupported in normal/forward declared versions. No generic
+catch/defer, no new error timing. Use shared charged selection and Boolean text
+result; pin budgets/cancellation/reuse. Stop after both full replays/all gates.
+
+S1 closed: selected 527 → 529; ordinary 2,504 unchanged. Full repository gates
+(2,336 tests), WASM and both conserved replays pass. No blocker.
+[Evidence](evidence/b08-s1-boolean-child-values-2026-10-23.md).
+
+B08-S2 scope before implementation: unchanged `boolean05`, `boolean31`–`36`
+and `boolean90` first refuse literal conversions. Admit only complete unprefixed
+`boolean()` / `not()` calls with one string literal or signed i32 literal,
+through the existing shared scalar compiler/runtime. First pin that shared
+reference's truth and invalid arity; selected unsupported forms remain guarded
+under normal/future declarations. Exclude arithmetic, typed constructors,
+variables, source conversions, sequences and general function composition.
+Stop after focused/control tests, full selected/ordinary replays and gates.
+
+S2 closed: selected 529 → 537; ordinary 2,504 unchanged. All gates (2,338
+workspace tests), WASM and both replays pass. No blocker.
+[Evidence](evidence/b08-s2-literal-boolean-values-2026-10-23.md).
+
+B08-S3 scope before implementation: recorded `math105` and `string132`–`135`
+first refuse standalone numeric literals. Admit only finite XPath 1.0 numeric
+lexicals already accepted by the shared XSLT 1.0 numeric-literal formatter;
+reuse normal value lowering. Pin binary-double rounding, signed zero and
+decimal forms. Exclude exponent/plus lexical extensions, arithmetic, functions,
+nonfinite values, variables and other value grammar. Preserve unsupported
+fallback for lexicals the shared formatter cannot handle. Stop after focused
+controls, both conserved replays and all gates; then return at 3/3 for review.
+
+S3 closed: selected 537 → 542; ordinary 2,504 unchanged. All gates (2,339
+workspace tests), 230 policy probes, 24 selected controls, WASM and both replays
+pass. [Evidence](evidence/b08-s3-numeric-literal-values-2026-10-23.md).
+Batch review is now due; no fourth slice starts automatically.
+
+## Preserved B07 register
+
 - Batch **B07**, approved after B06; completed **3/3**. Stopped for [review](evidence/b07-review-2026-10-23.md).
 - Start selected **513/3,173**, ordinary **2,504/3,173**. No blockers.
 - Current selected **527/3,173 (+14)**, ordinary unchanged; all gates/WASM pass.

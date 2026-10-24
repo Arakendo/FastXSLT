@@ -2,6 +2,44 @@ use super::*;
 use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
 use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
 
+#[test]
+fn selected_literal_boolean_shared_reference_pins_truth_and_arity() {
+    use crate::xpath::constant_boolean_experiment::{BooleanParseFailure, evaluate, parse};
+    for (expression, expected) in [
+        ("boolean('')", false),
+        ("boolean('0')", true),
+        ("boolean('false')", true),
+        ("not('')", true),
+        ("not('0')", false),
+        ("boolean(0)", false),
+        ("boolean(-0)", false),
+        ("boolean(1)", true),
+        ("boolean(-1)", true),
+        ("not(0)", true),
+    ] {
+        assert_eq!(
+            evaluate(
+                &parse(expression).unwrap(),
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+    for expression in ["boolean()", "not()", "boolean(0,1)", "not('',0)"] {
+        assert_eq!(
+            parse(expression).unwrap_err(),
+            BooleanParseFailure::InvalidArity
+        );
+        for version in ["1.0", "2.0", "3.0"] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
 fn program(version: &str, expression: &str) -> Result<StylesheetProgram, ExecutionFailure> {
     selected(&[(
         PRINCIPAL,
@@ -9,6 +47,540 @@ fn program(version: &str, expression: &str) -> Result<StylesheetProgram, Executi
             r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="{expression}"/></xsl:template></xsl:stylesheet>"#
         ),
     )])
+}
+
+#[test]
+fn selected_value_literal_boolean_pairs_preserve_truth_and_short_circuit() {
+    use crate::xpath::constant_boolean_experiment::{evaluate, parse};
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("'foo' and 'fop'", "true"),
+            ("'1' and '0'", "true"),
+            ("'false' and '0'", "true"),
+            ("0 or ''", "false"),
+            ("'' or 1", "true"),
+            ("'0' and 0", "false"),
+            ("0 and 'x'", "false"),
+            ("1 or ''", "true"),
+            ("-2147483648 and 2147483647", "true"),
+            ("-0 or 0", "false"),
+            ("'雪' and ' '", "true"),
+            ("'&#xA0;' or ''", "true"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "literal-pair",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+        }
+        for expression in [
+            "0 or r",
+            "0 or $missing",
+            "0 or unknown()",
+            "1 and 0.5",
+            "2147483648 or ''",
+            "(1 or '')",
+            "1 or '' and 0",
+            "1 and true()",
+            "'a or b' and 'c'",
+            "'a' and 'b and c'",
+            "'a=b' or ''",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{version}: {expression}"
+            );
+        }
+    }
+    for (expression, expected, charges) in [
+        ("0 and 1", false, 2),
+        ("1 and 0", false, 3),
+        ("1 or 0", true, 2),
+        ("0 or 1", true, 3),
+    ] {
+        let mut control = InvocationControl::unbounded();
+        assert_eq!(
+            evaluate(&parse(expression).unwrap(), &mut control).unwrap(),
+            expected
+        );
+        assert_eq!(control.consumed(WorkDomain::XPathOperation), charges);
+    }
+    controls("'0' and 0");
+}
+
+#[test]
+fn selected_value_mixed_boolean_equality_preserves_conversion_precedence() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("true()='0'", "true"),
+            ("'0'=true()", "true"),
+            ("false()=''", "true"),
+            ("''!=false()", "false"),
+            ("false()='false'", "false"),
+            ("true()=' '", "true"),
+            ("true()='雪'", "true"),
+            ("true()=2", "true"),
+            ("2!=true()", "false"),
+            ("false()=0", "true"),
+            ("-0=false()", "true"),
+            ("false()!=-2147483648", "true"),
+            ("2147483647=true()", "true"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "mixed-boolean",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+        }
+        for expression in [
+            "true()=0.5",
+            "true()=2147483648",
+            "true()=+1",
+            "true()=$missing",
+            "true()=r",
+            "not(true()='0')",
+            "true()='a=b'",
+            "true()='(x)'",
+            "true()&lt;1",
+            "true()='x' or false()",
+            "true(1)='x'",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{version}: {expression}"
+            );
+        }
+    }
+    controls("true()='0'");
+}
+
+#[test]
+fn selected_value_numeric_string_equality_uses_repaired_conversion() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("1='001'", "true"),
+            ("'001'=1", "true"),
+            ("1!='001'", "false"),
+            ("-1=' &#x9;-1&#xD;&#xA;'", "true"),
+            ("0='-0.0'", "true"),
+            ("1='1.'", "true"),
+            ("1='1.0'", "true"),
+            ("1='.1'", "false"),
+            ("1='&#xA0;1&#xA0;'", "false"),
+            ("'&#x2003;1'!=1", "true"),
+            ("0=''", "false"),
+            ("0!=''", "true"),
+            ("0='abc'", "false"),
+            ("1='+1'", "false"),
+            ("1='1e0'", "false"),
+            ("1='1 0'", "false"),
+            ("-2147483648='-2147483648'", "true"),
+            ("2147483647='2147483647'", "true"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "numeric-string",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+        }
+        for expression in [
+            "1.0='1'",
+            "2147483648='2147483648'",
+            "1='a=b'",
+            "1='(1)'",
+            "1=string('1')",
+            "1='1' and true()",
+            "1&lt;'2'",
+            "r='1'",
+            "1=$missing",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{version}: {expression}"
+            );
+        }
+    }
+    controls("1='001'");
+}
+
+#[test]
+fn selected_value_ordered_strings_use_numeric_not_lexical_order() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("'2'&gt;'1'", "true"),
+            ("'10'&lt;'2'", "false"),
+            ("'2'&lt;='02'", "true"),
+            ("'02'&gt;='2'", "true"),
+            ("'2'&gt;'02'", "false"),
+            ("'-2'&lt;'-1'", "true"),
+            ("'.1'&lt;'1.'", "true"),
+            ("' &#x9;2&#xA;'&gt;'1'", "true"),
+            ("'&#xA0;2'&gt;'1'", "false"),
+            ("'2'&gt;='1&#x2003;'", "false"),
+            ("''&lt;'1'", "false"),
+            ("'a'&lt;='b'", "false"),
+            ("'NaN'&gt;'0'", "false"),
+            ("'Infinity'&gt;='0'", "false"),
+            ("'+1'&lt;'2'", "false"),
+            ("'1e0'&lt;'2'", "false"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "string-order",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+        }
+        for expression in [
+            "'1'&lt;2",
+            "1&lt;'2'",
+            "true()&lt;false()",
+            "'1'&lt;'2'&lt;'3'",
+            "'1'&lt;string('2')",
+            "'1'&lt;r",
+            "'1'&lt;$missing",
+            "'1'&lt;'2' and true()",
+            "'(1)'&lt;'2'",
+            "'1&lt;2'&lt;'3'",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{version}: {expression}"
+            );
+        }
+    }
+    controls("'2'&gt;'1'");
+}
+
+#[test]
+fn selected_value_literal_boolean_conversions_reuse_shared_scalar() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("boolean('')", "false"),
+            ("boolean('0')", "true"),
+            ("boolean('false')", "true"),
+            ("not('')", "true"),
+            ("not('0')", "false"),
+            ("boolean(0)", "false"),
+            ("boolean(-0)", "false"),
+            ("boolean(1)", "true"),
+            ("boolean(-1)", "true"),
+            ("not(0)", "true"),
+            ("boolean(-2147483648)", "true"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "literal-boolean",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "boolean(+1)",
+            "boolean(2147483648)",
+            "boolean(0.5)",
+            "not(1 div 0)",
+            "boolean(xs:string('x'))",
+            "boolean('x') or true()",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+    controls("not(0)");
+}
+
+#[test]
+fn selected_value_numeric_literals_preserve_xpath10_double_formatting() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("1", "1"),
+            (".1", "0.1"),
+            ("-.1", "-0.1"),
+            ("-0", "0"),
+            ("-0.0", "0"),
+            ("9876543210", "9876543210"),
+            ("9.87654321012345", "9.87654321012345"),
+            ("9007199254740993", "9007199254740992"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "numeric-value",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        // The shared formatter does not yet admit trailing-dot numerals.
+        for expression in [
+            "1.", "+1", "1e2", "NaN()", "1.2.3", "1 + 1", "- 1", "1 div 0",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+    controls(".1");
+}
+
+#[test]
+fn selected_value_integer_comparisons_share_scalar_semantics() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("1=1", "true"),
+            ("1!=1", "false"),
+            ("1!=2", "true"),
+            ("1&gt;2", "false"),
+            ("2&gt;1", "true"),
+            ("1&lt;2", "true"),
+            ("2&lt;1", "false"),
+            ("1&gt;=1", "true"),
+            ("1&lt;=1", "true"),
+            ("0=-0", "true"),
+            ("-2147483648&lt;2147483647", "true"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "integer-comparison",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "1=1.0",
+            "2147483648=2147483648",
+            "1.0='1'",
+            "1==1",
+            "1=",
+            "1=1 and true()",
+            "r=1",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+    controls("1=1");
+}
+
+#[test]
+fn selected_string_comparisons_after_b09_c01_preserve_text() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("'ace'!='ace'", "false"),
+            ("'ace'!='abc'", "true"),
+            ("'H'!=' H'", "true"),
+            ("'H'!='H '", "true"),
+            ("''=''", "true"),
+            ("'0'='00'", "false"),
+            ("'0'!='00'", "true"),
+            ("'1'=' 1 '", "false"),
+            ("'雪'='雪'", "true"),
+            ("'é'='e\u{301}'", "false"),
+            ("&quot;abc&quot;='abc'", "true"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "string-comparison",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+        }
+        for expression in [
+            "'1'=1.0",
+            "'a'&lt;string('b')",
+            "'a=b'='a=b'",
+            "'(a)'='(a)'",
+            "'a'='a' or true()",
+            "'a'=$missing",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+    controls("'0'='00'");
+}
+
+#[test]
+fn b09_c01_string_equality_correctness_witness() {
+    use crate::xpath::constant_boolean_experiment::{evaluate, parse_literal_comparison};
+    let expression = "'0'='00'";
+    assert!(
+        !evaluate(
+            &parse_literal_comparison(expression).unwrap(),
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap()
+    );
+    let xml = br#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="'0'='00'"/></xsl:template></xsl:stylesheet>"#;
+    let document = Document::from_parsed(
+        parse_document("urn:b09-c01", xml, super::super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    let ordinary = compile_stylesheet(&document).unwrap();
+    assert_eq!(
+        execute(
+            &ordinary,
+            &source(),
+            "b09-c01",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        "false"
+    );
+}
+
+#[test]
+fn b10_numeric_string_xml_whitespace_preflight() {
+    use crate::xpath::constant_boolean_experiment::fold_xpath10_mixed_equality;
+    let expression = "1='\u{a0}1\u{a0}'";
+    let folded = fold_xpath10_mixed_equality(expression);
+    let xml = br#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="1='&#xA0;1&#xA0;'"/></xsl:template></xsl:stylesheet>"#;
+    let document = Document::from_parsed(
+        parse_document("urn:b10-whitespace", xml, super::super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    let ordinary = compile_stylesheet(&document).unwrap();
+    let output = execute(
+        &ordinary,
+        &source(),
+        "b10-whitespace",
+        &mut InvocationControl::unbounded(),
+    )
+    .unwrap();
+    assert_eq!((folded, output.as_str()), (Some(false), "false"));
+}
+
+#[test]
+fn b11_number_function_whitespace_preflight() {
+    use crate::xpath::constant_numeric_experiment::fold_number_conversion;
+    let folded = fold_number_conversion("number('\u{a0}1\u{a0}')");
+    let outputs: Vec<_> = ["1.0", "3.0"].into_iter().map(|version| {
+        let xml = format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="number('&#xA0;1&#xA0;')"/></xsl:template></xsl:stylesheet>"#);
+        let document = Document::from_parsed(parse_document("urn:b11-number",
+            xml.as_bytes(), super::super::super::XML_LIMITS).unwrap()).unwrap();
+        execute(&compile_stylesheet(&document).unwrap(), &source(), "b11-number",
+            &mut InvocationControl::unbounded()).unwrap()
+    }).collect();
+    assert_eq!(
+        (folded, outputs),
+        (
+            Some("NaN".to_owned()),
+            vec!["NaN".to_owned(), "NaN".to_owned()]
+        )
+    );
+}
+
+#[test]
+#[ignore = "B11-C02: number() preserves decimal text instead of double rounding; manual review witness"]
+fn b11_number_profile_and_double_preflight() {
+    let actual: Vec<_> = [
+        ("1.0", "number('+1')"),
+        ("1.0", "number('9007199254740993')"),
+        ("3.0", "number('+1')"),
+    ].into_iter().map(|(version, expression)| {
+        let xml = format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="{expression}"/></xsl:template></xsl:stylesheet>"#);
+        let document = Document::from_parsed(parse_document("urn:b11-number-profile",
+            xml.as_bytes(), super::super::super::XML_LIMITS).unwrap()).unwrap();
+        execute(&compile_stylesheet(&document).unwrap(), &source(), "b11-number-profile",
+            &mut InvocationControl::unbounded()).unwrap()
+    }).collect();
+    // Ordinary compilation remains the modern processor even with declared
+    // version 1.0. Do not use that declaration as a strict processor selector.
+    assert_eq!(actual, ["1", "9007199254740992", "1"]);
+}
+
+#[test]
+fn selected_boolean_literal_comparisons_use_shared_value_semantics() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("true()=true()", "true"),
+            ("true()=false()", "false"),
+            ("false()=false()", "true"),
+            ("false()!=true()", "true"),
+            ("true()!=false()", "true"),
+            ("false()!=false()", "false"),
+            ("not(false() = false())", "false"),
+            ("not(true() = false())", "true"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "boolean-comparison",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+        }
+        for expression in [
+            "true()=0.5",
+            "false()=string('')",
+            "true()&lt;false()",
+            "not(not(true()=false()))",
+            "true()=false() and true()",
+            "true(1)=true()",
+            "true()=$missing",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+    controls("true()=false()");
 }
 
 fn source() -> Document {
@@ -45,13 +617,27 @@ fn controls(expression: &str) {
             assert!(result.unwrap_err().contains("FXCT0002"));
         }
     }
-    let cancellation_domain = if expression.starts_with("./") {
+    let cancellation_domain = if matches!(
+        expression,
+        "not(0)"
+            | "1=1"
+            | "'0'='00'"
+            | "true()=false()"
+            | "true()='0'"
+            | "1='001'"
+            | "'2'&gt;'1'"
+            | "'0' and 0"
+    ) {
+        WorkDomain::XPathOperation
+    } else if expression.starts_with("./") {
         WorkDomain::XPathNodeVisit
     } else {
         WorkDomain::XsltInstruction
     };
-    assert!(measured.consumed(cancellation_domain) > 1);
-    let mut cancelled = InvocationControl::unbounded().cancelling_on_charge(cancellation_domain, 1);
+    let consumed = measured.consumed(cancellation_domain);
+    assert!(consumed > 0);
+    let mut cancelled = InvocationControl::unbounded()
+        .cancelling_on_charge(cancellation_domain, usize::from(consumed > 1));
     assert!(
         execute(&compiled, &input, "cancel", &mut cancelled)
             .unwrap_err()
@@ -143,8 +729,8 @@ fn selected_value_constant_booleans_use_shared_semantics() {
             );
         }
         for expression in [
-            "boolean('x')",
-            "not(0)",
+            "boolean(1 + 1)",
+            "not(1 div 0)",
             "true(1)",
             "true() and r",
             "false() or $missing",
@@ -195,4 +781,88 @@ fn selected_value_child_attribute_paths_are_read_only_and_first_node() {
         }
     }
     controls("./r/group/a/@id");
+}
+
+#[test]
+fn selected_existing_boolean_path_condition_pins_truth_and_refusals() {
+    let input = Document::from_parsed(
+        parse_document(
+            "urn:boolean-source",
+            b"<r><empty/><zero>0</zero><false>false</false></r>",
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("boolean(r/empty)", "true"),
+            ("boolean(r/zero)", "true"),
+            ("boolean(r/false)", "true"),
+            ("boolean(r/missing)", "false"),
+        ] {
+            let xml = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:choose><xsl:when test="{expression}">true</xsl:when><xsl:otherwise>false</xsl:otherwise></xsl:choose></xsl:template></xsl:stylesheet>"#
+            );
+            assert_eq!(
+                execute(
+                    &selected(&[(PRINCIPAL, &xml)]).unwrap(),
+                    &input,
+                    "condition-oracle",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "boolean()",
+            "boolean(r,r)",
+            "boolean(p:r)",
+            "boolean($missing)",
+            "boolean(unknown())",
+            "boolean(r[1])",
+        ] {
+            // Before value admission these are unsupported; after admission this
+            // same boundary must remain, without broad static/deferred catching.
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_value_boolean_child_paths_match_existing_condition_oracle() {
+    let input = Document::from_parsed(
+        parse_document(
+            "urn:boolean-source",
+            b"<r><empty/><zero>0</zero><false>false</false></r>",
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("boolean(r/empty)", "true"),
+            ("boolean(r/zero)", "true"),
+            ("boolean(r/false)", "true"),
+            ("boolean(r/missing)", "false"),
+            (" boolean( r ) ", "true"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &input,
+                    "boolean-value",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+    }
+    controls("boolean(r/group/a)");
 }

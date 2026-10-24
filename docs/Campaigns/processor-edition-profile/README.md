@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete (9/9); B07 3/3 complete — stopped for review**.
+Status: **R0 complete (9/9); B11 stopped at 1/3 on B11-C02; C01 repaired**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -8,6 +8,48 @@ accepted shared semantics, with full OASIS replay and separate ordinary-baseline
 accounting. No public selector, default change or conformance claim is authorized.
 
 ## Current work
+
+- [B11-C01 whitespace repair](evidence/b11-c01-repair-2026-10-24.md) is verified,
+  with unchanged full replays. S2's remaining precision preflight exposes
+  [B11-C02](evidence/b11-c02-number-double-blocker-2026-10-24.md): number-function
+  folding preserves decimal text instead of double rounding. Selected **581**,
+  ordinary **2,504**, no S2 admission. Return for consolidated bounded conversion
+  repair disposition; carry B11 1/3.
+  [Current review and final reports](evidence/b11-c02-review-2026-10-24.md).
+
+- B11: [literal Boolean pairs](evidence/b11-s1-literal-boolean-pairs-2026-10-24.md)
+  add **3 selected exact (578 → 581)**; ordinary **2,504 unchanged**. S2
+  number-function preflight exposes [B11-C01](evidence/b11-c01-number-conversion-blocker-2026-10-24.md),
+  a separate numeric-string whitespace defect. No S2 admission or S3; return
+  for repair disposition (subsequently approved and closed above). Preserve the
+  [live counter](breadth-workflow.md) at 1/3; the current stop is C02.
+  [Early review and final reports](evidence/b11-review-2026-10-24.md).
+
+- [B10 completion review](evidence/b10-completion-review-2026-10-23.md): three
+  bounded literal-comparison slices yield **569 → 578 selected (+9)**;
+  ordinary **2,504 unchanged**. Approved C01 repair passed before S2 resumed.
+  All gates/WASM pass; no blockers. No fourth slice before disposition.
+
+- B10: [S1 mixed Boolean equality](evidence/b10-s1-mixed-boolean-equality-2026-10-23.md)
+  adds six exact cases: **575 selected / 2,504 ordinary**. S2 preflight exposes
+  [B10-C01](evidence/b10-c01-numeric-string-whitespace-blocker-2026-10-23.md),
+  non-XML whitespace incorrectly accepted in shared numeric-string conversion.
+  Maintainer approved [repair, now verified](evidence/b10-c01-repair-2026-10-23.md).
+  S2 subsequently completed (+2), followed by S3 (+1); the
+  [live register](breadth-workflow.md) is now 3/3.
+  [Early review and final reports](evidence/b10-review-2026-10-23.md).
+
+- [B09 completion review](evidence/b09-completion-review-2026-10-23.md): integer,
+  string and Boolean literal comparisons give **542 → 569 selected (+27)**;
+  ordinary **2,504 unchanged**. C01 was repaired and verified before S2 resumed.
+  All gates/WASM pass; no blockers. No fourth slice before disposition.
+  [Repair evidence](evidence/b09-c01-repair-2026-10-23.md) preserves the original
+  failure and promotes its witness to a normal passing test.
+
+- [B08 review](evidence/b08-review-2026-10-23.md): Boolean child-path values,
+  literal Boolean conversions and finite numeric literals add **15 selected
+  exact (527 → 542)**. Ordinary **2,504 unchanged**. All gates/WASM pass;
+  no blockers. No fourth slice before review; carry the [live register](breadth-workflow.md).
 
 - [B07 review](evidence/b07-review-2026-10-23.md): fresh ranking chose value
   expressions. Constant Booleans, explicit relative paths and final attribute

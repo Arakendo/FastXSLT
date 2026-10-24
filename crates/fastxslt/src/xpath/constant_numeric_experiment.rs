@@ -159,6 +159,17 @@ pub(crate) fn fold_xslt10_finite_comparison(expression: &str) -> Option<bool> {
         let Some((left, right)) = expression.split_once(token) else {
             continue;
         };
+        // Equality preserves two string operands. Numeric-looking lexical
+        // contents do not authorize the arithmetic parser's number coercion.
+        if matches!(
+            comparison,
+            NumericComparison::Equal | NumericComparison::NotEqual
+        ) && let (Some(left), Some(right)) = (
+            xpath_string_literal(strip_outer_parentheses(left.trim())),
+            xpath_string_literal(strip_outer_parentheses(right.trim())),
+        ) {
+            return Some((left == right) == matches!(comparison, NumericComparison::Equal));
+        }
         let left = evaluate_xslt10(left.trim()).ok()?;
         let right = evaluate_xslt10(right.trim()).ok()?;
         let ordering = compare_xslt10_numbers(
@@ -415,7 +426,9 @@ pub(crate) fn number_function_call(expression: &str) -> Option<&str> {
 }
 
 pub(crate) fn evaluate_number_lexical(lexical: &str) -> Result<String, ConstantNumericFailure> {
-    let lexical = lexical.trim();
+    // Numeric conversion consumes XML S, not Unicode whitespace. Keep token
+    // parsing and the existing edition/capability decisions unchanged.
+    let lexical = lexical.trim_matches([' ', '\t', '\r', '\n']);
     if let Some(value) = canonical_finite_decimal(lexical) {
         return Ok(value);
     }
@@ -1132,6 +1145,39 @@ mod tests {
     }
 
     #[test]
+    fn number_conversion_preserves_non_xml_whitespace_as_invalid_numeric_content() {
+        for lexical in [
+            "\u{a0}1\u{a0}",
+            "\u{2003}1",
+            "1\u{85}",
+            "\u{1680}1",
+            "1\u{202f}",
+        ] {
+            assert_eq!(
+                evaluate_number_lexical(lexical),
+                Ok("NaN".to_owned()),
+                "{lexical:?}"
+            );
+            assert_eq!(
+                fold_number_conversion(&format!("number('{lexical}')")),
+                Some("NaN".to_owned())
+            );
+        }
+        for (lexical, expected) in [
+            ("\t\n001.25\r ", "1.25"),
+            ("", "NaN"),
+            (" \t\r\n", "NaN"),
+            ("abc", "NaN"),
+            ("-0", "0"),
+        ] {
+            assert_eq!(evaluate_number_lexical(lexical), Ok(expected.to_owned()));
+        }
+        // This whitespace repair does not broaden the existing numeric profile.
+        assert_eq!(fold_number_conversion("number('1e0')"), None);
+        assert_eq!(fold_number_conversion("number(2)"), Some("2".to_owned()));
+    }
+
+    #[test]
     fn folds_xpath10_number_over_static_string_conversion_equality() {
         assert_eq!(
             fold_xslt10_nested_string_number_equality("number(string(1.0)) = 1"),
@@ -1255,6 +1301,28 @@ mod tests {
             assert_eq!(fold_xslt10_finite_comparison(expression), Some(expected));
         }
         assert_eq!(fold_xslt10_finite_comparison("source = 1"), None);
+    }
+
+    #[test]
+    fn equality_preserves_string_types_without_changing_numeric_conversion() {
+        for (expression, expected) in [
+            ("'0'='00'", false),
+            ("'0'!='00'", true),
+            ("'1'=' 1 '", false),
+            ("'x'='x'", true),
+            ("('0') = ('00')", false),
+            ("'0'='0'", true),
+            ("'01'=1", true),
+            ("'01'<=1", true),
+            ("'02'>'01'", true),
+            ("('01' + 0)=1", true),
+        ] {
+            assert_eq!(
+                fold_xslt10_finite_comparison(expression),
+                Some(expected),
+                "{expression}"
+            );
+        }
     }
 
     #[test]
