@@ -120,16 +120,34 @@ pub(in crate::compile::golden_stylesheet_experiment) fn compile_value_expression
     )
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the ordered typed expression-family dispatch is one cohesive responsibility"
-)]
 pub(super) fn compile_value_expression_with_mode(
     document: &Document,
     element: NodeId,
     expression: &str,
     location: &SourceLocation,
     compatibility: ValueCompatibilityMode,
+) -> Result<ValueExpression, CompileFailure> {
+    compile_value_expression_with_processor(
+        document,
+        element,
+        expression,
+        location,
+        compatibility,
+        crate::xslt::golden_semantics_experiment::ProcessorPolicyStamp::DeclarationDrivenBaseline,
+    )
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "the ordered typed expression-family dispatch is one cohesive responsibility"
+)]
+pub(super) fn compile_value_expression_with_processor(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    location: &SourceLocation,
+    compatibility: ValueCompatibilityMode,
+    processor: crate::xslt::golden_semantics_experiment::ProcessorPolicyStamp,
 ) -> Result<ValueExpression, CompileFailure> {
     let static_context = ValueStaticContext { compatibility };
     if compatibility == ValueCompatibilityMode::Xslt10
@@ -189,6 +207,17 @@ pub(super) fn compile_value_expression_with_mode(
     }
     if let Some(literal) = xpath_string_literal(expression.trim()) {
         return Ok(ValueExpression::LiteralString(literal.to_owned()));
+    }
+    // Resolve a direct number conversion before arithmetic recognizers can
+    // interpret signs inside its quoted argument under an unqualified rule.
+    if let Some(literal) =
+        crate::xpath::constant_numeric_experiment::fold_number_conversion_with_string_rules(
+            expression,
+            processor
+                == crate::xslt::golden_semantics_experiment::ProcessorPolicyStamp::Xslt10Reference,
+        )
+    {
+        return Ok(ValueExpression::LiteralString(literal));
     }
     if crate::xpath::path_experiment::qualified_nodes::recognizes_namespace_axis(expression)
         && !(static_context.compatibility == ValueCompatibilityMode::Xslt10
@@ -273,11 +302,6 @@ pub(super) fn compile_value_expression_with_mode(
     if static_context.compatibility == ValueCompatibilityMode::Xslt10
         && let Some(literal) =
             crate::xpath::constant_numeric_experiment::fold_xslt10_numeric_literal(expression)
-    {
-        return Ok(ValueExpression::LiteralString(literal));
-    }
-    if let Some(literal) =
-        crate::xpath::constant_numeric_experiment::fold_number_conversion(expression)
     {
         return Ok(ValueExpression::LiteralString(literal));
     }

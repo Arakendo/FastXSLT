@@ -521,7 +521,113 @@ fn b11_number_function_whitespace_preflight() {
 }
 
 #[test]
-#[ignore = "B11-C02: number() preserves decimal text instead of double rounding; manual review witness"]
+fn selected_literal_starts_with_preserves_strings_and_scope() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("starts-with('ENCYCLOPEDIA','ENCY')", "true"),
+            ("starts-with('ENCYCLOPEDIA','ency')", "false"),
+            ("starts-with('ab','abc')", "false"),
+            ("starts-with('abc','bc')", "false"),
+            ("starts-with('abc','')", "true"),
+            ("starts-with('','')", "true"),
+            ("starts-with('','x')", "false"),
+            ("starts-with('true()','tr')", "true"),
+            ("starts-with('a,b','a,')", "true"),
+            ("starts-with('雪😀x','雪😀')", "true"),
+            ("starts-with('é','e\u{301}')", "false"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "literal-prefix",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+        }
+        for expression in [
+            "starts-with(r,'x')",
+            "starts-with($x,'x')",
+            "starts-with(.,'x')",
+            "starts-with(1,'1')",
+            "starts-with(true(),'tr')",
+            "starts-with()",
+            "starts-with('x')",
+            "starts-with('x','x','uri')",
+            "starts-with(string('x'),'x')",
+            "fn:starts-with('x','x')",
+            "contains('x','x')",
+            "starts-with('x','x') or true()",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{version}: {expression}"
+            );
+        }
+    }
+    controls("starts-with('雪😀x','雪😀')");
+}
+
+#[test]
+fn selected_literal_number_preserves_policy_precision_and_scope() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("number(2)", "2"),
+            ("number('-3')", "-3"),
+            ("number('')", "NaN"),
+            ("number('abc')", "NaN"),
+            ("number('+1')", "NaN"),
+            ("number('1e0')", "NaN"),
+            ("number('INF')", "NaN"),
+            ("number('NaN')", "NaN"),
+            ("number('9007199254740993')", "9007199254740992"),
+            ("number('-9007199254740993')", "-9007199254740992"),
+            ("number('-abc')", "NaN"),
+            ("number('&#xA0;1')", "NaN"),
+            ("number(' 001.25 ')", "1.25"),
+            ("number(-0)", "0"),
+            ("number(-2147483648)", "-2147483648"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "literal-number",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+        }
+        for expression in [
+            "number()",
+            "number(.)",
+            "number(r)",
+            "number(true())",
+            "number(number(1))",
+            "number(1+1)",
+            "number(1,2)",
+            "number(2147483648)",
+            "number(1.25)",
+            "number('.1')",
+            "number('1.')",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{version}: {expression}"
+            );
+        }
+    }
+    controls("number('9007199254740993')");
+}
+
+#[test]
 fn b11_number_profile_and_double_preflight() {
     let actual: Vec<_> = [
         ("1.0", "number('+1')"),

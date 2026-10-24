@@ -1,5 +1,10 @@
 # Evidence: evidence
 
+- [B11 completion: +15 selected exact, C01/C02 closed, review due](b11-completion-review-2026-10-24.md)
+- [B11-S3: two-literal starts-with](b11-s3-literal-starts-with-2026-10-24.md)
+- [B11-S2: literal number conversion](b11-s2-literal-number-2026-10-24.md)
+- [B11-C02: approved conversion repair](b11-c02-repair-2026-10-24.md)
+
 - [B11 C02 review: C01 repaired, double-conversion blocker open](b11-c02-review-2026-10-24.md)
 - [B11-C02: number-function double-conversion correctness stop](b11-c02-number-double-blocker-2026-10-24.md)
 - [B11-C01: approved whitespace repair closure](b11-c01-repair-2026-10-24.md)

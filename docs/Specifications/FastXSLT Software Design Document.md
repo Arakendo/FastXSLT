@@ -701,14 +701,16 @@ records full dual replays and passing gates/WASM. Mixed numeric/string ordering,
 compound expressions and wider selected grammar remain guarded.
 
 B11-S1 admits one literal string/signed-i32 `and`/`or` pair through shared
-short-circuit scalar evaluation. Selected **581/3,173**, ordinary **2,504 unchanged**.
-Number-function literal admission remains guarded. The approved
+short-circuit scalar evaluation. B11-S2 admits literal-only `number()` and S3
+admits two-literal `starts-with()` through shared qualified lowering. Selected
+**593/3,173**, ordinary **2,504 unchanged**. Source-dependent/nested calls,
+adjacent functions and public selection remain excluded. The approved
 [B11-C01 repair](../Campaigns/processor-edition-profile/evidence/b11-c01-repair-2026-10-24.md)
 restricts conversion whitespace to XML S without changing corpus totals.
-[B11-C02](../Campaigns/processor-edition-profile/evidence/b11-c02-number-double-blocker-2026-10-24.md)
-now records unrounded decimal-text output where double conversion is required.
-B11 pauses at 1/3 for bounded repair disposition; ordinary declared-version
-controls are not interpreted as selecting the strict legacy processor.
+[B11-C02 repair](../Campaigns/processor-edition-profile/evidence/b11-c02-repair-2026-10-24.md)
+rounds finite number conversion through double and preserves explicit processor
+qualification before arithmetic folding. Ordinary declared-version controls
+do not select strict legacy semantics. B11 is complete 3/3 and awaits review.
 
 Context-taking helpers that still use declaration-driven lowering accept only
 that processor qualification; a selected processor request fails explicitly

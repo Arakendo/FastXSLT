@@ -20,6 +20,13 @@ promotion and require bounded review intervals. This maintainer-approved
 operating boundary applies those principles after promotion; no ADR conflict or
 amendment is identified.
 
+On 2026-10-24 the maintainer approved B11 and changed this campaign's ordinary
+breadth review interval to **ten semantic slices**, starting with B12. Reason:
+allow longer autonomous runs of routine bounded work without a confirmation
+after every three slices. ADR-0026 section 6 expressly permits a different
+finite interval with maintainer approval and a recorded reason; the ADR is
+unchanged. All early-stop, per-slice verification and promotion rules remain.
+
 Proceed autonomously with a routine slice only when all conditions hold:
 
 - It stays within accepted ADRs and existing semantic ownership.
@@ -69,7 +76,7 @@ avoid a blocker. An exclusion or unknown result earns no exact-output credit.
 
 ## Batch persistence and early stops
 
-Work in batches of **at most three completed semantic breadth slices**. A slice
+Work in batches of **at most ten completed semantic breadth slices**. A slice
 is one semantic objective with its verification and replay—not a chat turn,
 commit, test, process invocation or agent session. The register below is the
 single authoritative post-promotion counter. Read it on resume; update it before
@@ -88,7 +95,7 @@ Stop and return to the maintainer immediately if:
 - public/default/supported-profile/promotion behavior would change;
 - two consecutive slices gain no corpus cases and close no named risk or blocker;
   carry this streak across batches and handoffs rather than resetting it silently;
-- three semantic slices have completed in the current batch.
+- ten semantic slices have completed in the current batch.
 
 An interrupted or blocked slice remains visible and does not count as completed.
 Record provisional blockers with witnesses, affected owner and why work must
@@ -98,7 +105,7 @@ worked around by quietly choosing a new case.
 
 ## Review report
 
-At the three-slice boundary (or earlier trigger), stop before starting another
+At the ten-slice boundary (or earlier trigger), stop before starting another
 slice and request maintainer review. Report:
 
 - selected-profile exact movement from batch start to end, per-slice and net;
@@ -116,20 +123,37 @@ not itself create a new promotion decision.
 
 ## Live batch register
 
+- **B12: 0/10 completed**, authorized 2026-10-24 after B11 approval.
+  Start selected **593/3,173**, ordinary **2,504/3,173**. R0 9/9 closed,
+  no provisional blockers, no-gain streak 0. Fresh frontier ranking and
+  preimplementation declarations precede each slice. Stop at 10/10 or an
+  existing early trigger. Counts survive commits, resumptions and handoffs.
+
+## Preserved B11 register
+
 - Batch **B11**, maintainer approved B10 and continuation on 2026-10-24;
-  completed **1/3**. Start selected **578/3,173**, ordinary **2,504/3,173**.
+  completed **3/3**. Start selected **578/3,173**, ordinary **2,504/3,173**.
+  **STOP: batch review due**, [completion review](evidence/b11-completion-review-2026-10-24.md).
+  Final selected **593 (+15 batch)**; ordinary **2,504 unchanged**. No fourth
+  slice or next batch before disposition.
   S1 [closed](evidence/b11-s1-literal-boolean-pairs-2026-10-24.md): selected
   **581 (+3)**, ordinary unchanged; gates/WASM pass. S2 preflight may start.
   **B11-C01 closed** after [approved repair and unchanged replays](evidence/b11-c01-repair-2026-10-24.md).
-  **STOP: B11-C02**, S2's remaining precision preflight demonstrates unrounded
-  number-function output. No S2 admission/S3 or broader repair before review.
+  **B11-C02 closed** after the [approved qualified repair](evidence/b11-c02-repair-2026-10-24.md).
+  All counters unchanged in both profiles; focused/policy/control tests,
+  repository gates and WASM pass. Resume the recorded S2 literal-only number
+  scope. S2 [closed](evidence/b11-s2-literal-number-2026-10-24.md): **585 (+4)**,
+  ordinary 2,504 unchanged; focused controls, both replays, gates/WASM pass.
   [Evidence](evidence/b11-c02-number-double-blocker-2026-10-24.md).
   [Current review](evidence/b11-c02-review-2026-10-24.md) records verified C01
-  closure, final reports and the failing C02 witness. No S2 promotion/admission.
+  closure and the historical failing C02 witness. The witness now passes as a
+  normal test; repair evidence is recorded separately. No public promotion.
+  S3 [closed](evidence/b11-s3-literal-starts-with-2026-10-24.md): **593 (+8)**,
+  ordinary unchanged; both replays, focused tests and gates/WASM pass.
   Repair is not a breadth slice. No-gain streak 0;
   R0 remains closed 9/9. See [blocker](evidence/b11-c01-number-conversion-blocker-2026-10-24.md).
   [Early review](evidence/b11-review-2026-10-24.md) records final verified totals
-  and the explicitly failing manual witness. Maintainer disposition required.
+  and the historical failing manual witness. The repair disposition is approved.
 - Fresh full replay (`.workbench/b11-before.log`) retains 446 mapped value-of
   refusals versus 128 for-each refusals. Counts are triage, not promised gains.
 - **B11-S1 preimplementation scope:** unchanged boolean20 (`'foo' and 'fop'`),
@@ -151,6 +175,18 @@ admission, pin edition-sensitive lexical conversion (including leading plus),
 whitespace, NaN and double formatting through ordinary and selected paths.
 Stop on a shared defect rather than choosing only flattering literal values;
 otherwise finish focused controls, both full replays and gates/WASM.
+
+B11-S3 preimplementation declaration: fresh S2 full replay ranks 439 mapped
+value-of refusals versus 128 for-each. Unchanged string06 and string44–50 first
+refuse literal `starts-with` values. Admit only unprefixed `starts-with(...)`
+with exactly two quoted strings through the shared constant string folder and
+ordinary Boolean result path. Retain the existing 4,096-byte admission ceiling.
+Exclude source/variable/context arguments, nested calls, conversion, collation
+arguments, prefixed calls, contains/substring families and Boolean composition.
+Pin empty needle/haystack, case sensitivity, Unicode and non-normalization,
+commas/parentheses inside literals, arity/scope exclusions, controls and recovery.
+Stop after focused tests, both full replays and repository/WASM gates, then
+return at B11 3/3; no adjacent fourth slice.
 
 ## Preserved B10 register
 

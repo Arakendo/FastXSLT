@@ -70,14 +70,27 @@ pub(crate) fn fold_xslt10_numeric_literal(expression: &str) -> Option<String> {
 }
 
 pub(crate) fn fold_number_conversion(expression: &str) -> Option<String> {
+    fold_number_conversion_with_string_rules(expression, false)
+}
+
+/// The caller supplies processor policy, not the stylesheet's local version.
+pub(crate) fn fold_number_conversion_with_string_rules(
+    expression: &str,
+    legacy_string_rules: bool,
+) -> Option<String> {
     let argument = number_function_call(expression)?;
     if argument.is_empty() {
         return None;
     }
     if let Some(lexical) = xpath_string_literal(argument) {
+        if legacy_string_rules
+            && super::constant_boolean_experiment::parse_xpath10_numeric_string(lexical).is_none()
+        {
+            return Some("NaN".to_owned());
+        }
         return evaluate_number_lexical(lexical).ok();
     }
-    canonical_finite_decimal(argument.trim())
+    canonical_finite_double(argument.trim())
 }
 
 pub(crate) fn fold_xslt10_non_finite_division(expression: &str) -> Option<Xslt10NonFiniteValue> {
@@ -429,8 +442,11 @@ pub(crate) fn evaluate_number_lexical(lexical: &str) -> Result<String, ConstantN
     // Numeric conversion consumes XML S, not Unicode whitespace. Keep token
     // parsing and the existing edition/capability decisions unchanged.
     let lexical = lexical.trim_matches([' ', '\t', '\r', '\n']);
-    if let Some(value) = canonical_finite_decimal(lexical) {
-        return Ok(value);
+    if is_admitted_decimal_lexical(lexical) {
+        // A valid decimal spelling still denotes a double after number().
+        // Preserve the existing finite capability boundary: overflow is
+        // unsupported, never an invalid-string NaN or unrounded decimal.
+        return canonical_finite_double(lexical).ok_or(ConstantNumericFailure::Unsupported);
     }
     let numeric_extension = lexical
         .bytes()
@@ -1036,6 +1052,74 @@ mod tests {
         fold_xslt10_numeric_literal, fold_xslt10_static_string_number, integral_function_call,
         number_function_call,
     };
+
+    #[test]
+    fn number_conversion_legacy_string_rules_are_explicit() {
+        for input in ["+1", "1e0", "INF", "NaN", "Infinity", "1x", "", "\u{a0}1"] {
+            assert_eq!(
+                super::fold_number_conversion_with_string_rules(
+                    &format!("number('{input}')"),
+                    true
+                ),
+                Some("NaN".to_owned())
+            );
+        }
+        assert_eq!(
+            super::fold_number_conversion_with_string_rules("number('+1')", false),
+            Some("1".to_owned())
+        );
+        for input in ["1", "-1", " 1 ", "9007199254740993", "0.100000000000000005"] {
+            let expression = format!("number('{input}')");
+            assert_eq!(
+                super::fold_number_conversion_with_string_rules(&expression, true),
+                fold_number_conversion(&expression)
+            );
+        }
+        // Valid but not yet admitted lexical extensions stay unsupported.
+        for input in [".1", "1."] {
+            assert_eq!(
+                super::fold_number_conversion_with_string_rules(
+                    &format!("number('{input}')"),
+                    true
+                ),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn number_conversion_rounds_double_precision_and_preserves_range_boundary() {
+        for (input, expected) in [
+            ("9007199254740991", "9007199254740991"),
+            ("9007199254740992", "9007199254740992"),
+            ("9007199254740993", "9007199254740992"),
+            ("9007199254740995", "9007199254740996"),
+            ("-9007199254740993", "-9007199254740992"),
+            ("0.100000000000000005", "0.1"),
+            ("-0.000", "0"),
+            ("+1", "1"),
+        ] {
+            assert_eq!(evaluate_number_lexical(input), Ok(expected.to_owned()));
+            for expression in [format!("number('{input}')"), format!("number({input})")] {
+                assert_eq!(
+                    fold_number_conversion(&expression),
+                    Some(expected.to_owned())
+                );
+            }
+        }
+        let overflow = "9".repeat(400);
+        assert_eq!(
+            evaluate_number_lexical(&overflow),
+            Err(ConstantNumericFailure::Unsupported)
+        );
+        assert_eq!(
+            fold_number_conversion(&format!("number('{overflow}')")),
+            None
+        );
+        let underflow = format!("-0.{}1", "0".repeat(400));
+        assert_eq!(evaluate_number_lexical(&underflow), Ok("0".to_owned()));
+        assert_eq!(evaluate_number_lexical("1x"), Ok("NaN".to_owned()));
+    }
 
     #[test]
     fn compares_checked_exact_rational_constants() {

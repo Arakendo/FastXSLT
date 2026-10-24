@@ -1,7 +1,8 @@
 # B11-C02: number-function folding preserves decimal text instead of double conversion
 
-Status: **provisional correctness blocker; B11 stopped at 1/3**.
-B11-C01 whitespace repair is closed and retained. No S2 admission or S3.
+Status: **closed by approved [repair](b11-c02-repair-2026-10-24.md) and
+[S2 integration](b11-s2-literal-number-2026-10-24.md)**. The reproduction and
+stop below preserve the original checkpoint, when B11 was 1/3.
 
 ## Reproduction
 

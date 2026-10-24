@@ -1698,8 +1698,19 @@ fn lower_selected_value_of(
         element,
         escaping,
         &mut |document, element, expression, location| {
-            value_expression_compiler::compile_value_expression_with_mode(
-                document, element, expression, location, mode,
+            // LocalVersion carries selected edition as well as declared-version
+            // interpretation. A modern 1.0 declaration is not a legacy processor.
+            value_expression_compiler::compile_value_expression_with_processor(
+                document,
+                element,
+                expression,
+                location,
+                mode,
+                if matches!(version, LocalVersion::ModernWitness(_)) {
+                    crate::xslt::golden_semantics_experiment::ProcessorPolicyStamp::DeclarationDrivenBaseline
+                } else {
+                    crate::xslt::golden_semantics_experiment::ProcessorPolicyStamp::Xslt10Reference
+                },
             )
         },
     )
@@ -1713,6 +1724,8 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_)) && boolean_comparison_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && mixed_boolean_equality_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_pair_value(path)
+        || !matches!(version, LocalVersion::ModernWitness(_)) && literal_number_value(path)
+        || !matches!(version, LocalVersion::ModernWitness(_)) && literal_starts_with_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && path
                 .strip_prefix("./")
@@ -1798,6 +1811,25 @@ fn boolean_comparison_value(expression: &str) -> bool {
 fn plain_comparison_string(expression: &str) -> bool {
     xpath_string_literal(expression)
         .is_some_and(|value| !value.contains(['=', '!', '<', '>', '(', ')']))
+}
+
+fn literal_starts_with_value(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression.trim().starts_with("starts-with(")
+        && matches!(
+            crate::xpath::static_string_experiment::fold_binary_literal_function(expression),
+            Some(crate::xpath::static_string_experiment::StaticStringFunctionValue::Boolean(_))
+        )
+}
+
+fn literal_number_value(expression: &str) -> bool {
+    expression.len() <= 4096
+        && crate::xpath::constant_numeric_experiment::number_function_call(expression).is_some_and(
+            |argument| {
+                xpath_string_literal(argument).is_some()
+                    || template_arguments::selected_integer_argument(argument)
+            },
+        )
 }
 
 fn literal_boolean_pair_value(expression: &str) -> bool {

@@ -206,8 +206,11 @@ Keep approved scope closed between reviewed revisions; report corpus movement
 separately from obligation closure. New mandatory blockers are provisional and
 reported outside the approved denominator until maintainer disposition; do not
 proceed through known defects or promote with unresolved provisional blockers.
-Review after three semantic tranches (not chat turns/commits), or at the ADR's
-earlier triggers. Unsupported features can remain explicit; existing accepted
+Review after three semantic tranches by default (not chat turns/commits), or
+at the ADR's earlier triggers. The processor-edition-profile post-promotion
+campaign has a maintainer-approved ten-slice interval from B12; carry its live
+register across sessions and retain all early-stop rules. Unsupported features
+can remain explicit; existing accepted
 gates cannot be waived. Do not retrofit historical campaigns during this pilot.
 
 Group sustained blocker/campaign paperwork under `docs/Campaigns/<topic>/`.

@@ -344,7 +344,7 @@ pub(crate) fn parse_xpath_number_literal(source: &str) -> Option<f64> {
 
 // String conversion has XML S whitespace, not Rust's Unicode whitespace.
 // Keep it separate from expression-token trimming and Boolean string truth.
-fn parse_xpath10_numeric_string(source: &str) -> Option<f64> {
+pub(crate) fn parse_xpath10_numeric_string(source: &str) -> Option<f64> {
     parse_number_lexical(source.trim_matches([' ', '\t', '\r', '\n']))
 }
 

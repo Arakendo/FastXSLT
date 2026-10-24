@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete (9/9); B11 stopped at 1/3 on B11-C02; C01 repaired**.
+Status: **R0 complete (9/9); B11 approved; B12 authorized, 0/10 slices**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -9,20 +9,22 @@ accounting. No public selector, default change or conformance claim is authorize
 
 ## Current work
 
-- [B11-C01 whitespace repair](evidence/b11-c01-repair-2026-10-24.md) is verified,
-  with unchanged full replays. S2's remaining precision preflight exposes
-  [B11-C02](evidence/b11-c02-number-double-blocker-2026-10-24.md): number-function
-  folding preserves decimal text instead of double rounding. Selected **581**,
-  ordinary **2,504**, no S2 admission. Return for consolidated bounded conversion
-  repair disposition; carry B11 1/3.
-  [Current review and final reports](evidence/b11-c02-review-2026-10-24.md).
+- Maintainer approved B11 and a ten-slice ordinary breadth interval on
+  2026-10-24. Follow the [live register](breadth-workflow.md); all early-stop
+  safeguards remain. B12 starts at selected 593, ordinary 2,504.
+
+- [B11 completion review](evidence/b11-completion-review-2026-10-24.md):
+  selected **578 → 593 (+15)** across literal Boolean pairs, literal number
+  conversion and literal starts-with. Ordinary **2,504 unchanged**. C01/C02
+  repaired; no unresolved blocker. Review accepted; carry its historical **3/3**.
+  No profile/default/API change.
 
 - B11: [literal Boolean pairs](evidence/b11-s1-literal-boolean-pairs-2026-10-24.md)
   add **3 selected exact (578 → 581)**; ordinary **2,504 unchanged**. S2
   number-function preflight exposes [B11-C01](evidence/b11-c01-number-conversion-blocker-2026-10-24.md),
   a separate numeric-string whitespace defect. No S2 admission or S3; return
   for repair disposition (subsequently approved and closed above). Preserve the
-  [live counter](breadth-workflow.md) at 1/3; the current stop is C02.
+  [live counter](breadth-workflow.md); the historical C02 stop is now repaired.
   [Early review and final reports](evidence/b11-review-2026-10-24.md).
 
 - [B10 completion review](evidence/b10-completion-review-2026-10-23.md): three
