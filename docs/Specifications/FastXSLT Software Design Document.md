@@ -710,7 +710,28 @@ restricts conversion whitespace to XML S without changing corpus totals.
 [B11-C02 repair](../Campaigns/processor-edition-profile/evidence/b11-c02-repair-2026-10-24.md)
 rounds finite number conversion through double and preserves explicit processor
 qualification before arithmetic folding. Ordinary declared-version controls
-do not select strict legacy semantics. B11 is complete 3/3 and awaits review.
+do not select strict legacy semantics. B11 is complete and accepted.
+
+B12 extends the incomplete selected profile through shared semantics for literal
+contains, substring-before/after, concatenation, string-length and translate,
+plus normalize-space on literals and relative named-child paths, and positional
+substring with a quoted string and finite numeric literal positions, and
+two-finite-literal numeric comparisons, named-child string-length and
+named-child/literal contains and starts-with. Selected **641/3,173**, ordinary
+**2,504 unchanged**. No public/default selection changes.
+The campaign's approved review interval is ten slices with existing early stops.
+[B12 stopped at 6/10](../Campaigns/processor-edition-profile/evidence/b12-review-2026-10-24.md)
+when positional substring preflight exposed an existing shared rounding defect.
+The [approved repair](../Campaigns/processor-edition-profile/evidence/b12-c01-repair-2026-10-24.md)
+passed unchanged dual replays before the bounded substring slice resumed.
+S7 earned nine cases; [B12-C02](../Campaigns/processor-edition-profile/evidence/b12-c02-numeric-comparison-2026-10-24.md)
+then stopped S8 preflight on legacy numeric comparison precision. Its
+[approved repair](../Campaigns/processor-edition-profile/evidence/b12-c02-repair-2026-10-24.md)
+passed unchanged dual replays before S8 earned six cases. C03's approved
+[wiring repair](../Campaigns/processor-edition-profile/evidence/b12-c03-repair-2026-10-24.md)
+passed unchanged dual replay before S9/S10 earned +1/+4 cases. Modern cardinality
+rules remain unchanged. B12 is complete at 10/10 with all blockers closed;
+further breadth awaits the campaign review, not a new default or public selector.
 
 Context-taking helpers that still use declaration-driven lowering accept only
 that processor qualification; a selected processor request fails explicitly

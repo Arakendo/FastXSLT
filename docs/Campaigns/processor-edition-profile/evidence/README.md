@@ -1,5 +1,23 @@
 # Evidence: evidence
 
+- [B12 complete 10/10: +48 selected exact, all blockers closed](b12-completion-review-2026-10-24.md)
+
+- [B12-C03 repaired with unchanged dual replay](b12-c03-repair-2026-10-24.md)
+
+- [B12 review at 8/10: +43 selected, C03 wiring stop](b12-c03-review-2026-10-24.md)
+
+- [B12-C02 repaired, unchanged full profiles](b12-c02-repair-2026-10-24.md)
+
+- [B12 review at 7/10: +37 selected, C01 closed, C02 open](b12-c02-review-2026-10-24.md)
+
+- [B12-C02 numeric precision stop](b12-c02-numeric-comparison-2026-10-24.md)
+
+- [B12-C01 repair and unchanged dual replay](b12-c01-repair-2026-10-24.md)
+
+- [B12 ten-slice scopes and progress](b12-progress-2026-10-24.md)
+- [B12 early review: +28, stopped at 6/10 on rounding](b12-review-2026-10-24.md)
+- [B12-C01 substring rounding stop](b12-c01-substring-rounding-2026-10-24.md)
+
 - [B11 completion: +15 selected exact, C01/C02 closed, review due](b11-completion-review-2026-10-24.md)
 - [B11-S3: two-literal starts-with](b11-s3-literal-starts-with-2026-10-24.md)
 - [B11-S2: literal number conversion](b11-s2-literal-number-2026-10-24.md)

@@ -183,6 +183,18 @@ pub(crate) fn fold_xslt10_finite_comparison(expression: &str) -> Option<bool> {
         ) {
             return Some((left == right) == matches!(comparison, NumericComparison::Equal));
         }
+        // XPath 1.0 numeric literals denote doubles. Convert the original
+        // lexical operands directly, before exact-rational parsing can retain
+        // precision the selected language does not have. Composite arithmetic
+        // and string conversion remain owned by their existing paths.
+        if let (Some(left), Some(right)) = (
+            super::constant_boolean_experiment::parse_xpath_number_literal(left)
+                .filter(|value| value.is_finite()),
+            super::constant_boolean_experiment::parse_xpath_number_literal(right)
+                .filter(|value| value.is_finite()),
+        ) {
+            return Some(comparison.evaluate_ordering(left.partial_cmp(&right)));
+        }
         let left = evaluate_xslt10(left.trim()).ok()?;
         let right = evaluate_xslt10(right.trim()).ok()?;
         let ordering = compare_xslt10_numbers(
@@ -227,7 +239,10 @@ enum NumericComparison {
 
 impl NumericComparison {
     fn evaluate(self, left: Xslt10ConstantNumber, right: Xslt10ConstantNumber) -> bool {
-        let ordering = compare_xslt10_numbers(left, right);
+        self.evaluate_ordering(compare_xslt10_numbers(left, right))
+    }
+
+    fn evaluate_ordering(self, ordering: Option<Ordering>) -> bool {
         match self {
             Self::Equal => ordering.is_some_and(Ordering::is_eq),
             Self::NotEqual => ordering.is_none_or(|ordering| !ordering.is_eq()),
@@ -1385,6 +1400,51 @@ mod tests {
             assert_eq!(fold_xslt10_finite_comparison(expression), Some(expected));
         }
         assert_eq!(fold_xslt10_finite_comparison("source = 1"), None);
+    }
+
+    #[test]
+    fn legacy_literal_comparisons_use_double_precision_for_all_operators() {
+        for (left, right, ordering) in [
+            (
+                "9007199254740993",
+                "9007199254740992",
+                std::cmp::Ordering::Equal,
+            ),
+            ("1.00000000000000001", "1", std::cmp::Ordering::Equal),
+            ("1.0000000000000002", "1", std::cmp::Ordering::Greater),
+            ("0.9999999999999999", "1", std::cmp::Ordering::Less),
+            ("-0", "0", std::cmp::Ordering::Equal),
+            (
+                "-9007199254740993",
+                "-9007199254740992",
+                std::cmp::Ordering::Equal,
+            ),
+        ] {
+            for (operator, expected) in [
+                ("=", ordering.is_eq()),
+                ("!=", !ordering.is_eq()),
+                ("<", ordering.is_lt()),
+                ("<=", !ordering.is_gt()),
+                (">", ordering.is_gt()),
+                (">=", !ordering.is_lt()),
+            ] {
+                let expression = format!("{left} {operator} {right}");
+                assert_eq!(
+                    fold_xslt10_finite_comparison(&expression),
+                    Some(expected),
+                    "{expression}"
+                );
+            }
+        }
+        // The modern exact-rational owner is not changed by the legacy repair.
+        assert_eq!(
+            compare("9007199254740993", "9007199254740992"),
+            Ok(std::cmp::Ordering::Greater)
+        );
+        assert_eq!(
+            compare("1.00000000000000001", "1"),
+            Ok(std::cmp::Ordering::Greater)
+        );
     }
 
     #[test]

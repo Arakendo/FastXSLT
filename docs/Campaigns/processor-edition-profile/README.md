@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete (9/9); B11 approved; B12 authorized, 0/10 slices**.
+Status: **R0 complete (9/9); B12 complete 10/10, maintainer review due**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -9,9 +9,16 @@ accounting. No public selector, default change or conformance claim is authorize
 
 ## Current work
 
+- **B12 complete:** **641 selected (+48 batch)** and **2,504 ordinary unchanged**.
+  C01–C03 are closed; S9/S10 earned +1/+4 after C03's verified repair.
+  All repository/WASM/corpus and policy/control gates pass. No eleventh slice
+  before maintainer review. [Completion review](evidence/b12-completion-review-2026-10-24.md).
+
 - Maintainer approved B11 and a ten-slice ordinary breadth interval on
   2026-10-24. Follow the [live register](breadth-workflow.md); all early-stop
   safeguards remain. B12 starts at selected 593, ordinary 2,504.
+  The [progress record](evidence/b12-progress-2026-10-24.md) records each scope
+  and measured result; the [live register](breadth-workflow.md) owns the count.
 
 - [B11 completion review](evidence/b11-completion-review-2026-10-24.md):
   selected **578 → 593 (+15)** across literal Boolean pairs, literal number
@@ -115,7 +122,7 @@ accounting. No public selector, default change or conformance claim is authorize
 
 - [Breadth workflow and live register](breadth-workflow.md) govern current work:
   declare each narrow slice, proceed without individual approval when eligible,
-  and return after at most three completed semantic slices or an earlier trigger.
+  and return after at most ten completed semantic slices or an earlier trigger.
   Carry the register across commits, compaction, handoffs and resumed sessions.
 - [Promotion ledger](promotion-ledger.md) remains the authoritative closed R0
   scope and obligation record; it is not the current breadth counter.

@@ -36,6 +36,14 @@ mod conditional_integration;
 #[path = "selected_introspection.rs"]
 mod selected_introspection;
 
+#[path = "value_admission/mod.rs"]
+mod value_admission;
+use value_admission::{
+    boolean_comparison_value, finite_numeric_value, literal_boolean_pair_value,
+    literal_boolean_value, literal_comparison_value, literal_delimiter_value, literal_number_value,
+    literal_string_boolean_value, mixed_boolean_equality_value,
+};
+
 #[path = "keys/mod.rs"]
 mod selected_keys;
 
@@ -1725,7 +1733,18 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_)) && mixed_boolean_equality_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_pair_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_number_value(path)
-        || !matches!(version, LocalVersion::ModernWitness(_)) && literal_starts_with_value(path)
+        || !matches!(version, LocalVersion::ModernWitness(_)) && literal_string_boolean_value(path)
+        || !matches!(version, LocalVersion::ModernWitness(_)) && literal_delimiter_value(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::concatenation(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::string_length(path)
+        || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::translate(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::normalize_space(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::source_string_predicate(path)
+        || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::substring(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && path
                 .strip_prefix("./")
@@ -1770,120 +1789,6 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || path
             .split('/')
             .all(|step| step == "text()" || is_ascii_ncname(step))
-}
-
-fn literal_comparison_value(expression: &str) -> bool {
-    expression.len() <= 4096
-        && ["<=", ">=", "!=", "=", "<", ">"].iter().any(|operator| {
-            expression
-                .split_once(operator)
-                .is_some_and(|(left, right)| {
-                    let (left, right) = (left.trim(), right.trim());
-                    (template_arguments::selected_integer_argument(left)
-                        && template_arguments::selected_integer_argument(right))
-                        || (plain_comparison_string(left) && plain_comparison_string(right))
-                        || matches!(*operator, "=" | "!=")
-                            && ((plain_comparison_string(left)
-                                && template_arguments::selected_integer_argument(right))
-                                || (template_arguments::selected_integer_argument(left)
-                                    && plain_comparison_string(right)))
-                })
-        })
-}
-
-fn boolean_comparison_value(expression: &str) -> bool {
-    let expression = expression.trim();
-    let comparison = expression
-        .strip_prefix("not(")
-        .and_then(|inner| inner.strip_suffix(')'))
-        .unwrap_or(expression);
-    expression.len() <= 4096
-        && ["!=", "="].iter().any(|operator| {
-            comparison
-                .split_once(operator)
-                .is_some_and(|(left, right)| {
-                    matches!(left.trim(), "true()" | "false()")
-                        && matches!(right.trim(), "true()" | "false()")
-                })
-        })
-}
-
-fn plain_comparison_string(expression: &str) -> bool {
-    xpath_string_literal(expression)
-        .is_some_and(|value| !value.contains(['=', '!', '<', '>', '(', ')']))
-}
-
-fn literal_starts_with_value(expression: &str) -> bool {
-    expression.len() <= 4096
-        && expression.trim().starts_with("starts-with(")
-        && matches!(
-            crate::xpath::static_string_experiment::fold_binary_literal_function(expression),
-            Some(crate::xpath::static_string_experiment::StaticStringFunctionValue::Boolean(_))
-        )
-}
-
-fn literal_number_value(expression: &str) -> bool {
-    expression.len() <= 4096
-        && crate::xpath::constant_numeric_experiment::number_function_call(expression).is_some_and(
-            |argument| {
-                xpath_string_literal(argument).is_some()
-                    || template_arguments::selected_integer_argument(argument)
-            },
-        )
-}
-
-fn literal_boolean_pair_value(expression: &str) -> bool {
-    let literal = |value: &str| {
-        let value = value.trim();
-        template_arguments::selected_integer_argument(value)
-            || (plain_comparison_string(value)
-                && !value.contains(" and ")
-                && !value.contains(" or "))
-    };
-    expression.len() <= 4096
-        && [" and ", " or "].iter().any(|operator| {
-            expression
-                .split_once(operator)
-                .is_some_and(|(left, right)| literal(left) && literal(right))
-        })
-}
-
-fn mixed_boolean_equality_value(expression: &str) -> bool {
-    expression.len() <= 4096
-        && ["!=", "="].iter().any(|operator| {
-            expression
-                .split_once(operator)
-                .is_some_and(|(left, right)| {
-                    let (left, right) = (left.trim(), right.trim());
-                    let boolean = |value| matches!(value, "true()" | "false()");
-                    let scalar = |value| {
-                        plain_comparison_string(value)
-                            || template_arguments::selected_integer_argument(value)
-                    };
-                    (boolean(left) && scalar(right)) || (scalar(left) && boolean(right))
-                })
-        })
-}
-
-fn finite_numeric_value(expression: &str) -> bool {
-    expression.len() <= 4096
-        && crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(expression)
-            .is_some_and(f64::is_finite)
-        && crate::xpath::constant_numeric_experiment::fold_xslt10_numeric_literal(expression)
-            .is_some()
-}
-
-fn literal_boolean_value(expression: &str) -> bool {
-    let expression = expression.trim();
-    expression
-        .strip_prefix("boolean(")
-        .or_else(|| expression.strip_prefix("not("))
-        .and_then(|tail| tail.strip_suffix(')'))
-        .is_some_and(|argument| {
-            let argument = argument.trim();
-            xpath_string_literal(argument).is_some()
-                || template_arguments::selected_integer_argument(argument)
-        })
 }
 
 fn selected_numeric_variable(expression: &str, version: LocalVersion) -> Option<&str> {

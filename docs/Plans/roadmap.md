@@ -13,13 +13,18 @@ copy. [B03 completed 3/3; B04 continuation approved](../Campaigns/processor-edit
 No R0 denominator change.
 
 Current operation: [autonomous bounded breadth](../Campaigns/processor-edition-profile/breadth-workflow.md),
-batch **B11**, [complete 3/3; review due](../Campaigns/processor-edition-profile/evidence/b11-completion-review-2026-10-24.md).
-Selected **593/3,173 (+15 batch)**; ordinary **2,504/3,173** unchanged. C01/C02
-repairs are verified. Literal number and starts-with slices are complete;
-no fourth slice before maintainer review. Record each named
+batch **B12**, authorized after [B11 approval](../Campaigns/processor-edition-profile/evidence/b11-completion-review-2026-10-24.md)
+with a maintainer-selected **ten-slice** finite interval. Start selected
+**593/3,173**; ordinary **2,504/3,173**. All early-stop triggers remain.
+Current **10/10 complete**: selected **641 (+48)**, ordinary unchanged.
+C01–C03 were repaired under maintainer approval; S9/S10 gained +1/+4 cases.
+[Completion review](../Campaigns/processor-edition-profile/evidence/b12-completion-review-2026-10-24.md)
+records all passing gates and closed blockers. Return for review before another
+batch; no eleventh slice under B12.
+Record each named
 blocker, scope, exclusions and stop condition before
 coding; eligible routine slices need no individual approval. Carry the live
-counter across sessions/commits/handoffs and return after three semantic slices
+counter across sessions/commits/handoffs and return after ten semantic slices
 or an earlier architectural, correctness, security, regression or scope trigger.
 R0 stays closed; promotion/public/default decisions remain maintainer-owned.
 

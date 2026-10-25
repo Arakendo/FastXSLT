@@ -716,6 +716,7 @@ pub(super) fn compile_value_expression_with_processor(
             .and_then(|value| value.strip_suffix(')'))
             .filter(|value| has_balanced_parentheses(value))
         && let Some(path) = compile_string_path(document, element, argument, location)
+            .or_else(|| compile_string_path_argument(document, element, argument, location))
     {
         return Ok(ValueExpression::Xslt10FirstNodeStringLengthPath(path));
     }
@@ -3210,6 +3211,16 @@ fn compile_string_path(
                 .and_then(|value| value.strip_suffix(')'))
         })?
         .trim();
+    compile_string_path_argument(document, element, argument, location)
+}
+
+fn compile_string_path_argument(
+    document: &Document,
+    element: NodeId,
+    argument: &str,
+    location: &SourceLocation,
+) -> Option<LocationPath> {
+    let argument = argument.trim();
     if argument.is_empty() || !has_balanced_parentheses(argument) {
         return None;
     }

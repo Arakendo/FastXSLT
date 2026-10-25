@@ -123,7 +123,19 @@ not itself create a new promotion decision.
 
 ## Live batch register
 
-- **B12: 0/10 completed**, authorized 2026-10-24 after B11 approval.
+- **B12: 10/10 completed; stopped for maintainer review**, authorized 2026-10-24 after B11 approval.
+  Current selected **641**, ordinary **2,504 unchanged**; gains +8/+9/+3/+1/+6/+1/+9/+6/+1/+4;
+  completed-slice gates/WASM pass. **B12-C01 closed** after the maintainer-approved
+  [repair and unchanged dual replays](evidence/b12-c01-repair-2026-10-24.md).
+  S7 completed. **B12-C02 closed** by [approved repair](evidence/b12-c02-repair-2026-10-24.md)
+  and unchanged dual replays. Repair does not count as a slice. S8 completed;
+  **B12-C03 closed** by [approved repair](evidence/b12-c03-repair-2026-10-24.md)
+  and unchanged dual replays. S9 and S10 completed. All gates, dual replays,
+  WASM, 230 policy probes and 24 controls pass. No eleventh slice.
+  The repair does not count as a slice.
+  [Completion review](evidence/b12-completion-review-2026-10-24.md) records all
+  ten slices, closed repairs and final verification. No remaining blockers.
+  [Per-slice scopes and results](evidence/b12-progress-2026-10-24.md).
   Start selected **593/3,173**, ordinary **2,504/3,173**. R0 9/9 closed,
   no provisional blockers, no-gain streak 0. Fresh frontier ranking and
   preimplementation declarations precede each slice. Stop at 10/10 or an

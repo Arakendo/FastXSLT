@@ -2,6 +2,9 @@ use super::*;
 use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
 use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
 
+#[path = "selected_literal_string_tests.rs"]
+mod literal_strings;
+
 #[test]
 fn selected_literal_boolean_shared_reference_pins_truth_and_arity() {
     use crate::xpath::constant_boolean_experiment::{BooleanParseFailure, evaluate, parse};
@@ -387,15 +390,7 @@ fn selected_value_integer_comparisons_share_scalar_semantics() {
                 expected
             );
         }
-        for expression in [
-            "1=1.0",
-            "2147483648=2147483648",
-            "1.0='1'",
-            "1==1",
-            "1=",
-            "1=1 and true()",
-            "r=1",
-        ] {
+        for expression in ["1.0='1'", "1==1", "1=", "1=1 and true()", "r=1"] {
             assert_eq!(
                 program(version, expression).unwrap_err().category,
                 FailureCategory::Unsupported
@@ -549,7 +544,7 @@ fn selected_literal_starts_with_preserves_strings_and_scope() {
             );
         }
         for expression in [
-            "starts-with(r,'x')",
+            "starts-with(r/@a,'x')",
             "starts-with($x,'x')",
             "starts-with(.,'x')",
             "starts-with(1,'1')",
@@ -559,7 +554,6 @@ fn selected_literal_starts_with_preserves_strings_and_scope() {
             "starts-with('x','x','uri')",
             "starts-with(string('x'),'x')",
             "fn:starts-with('x','x')",
-            "contains('x','x')",
             "starts-with('x','x') or true()",
         ] {
             assert_eq!(

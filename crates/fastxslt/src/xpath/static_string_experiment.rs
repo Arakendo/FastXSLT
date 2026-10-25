@@ -195,7 +195,14 @@ pub(crate) fn parse_finite_number(source: &str) -> Option<f64> {
 }
 
 fn xpath_round(value: f64) -> f64 {
-    (value + 0.5).floor()
+    // round() already handles non-finite values, signed zero and midpoint
+    // neighbours without a separately rounded addition. Only exact negative
+    // half-integers need the XPath tie direction (toward positive infinity).
+    if value.fract().total_cmp(&-0.5).is_eq() {
+        value.ceil()
+    } else {
+        value.round()
+    }
 }
 
 pub(crate) fn split_arguments(source: &str, max_arguments: usize) -> Option<Vec<&str>> {
@@ -300,6 +307,57 @@ mod tests {
         fold_string_function, fold_substring_literals, fold_translate_literals,
         fold_xslt10_substring_literals,
     };
+
+    #[test]
+    fn substring_rounding_preserves_midpoint_neighbours_and_special_values() {
+        for (value, expected) in [
+            (0.5_f64.next_down(), 0.0),
+            (0.5, 1.0),
+            (0.5_f64.next_up(), 1.0),
+            ((-0.5_f64).next_down(), -1.0),
+            (-0.5, -0.0),
+            ((-0.5_f64).next_up(), -0.0),
+            (1.5_f64.next_down(), 1.0),
+            (1.5, 2.0),
+            ((-1.5_f64).next_down(), -2.0),
+            (-1.5, -1.0),
+            ((-1.5_f64).next_up(), -1.0),
+            (0.0, 0.0),
+            (-0.0, -0.0),
+            (f64::from_bits(1), 0.0),
+            (-f64::from_bits(1), -0.0),
+            (4_503_599_627_370_497.0, 4_503_599_627_370_497.0),
+            (f64::INFINITY, f64::INFINITY),
+            (f64::NEG_INFINITY, f64::NEG_INFINITY),
+        ] {
+            assert_eq!(
+                super::xpath_round(value).to_bits(),
+                expected.to_bits(),
+                "{value}"
+            );
+        }
+        assert!(super::xpath_round(f64::NAN).is_nan());
+    }
+
+    #[test]
+    fn substring_rounds_start_and_length_independently() {
+        for (start, length, expected) in [
+            (0.5_f64.next_down(), Some(1.0), ""),
+            (0.5, Some(1.0), "雪"),
+            (1.0, Some(0.5_f64.next_down()), ""),
+            (1.0, Some(0.5), "雪"),
+            (-0.5, Some(2.0), "雪"),
+            (2.0, Some(1.0), "😀"),
+            (f64::NAN, None, ""),
+            (1.0, Some(f64::NAN), ""),
+            (f64::INFINITY, None, ""),
+            (f64::NEG_INFINITY, None, "雪😀x"),
+            (f64::NEG_INFINITY, Some(f64::INFINITY), ""),
+            (2.0, Some(f64::INFINITY), "😀x"),
+        ] {
+            assert_eq!(super::evaluate_substring("雪😀x", start, length), expected);
+        }
+    }
 
     #[test]
     fn folds_literal_concatenation_with_one_xml_codepoint() {
