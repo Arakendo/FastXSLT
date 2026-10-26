@@ -1,0 +1,30 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hniysa23f8-0c5a04w-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.32s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+B13-C01	1.0	string(-0)	-0
+B13-C01	1.0	string(0002)	0002
+B13-C01	1.0	string(9007199254740993)	9007199254740993
+B13-C01	3.0	string(-0)	-0
+B13-C01	3.0	string(0002)	0002
+B13-C01	3.0	string(9007199254740993)	9007199254740993
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::b13_c01_numeric_string_conversion_preflight' (43672) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_string_tests.rs:33:5:
+assertion `left == right` failed
+  left: ["-0", "0002", "9007199254740993", "-0", "0002", "9007199254740993"]
+ right: ["0", "2", "9007199254740992", "0", "2", "9007199254740993"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::b13_c01_numeric_string_conversion_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::b13_c01_numeric_string_conversion_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2437 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

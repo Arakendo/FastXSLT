@@ -42,7 +42,7 @@ fn selected_b12_source_string_predicates() {
     }
     excluded(&[
         "contains(.,'a')",
-        "contains(r/@a,'a')",
+        "contains(r/@*,'a')",
         "contains(/r,'a')",
         "contains(r/*,'a')",
         "contains(r/a[1],'a')",
@@ -52,7 +52,7 @@ fn selected_b12_source_string_predicates() {
         "contains(r,'a','b')",
         "contains(string(r),'a')",
         "fn:contains(r,'a')",
-        "starts-with(r/@a,'a')",
+        "starts-with(r/@*,'a')",
         "starts-with(r,r)",
         "starts-with(r,'a') and true()",
     ]);
@@ -230,8 +230,8 @@ fn selected_b12_string_length_child_path() {
         ("string-length(r/missing)", "0"),
     ]);
     excluded(&[
-        "string-length()",
-        "string-length(.)",
+        "string-length(.,.)",
+        "string-length($v)",
         "string-length(@a)",
         "string-length(r/@a)",
         "string-length(/r/a)",
@@ -462,7 +462,7 @@ fn selected_b12_substring_literals() {
         ("substring(&quot;a,b&quot;,.5,2.)", "a,"),
     ]);
     excluded(&[
-        "substring(r,1)",
+        "substring(r/@*,1)",
         "substring(.,1)",
         "substring($v,1)",
         "substring('abc',1e0)",
@@ -506,7 +506,7 @@ fn selected_b12_contains_literals() {
         ("contains('a,b()','b()')", "true"),
     ]);
     excluded(&[
-        "contains(r/@a,'a')",
+        "contains(r/@*,'a')",
         "contains(.,'a')",
         "contains($a,'a')",
         "contains(1,'1')",
@@ -539,7 +539,7 @@ fn selected_b12_delimiter_literals() {
     ]);
     for name in ["substring-before", "substring-after"] {
         for args in [
-            "r,'a'",
+            "r/@*,'a'",
             ".,'a'",
             "$a,'a'",
             "1,'1'",
@@ -552,7 +552,7 @@ fn selected_b12_delimiter_literals() {
         }
         excluded(&[&format!("fn:{name}('a','a')")]);
     }
-    excluded(&["substring(r,1,2)"]);
+    excluded(&["substring(r/@*,1,2)"]);
     controls("substring-after('雪😀x','😀')");
 }
 
@@ -568,11 +568,11 @@ fn selected_b12_concat_literals() {
     excluded(&[
         "concat()",
         "concat('a')",
-        "concat('a',1)",
-        "concat('a',true())",
-        "concat('a',r)",
+        "concat('a',1.5)",
+        "concat(r,true())",
+        "concat('a',r/@a)",
         "concat('a',.)",
-        "concat('a',string('b'))",
+        "concat('a',string(string('b')))",
         "concat('a',concat('b','c'))",
         "fn:concat('a','b')",
     ]);
@@ -601,8 +601,8 @@ fn selected_b12_string_length_literal() {
         ("string-length('a,b()')", "5"),
     ]);
     excluded(&[
-        "string-length()",
-        "string-length(.)",
+        "string-length(.,.)",
+        "string-length($v)",
         "string-length(r/@a)",
         "string-length($v)",
         "string-length(1)",
@@ -631,7 +631,7 @@ fn selected_b12_translate_literals() {
         "translate()",
         "translate('a','a')",
         "translate('a','a','b','c')",
-        "translate(r,'a','b')",
+        "translate(r/@*,'a','b')",
         "translate(.,'a','b')",
         "translate($v,'a','b')",
         "translate(1,'1','b')",
@@ -680,8 +680,8 @@ fn selected_b12_normalize_space_literal_and_child_paths() {
         }
     }
     excluded(&[
-        "normalize-space()",
-        "normalize-space(.)",
+        "normalize-space(.,.)",
+        "normalize-space($v)",
         "normalize-space(@a)",
         "normalize-space(r/*)",
         "normalize-space(/r/a)",

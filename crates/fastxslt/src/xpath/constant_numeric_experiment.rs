@@ -363,6 +363,20 @@ pub(crate) fn fold_xslt10_nested_string_number_equality(expression: &str) -> Opt
     if right.contains('=') || left.trim_end().ends_with('!') {
         return None;
     }
+    // Plain numeric literals also reach this older nested-conversion folder.
+    // Preserve its lexical admission, but compare finite literals as doubles
+    // before canonical decimal strings can accidentally retain extra precision.
+    if let (Some(left), Some(right)) = (
+        canonical_finite_decimal(left.trim()),
+        canonical_finite_decimal(right.trim()),
+    ) && let (Some(left), Some(right)) = (
+        super::constant_boolean_experiment::parse_xpath_number_literal(&left)
+            .filter(|value| value.is_finite()),
+        super::constant_boolean_experiment::parse_xpath_number_literal(&right)
+            .filter(|value| value.is_finite()),
+    ) {
+        return Some(NumericComparison::Equal.evaluate_ordering(left.partial_cmp(&right)));
+    }
     let left = evaluate_xslt10_nested_string_number(left.trim())?;
     let right = evaluate_xslt10_nested_string_number(right.trim())?;
     Some(left == right)
@@ -394,6 +408,20 @@ fn evaluate_xslt10_nested_string_number(expression: &str) -> Option<String> {
         return canonical_finite_decimal(string_argument);
     }
     canonical_finite_decimal(expression)
+}
+
+pub(crate) fn xslt10_double_lexical(value: f64) -> String {
+    if value.is_nan() {
+        "NaN".to_owned()
+    } else if value == f64::INFINITY {
+        "Infinity".to_owned()
+    } else if value == f64::NEG_INFINITY {
+        "-Infinity".to_owned()
+    } else if value == 0.0 {
+        "0".to_owned()
+    } else {
+        value.to_string()
+    }
 }
 
 fn canonical_finite_double(expression: &str) -> Option<String> {
@@ -491,7 +519,7 @@ fn xpath_string_literal(expression: &str) -> Option<&str> {
     None
 }
 
-fn canonical_finite_decimal(lexical: &str) -> Option<String> {
+pub(super) fn canonical_finite_decimal(lexical: &str) -> Option<String> {
     if !is_admitted_decimal_lexical(lexical) {
         return None;
     }

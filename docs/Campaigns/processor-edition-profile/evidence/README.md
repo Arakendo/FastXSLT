@@ -1,5 +1,19 @@
 # Evidence: evidence
 
+- [B14 complete 10/10: selected +11, C01 closed](b14-completion-review-2026-10-25.md)
+
+- [B14-C01 approved repair closure](b14-c01-repair-2026-10-25.md)
+- [B14-C01 original correctness stop at 2/10](b14-c01-review-2026-10-25.md)
+- [B14 bounded scopes and progress](b14-progress-2026-10-25.md)
+
+- [B13 bounded scopes and progress](b13-progress-2026-10-24.md)
+- [B13 completion review: 10/10, selected +43](b13-completion-review-2026-10-25.md)
+- [B13 five-slice review and correctness stop](b13-review-2026-10-24.md)
+- [B13-C01 numeric string-folding witness](b13-c01-numeric-string-fold-2026-10-24.md)
+- [B13-C01 approved repair closure](b13-c01-repair-2026-10-24.md)
+- [B13-C02 six-slice review and source-concat witness](b13-c02-source-concat-review-2026-10-24.md)
+- [B13-C02 approved repair closure](b13-c02-repair-2026-10-25.md)
+
 - [B12 complete 10/10: +48 selected exact, all blockers closed](b12-completion-review-2026-10-24.md)
 
 - [B12-C03 repaired with unchanged dual replay](b12-c03-repair-2026-10-24.md)

@@ -19,7 +19,12 @@ pub(crate) fn fold(expression: &str) -> Option<String> {
     Some(value)
 }
 
+#[cfg(test)]
 pub(crate) fn fold_concat_literals(expression: &str) -> Option<String> {
+    fold_concat_with_compatibility(expression, false)
+}
+
+pub(crate) fn fold_concat_with_compatibility(expression: &str, xslt10: bool) -> Option<String> {
     const MAX_ARGUMENTS: usize = 4_096;
     let expression = expression.trim();
     let arguments = ["concat", "fn:concat"].iter().find_map(|name| {
@@ -34,12 +39,17 @@ pub(crate) fn fold_concat_literals(expression: &str) -> Option<String> {
     }
     let mut result = String::new();
     for argument in arguments {
-        result.push_str(&static_atom_string(argument)?);
+        result.push_str(&static_atom_string(argument, xslt10)?);
     }
     Some(result)
 }
 
+#[cfg(test)]
 pub(crate) fn fold_string_function(expression: &str) -> Option<String> {
+    fold_string_with_compatibility(expression, false)
+}
+
+pub(crate) fn fold_string_with_compatibility(expression: &str, xslt10: bool) -> Option<String> {
     let expression = expression.trim();
     let argument = ["string", "fn:string"].iter().find_map(|name| {
         expression
@@ -47,7 +57,7 @@ pub(crate) fn fold_string_function(expression: &str) -> Option<String> {
             .and_then(|tail| tail.strip_prefix('('))
             .and_then(|tail| tail.strip_suffix(')'))
     })?;
-    static_atom_string(argument)
+    static_atom_string(argument, xslt10)
 }
 
 pub(crate) fn fold_binary_literal_function(expression: &str) -> Option<StaticStringFunctionValue> {
@@ -239,7 +249,7 @@ pub(crate) fn split_arguments(source: &str, max_arguments: usize) -> Option<Vec<
         .then_some(arguments)
 }
 
-fn static_atom_string(source: &str) -> Option<String> {
+fn static_atom_string(source: &str, xslt10: bool) -> Option<String> {
     let source = source.trim();
     if let Some(value) = quoted_literal(source) {
         return Some(value.to_owned());
@@ -255,9 +265,16 @@ fn static_atom_string(source: &str) -> Option<String> {
             .and_then(|tail| tail.strip_prefix('('))
             .and_then(|tail| tail.strip_suffix(')'))
     }) {
-        return static_atom_string(argument);
+        return static_atom_string(argument, xslt10);
     }
-    parse_integer_literal(source).map(str::to_owned)
+    let integer = parse_integer_literal(source)?;
+    if xslt10 {
+        Some(super::constant_numeric_experiment::xslt10_double_lexical(
+            integer.parse().ok()?,
+        ))
+    } else {
+        super::constant_numeric_experiment::canonical_finite_decimal(integer)
+    }
 }
 
 fn quoted_literal(source: &str) -> Option<&str> {

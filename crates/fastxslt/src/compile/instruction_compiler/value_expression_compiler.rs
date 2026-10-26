@@ -245,8 +245,10 @@ pub(super) fn compile_value_expression_with_processor(
             ))),
         });
     }
-    if let Some(literal) = crate::xpath::static_string_experiment::fold_concat_literals(expression)
-    {
+    if let Some(literal) = crate::xpath::static_string_experiment::fold_concat_with_compatibility(
+        expression,
+        static_context.compatibility == ValueCompatibilityMode::Xslt10,
+    ) {
         return Ok(ValueExpression::LiteralString(literal));
     }
     if let Some(value) =
@@ -279,8 +281,10 @@ pub(super) fn compile_value_expression_with_processor(
     {
         return Ok(ValueExpression::LiteralString(literal));
     }
-    if let Some(literal) = crate::xpath::static_string_experiment::fold_string_function(expression)
-    {
+    if let Some(literal) = crate::xpath::static_string_experiment::fold_string_with_compatibility(
+        expression,
+        static_context.compatibility == ValueCompatibilityMode::Xslt10,
+    ) {
         return Ok(ValueExpression::LiteralString(literal));
     }
     if let Some(literal) =
@@ -3483,7 +3487,7 @@ fn has_balanced_parentheses(expression: &str) -> bool {
     depth == 0 && quote.is_none()
 }
 
-fn is_zero_argument_function(expression: &str, name: &str) -> bool {
+pub(super) fn is_zero_argument_function(expression: &str, name: &str) -> bool {
     expression
         .trim()
         .strip_prefix(name)

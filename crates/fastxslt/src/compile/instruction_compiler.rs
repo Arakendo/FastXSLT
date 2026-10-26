@@ -2129,7 +2129,12 @@ fn compile_static_node_content_value(
     ensure_no_meaningful_children(document, element, "xsl:value-of")?;
     let select = required_attribute(document, element, None, "select")?;
     Ok(crate::xpath::static_string_experiment::fold(select)
-        .or_else(|| crate::xpath::static_string_experiment::fold_concat_literals(select))
+        .or_else(|| {
+            crate::xpath::static_string_experiment::fold_concat_with_compatibility(
+                select,
+                uses_xslt10_compatibility(document, element),
+            )
+        })
         .or_else(|| crate::xpath::static_string_experiment::fold_substring_literals(select)))
 }
 

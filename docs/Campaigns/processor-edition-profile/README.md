@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete (9/9); B12 complete 10/10, maintainer review due**.
+Status: **R0 complete (9/9); B13 accepted; B14 complete 10/10; stopped for review**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -9,10 +9,20 @@ accounting. No public selector, default change or conformance claim is authorize
 
 ## Current work
 
+- **B14 complete 10/10:** selected 695 (+11), ordinary 2,504 unchanged. C01 closed; all gates/WASM pass. [Completion review](evidence/b14-completion-review-2026-10-25.md); awaiting maintainer disposition before another batch.
+
+- **B13 complete:** selected **684/3,173 (+43)**; ordinary **2,504 unchanged**.
+  [C01 repaired](evidence/b13-c01-repair-2026-10-24.md) and
+  [C02 repaired](evidence/b13-c02-repair-2026-10-25.md) with unchanged dual replays.
+  [Completion review](evidence/b13-completion-review-2026-10-25.md). No unresolved
+  blocker; S10 removed a named refusal but earned no exact case. No eleventh slice.
+  [Progress and scopes](evidence/b13-progress-2026-10-24.md) and the
+  [live register](breadth-workflow.md) carry the ten-slice counter.
+
 - **B12 complete:** **641 selected (+48 batch)** and **2,504 ordinary unchanged**.
   C01–C03 are closed; S9/S10 earned +1/+4 after C03's verified repair.
-  All repository/WASM/corpus and policy/control gates pass. No eleventh slice
-  before maintainer review. [Completion review](evidence/b12-completion-review-2026-10-24.md).
+  All gates pass. Maintainer accepted B12; committed as `b408404a` before B13.
+  [Completion review](evidence/b12-completion-review-2026-10-24.md).
 
 - Maintainer approved B11 and a ten-slice ordinary breadth interval on
   2026-10-24. Follow the [live register](breadth-workflow.md); all early-stop

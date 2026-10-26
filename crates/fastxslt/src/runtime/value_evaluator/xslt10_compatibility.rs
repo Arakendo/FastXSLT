@@ -785,19 +785,7 @@ fn grouped_variable_predicate(
         .map(GroupedPredicate::Boolean)
 }
 
-fn f64_lexical(value: f64) -> String {
-    if value.is_nan() {
-        "NaN".to_owned()
-    } else if value == f64::INFINITY {
-        "Infinity".to_owned()
-    } else if value == f64::NEG_INFINITY {
-        "-Infinity".to_owned()
-    } else if value == 0.0 {
-        "0".to_owned()
-    } else {
-        value.to_string()
-    }
-}
+use crate::xpath::constant_numeric_experiment::xslt10_double_lexical as f64_lexical;
 
 pub(super) fn first_path_string(
     inputs: &SequenceInputs<'_>,

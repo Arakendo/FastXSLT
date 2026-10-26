@@ -5,6 +5,13 @@ use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_contr
 #[path = "selected_literal_string_tests.rs"]
 mod literal_strings;
 
+#[path = "selected_value_breadth_tests/context_string_tests.rs"]
+mod context_strings;
+#[path = "selected_value_breadth_tests/numeric_string_tests.rs"]
+mod numeric_strings;
+#[path = "selected_value_breadth_tests/source_string_tests.rs"]
+mod source_strings;
+
 #[test]
 fn selected_literal_boolean_shared_reference_pins_truth_and_arity() {
     use crate::xpath::constant_boolean_experiment::{BooleanParseFailure, evaluate, parse};
@@ -544,7 +551,7 @@ fn selected_literal_starts_with_preserves_strings_and_scope() {
             );
         }
         for expression in [
-            "starts-with(r/@a,'x')",
+            "starts-with(r/@*,'x')",
             "starts-with($x,'x')",
             "starts-with(.,'x')",
             "starts-with(1,'1')",

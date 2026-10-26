@@ -1743,8 +1743,12 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::normalize_space(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::source_string_predicate(path)
+            && value_admission::source_literal_string_function(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::substring(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::context_string(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::source_string(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && path
                 .strip_prefix("./")

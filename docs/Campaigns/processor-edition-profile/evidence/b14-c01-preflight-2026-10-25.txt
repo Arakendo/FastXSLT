@@ -1,0 +1,27 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnjps34f3n-0g5qzyz-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.50s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+test compile::golden_stylesheet_experiment::instruction_compiler::processor_edition_reference::matched_integration::conditional_integration::tests::b14_c01_literal_conditional_double_preflight ... FAILED
+
+failures:
+
+---- compile::golden_stylesheet_experiment::instruction_compiler::processor_edition_reference::matched_integration::conditional_integration::tests::b14_c01_literal_conditional_double_preflight stdout ----
+
+thread 'compile::golden_stylesheet_experiment::instruction_compiler::processor_edition_reference::matched_integration::conditional_integration::tests::b14_c01_literal_conditional_double_preflight' (17244) panicked at crates\fastxslt\src\compile\instruction_compiler\processor_edition_reference\conditional_integration_tests.rs:904:5:
+assertion `left == right` failed: XPath 1.0 conditional equality must use double operands
+  left: "different"
+ right: "equal"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    compile::golden_stylesheet_experiment::instruction_compiler::processor_edition_reference::matched_integration::conditional_integration::tests::b14_c01_literal_conditional_double_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2450 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

@@ -1,0 +1,30 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnj0ofzrha-0jfhppi-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.66s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+B13-C02	concat('one',-0)	one0
+B13-C02	concat('one',0002)	one2
+B13-C02	concat('one',9007199254740993)	one9007199254740992
+B13-C02	concat(r/group/a,-0)	one-0
+B13-C02	concat(r/group/a,0002)	one0002
+B13-C02	concat(r/group/a,9007199254740993)	one9007199254740993
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::numeric_strings::b13_c02_source_concat_numeric_preflight' (34380) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\numeric_string_tests.rs:34:5:
+assertion `left == right` failed
+  left: ["one0", "one2", "one9007199254740992", "one-0", "one0002", "one9007199254740993"]
+ right: ["one0", "one2", "one9007199254740992", "one0", "one2", "one9007199254740992"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::numeric_strings::b13_c02_source_concat_numeric_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::numeric_strings::b13_c02_source_concat_numeric_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2441 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

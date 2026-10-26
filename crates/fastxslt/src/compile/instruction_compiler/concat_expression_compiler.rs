@@ -35,8 +35,12 @@ pub(in crate::compile) fn compile_xslt10_concat(
             parts.push(Xslt10ConcatPart::Literal(value.to_owned()));
             continue;
         }
-        if argument.parse::<i64>().is_ok() {
-            parts.push(Xslt10ConcatPart::Literal(argument.to_owned()));
+        if argument.parse::<i64>().is_ok()
+            && let Ok(value) = argument.parse::<f64>()
+        {
+            parts.push(Xslt10ConcatPart::Literal(
+                crate::xpath::constant_numeric_experiment::xslt10_double_lexical(value),
+            ));
             continue;
         }
         if let Some(variable) = argument

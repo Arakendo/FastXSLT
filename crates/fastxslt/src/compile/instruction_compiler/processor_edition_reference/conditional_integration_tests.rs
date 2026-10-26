@@ -761,3 +761,854 @@ fn processor_policy_numeric_qname_errors_short_circuit_without_hiding_arity_erro
         assert_eq!(failure.code, "XPST0017");
     }
 }
+
+#[test]
+fn selected_b14_context_equality() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = document("urn:focus-source", b"<r><a><b/><b/></a><a/><a><b/></a></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (test, expected) in [
+            ("position()=last()", "X"),
+            ("position()=1", "X"),
+            ("2=position()", "X"),
+            ("last()=3", "XXX"),
+            ("position()=0", ""),
+            ("position()=4294967295", ""),
+            ("position()=0002", "X"),
+            ("last() = position()", "X"),
+            ("position()!=last()", "XX"),
+            ("last() != position()", "XX"),
+            ("not(position()=last())", "XX"),
+            ("boolean(position()=last()) and true()", "X"),
+            ("false() or (position()!=last())", "XX"),
+        ] {
+            let content = format!(
+                r#"<xsl:for-each select="a"><xsl:if test="{test}">X</xsl:if></xsl:for-each>"#
+            );
+            let style = document("urn:focus-style", format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="r">{content}</xsl:template></xsl:stylesheet>"#).as_bytes());
+            let program =
+                compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+            let mut actual = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "focus", &mut actual).unwrap(),
+                expected
+            );
+            // The ordinary compiler has no boolean(comparison) grammar route;
+            // Boolean EBV is identity, so compare its unwrapped shared oracle.
+            let reference_style = document("urn:focus-reference", format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="r">{}</xsl:template></xsl:stylesheet>"#, content.replace("boolean(position()=last())", "(position()=last())")).as_bytes());
+            let reference = compiler::compile_stylesheet(&reference_style).unwrap();
+            let mut baseline = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&reference, &source, "reference", &mut baseline).unwrap(),
+                expected
+            );
+            for domain in [
+                WorkDomain::XPathOperation,
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XsltInstruction,
+            ] {
+                assert_eq!(actual.consumed(domain), baseline.consumed(domain));
+                let mut cancelled = InvocationControl::unbounded().cancelling_on_charge(domain, 0);
+                assert!(
+                    execute(&program, &source, "cancel", &mut cancelled)
+                        .unwrap_err()
+                        .contains("FXCT0001")
+                );
+            }
+            let mut limits = WorkLimits::unbounded();
+            limits.xpath_operations = actual.consumed(WorkDomain::XPathOperation) - 1;
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits)
+                )
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b14_nested_context_equality_and_guards() {
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = document("urn:focus-source", b"<r><a><b/><b/></a><a/><a><b/></a></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let content = r#"<xsl:for-each select="a"><xsl:for-each select="b"><xsl:choose><xsl:when test="position()=last()">L</xsl:when><xsl:otherwise>N</xsl:otherwise></xsl:choose></xsl:for-each><xsl:if test="position()=last()">Z</xsl:if></xsl:for-each><xsl:for-each select="missing"><xsl:if test="position()=last()">BAD</xsl:if></xsl:for-each>"#;
+        let style = document("urn:nested-style", format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="r">{content}</xsl:template></xsl:stylesheet>"#).as_bytes());
+        let program =
+            compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+        assert_eq!(
+            execute(
+                &program,
+                &source,
+                "nested",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            "NLLZ"
+        );
+        for test in [
+            "position()=1.5",
+            "position()=4294967296",
+            "position()!=1",
+            "position()=+1",
+            "position() &lt; last()",
+            "position(1)=last()",
+            "position()=last(1)",
+            "position() mod 2=0",
+        ] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{test}">X</xsl:if>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err()
+            );
+        }
+    }
+}
+
+#[test]
+fn b14_c01_literal_conditional_double_preflight() {
+    use crate::xpath::constant_boolean_experiment::parse_xpath_number_literal;
+    let expression = "9007199254740992=9007199254740993";
+    assert_eq!(
+        parse_xpath_number_literal("9007199254740992"),
+        parse_xpath_number_literal("9007199254740993")
+    );
+    let content = format!(
+        r#"<xsl:choose><xsl:when test="{expression}">equal</xsl:when><xsl:otherwise>different</xsl:otherwise></xsl:choose>"#
+    );
+    let source = document("urn:precision-source", b"<item/>");
+    let modern = compiler::compile_stylesheet(&sheet(&content, "3.0")).unwrap();
+    assert_eq!(
+        execute_compiled_stylesheet_for_test(&modern, &source, "modern").unwrap(),
+        "different"
+    );
+    let legacy = compiler::compile_stylesheet(&sheet(&content, "1.0")).unwrap();
+    assert_eq!(
+        execute_compiled_stylesheet_for_test(&legacy, &source, "legacy").unwrap(),
+        "equal",
+        "XPath 1.0 conditional equality must use double operands"
+    );
+}
+
+#[test]
+fn b14_c01_literal_conditional_precision_controls() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = document("urn:precision-controls", b"<item/>");
+    for (expression, legacy, modern) in [
+        ("9007199254740993 &gt; 9007199254740992", "no", "yes"),
+        ("1.00000000000000001=1", "yes", "no"),
+        ("-9007199254740993=-9007199254740992", "yes", "no"),
+        ("-0=0", "yes", "yes"),
+        ("2=3", "no", "no"),
+        ("3 &gt; 2", "yes", "yes"),
+        ("not(9007199254740992=9007199254740993)", "no", "yes"),
+        ("false() or 9007199254740992=9007199254740993", "yes", "no"),
+    ] {
+        for (version, expected) in [("1.0", legacy), ("3.0", modern)] {
+            let content = format!(
+                r#"<xsl:choose><xsl:when test="{expression}">yes</xsl:when><xsl:otherwise>no</xsl:otherwise></xsl:choose>"#
+            );
+            let program = compiler::compile_stylesheet(&sheet(&content, version)).unwrap();
+            let mut control = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "precision", &mut control).unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XsltInstruction, 0);
+            assert!(
+                execute(&program, &source, "cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            let mut limits = WorkLimits::unbounded();
+            limits.xslt_instructions = control.consumed(WorkDomain::XsltInstruction) - 1;
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits)
+                )
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+    }
+    for expression in ["1e2=100", "position(1)=last()", "1=missing()"] {
+        assert!(
+            compiler::compile_stylesheet(&sheet(
+                &format!(r#"<xsl:if test="{expression}"/>"#),
+                "1.0"
+            ))
+            .is_err()
+        );
+    }
+}
+
+#[test]
+fn selected_b14_literal_numeric_conditions() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = document("urn:literal-condition", b"<item/>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("2=2", "yes"),
+            ("2 &gt; 3", "no"),
+            ("3 &gt; 2", "yes"),
+            ("9007199254740992=9007199254740993", "yes"),
+            ("9007199254740993 &gt; 9007199254740992", "no"),
+            ("-0=0", "yes"),
+            ("1.00000000000000001=1", "yes"),
+            ("not(2=2)", "no"),
+            ("true() and 2 &gt; 1", "yes"),
+        ] {
+            let content = format!(
+                r#"<xsl:choose><xsl:when test="{expression}">yes</xsl:when><xsl:otherwise>no</xsl:otherwise></xsl:choose>"#
+            );
+            let program = compile(
+                &sheet(&content, version),
+                Edition::Legacy,
+                &mut InvocationControl::unbounded(),
+            )
+            .unwrap();
+            let mut control = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "literal", &mut control).unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XsltInstruction, 0);
+            assert!(
+                execute(&program, &source, "cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            let mut limits = WorkLimits::unbounded();
+            limits.xslt_instructions = control.consumed(WorkDomain::XsltInstruction) - 1;
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits)
+                )
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "2+2=4",
+            "2!=3",
+            "2 &lt; 3",
+            "2 &gt;= 1",
+            "1e2=100",
+            "foo=2",
+            "'2'=2",
+        ] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err(),
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b14_literal_string_conditions() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = document("urn:string-condition", b"<item/>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("''", "no"),
+            ("'0'", "yes"),
+            ("'false'", "yes"),
+            ("'雪😀'", "yes"),
+            ("'a'='a'", "yes"),
+            ("'a'='b'", "no"),
+            ("'0'='00'", "no"),
+            ("'雪'='雪'", "yes"),
+            ("''=''", "yes"),
+            ("not('')", "yes"),
+            ("false() or 'a'='a'", "yes"),
+            ("'a=b'", "yes"),
+        ] {
+            let content = format!(
+                r#"<xsl:choose><xsl:when test="{expression}">yes</xsl:when><xsl:otherwise>no</xsl:otherwise></xsl:choose>"#
+            );
+            let program = compile(
+                &sheet(&content, version),
+                Edition::Legacy,
+                &mut InvocationControl::unbounded(),
+            )
+            .unwrap();
+            let mut control = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "string", &mut control).unwrap(),
+                expected
+            );
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XsltInstruction, 0);
+            assert!(
+                execute(&program, &source, "cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            let mut limits = WorkLimits::unbounded();
+            limits.xslt_instructions = control.consumed(WorkDomain::XsltInstruction) - 1;
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits)
+                )
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "1.5",
+            "'a'!= 'b'",
+            "'2'=2",
+            "@p:a='a'",
+            "'a=b'='a=b'",
+            "'a''b'",
+            "string('a')",
+        ] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err(),
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b14_unsigned_condition_ebv() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = document("urn:unsigned-condition", b"<item/>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("0", ""),
+            ("00", ""),
+            ("1", "X"),
+            ("0002", "X"),
+            ("4294967295", "X"),
+            ("not(0)", "X"),
+            ("1 and not(0)", "X"),
+        ] {
+            let style = sheet(
+                &format!(r#"<xsl:if test="{expression}">X</xsl:if>"#),
+                version,
+            );
+            let program =
+                compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+            let mut control = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "unsigned", &mut control).unwrap(),
+                expected
+            );
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XsltInstruction, 0);
+            assert!(
+                execute(&program, &source, "cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            let mut limits = WorkLimits::unbounded();
+            limits.xslt_instructions = control.consumed(WorkDomain::XsltInstruction) - 1;
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits)
+                )
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in ["-1", "+1", "1.5", "4294967296", "1+1", "number('1')", "1e2"] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err(),
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b14_attribute_string_conditions() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = document(
+        "urn:attribute-condition",
+        "<item type='horse' equation='a=b' empty='' label='雪😀' xmlns:p='urn:p' p:type='other'/>"
+            .as_bytes(),
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("@type='horse'", "X"),
+            ("@equation='a=b'", "X"),
+            ("'a=b'=@equation", "X"),
+            ("'horse'=@type", "X"),
+            ("@type='other'", ""),
+            ("@missing=''", ""),
+            ("@empty=''", "X"),
+            ("@label='雪😀'", "X"),
+            ("not(@type='other')", "X"),
+            ("@type='other' or @empty=''", "X"),
+        ] {
+            let style = sheet(
+                &format!(r#"<xsl:if test="{expression}">X</xsl:if>"#),
+                version,
+            );
+            let program =
+                compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+            let mut control = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "attribute", &mut control).unwrap(),
+                expected,
+                "{expression}"
+            );
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+            assert!(
+                execute(&program, &source, "cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            let mut limits = WorkLimits::unbounded();
+            limits.xpath_node_visits = control.consumed(WorkDomain::XPathNodeVisit) - 1;
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits)
+                )
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "@p:type='other'",
+            "a[1]/@type='horse'",
+            "@type!='horse'",
+            "@type=1",
+            "@*='horse'",
+            "@type[1]='horse'",
+        ] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err(),
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b14_context_string_conditions() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    for version in ["1.0", "2.0", "3.0"] {
+        for (xml, expression, expected) in [
+            ("<item>b<!--ignored--><?p ignored?></item>", ".='b'", "X"),
+            ("<item>b</item>", "'b'=.", "X"),
+            ("<item>a<n>b</n></item>", ".='ab'", "X"),
+            ("<item>b</item>", "not(.='b')", ""),
+            ("<item/>", ".=''", "X"),
+            ("<item>雪😀</item>", ".='雪😀'", "X"),
+            ("<item>a=b</item>", "'a=b'=.", "X"),
+        ] {
+            let source = document("urn:context-string-condition", xml.as_bytes());
+            let style = sheet(
+                &format!(r#"<xsl:if test="{expression}">X</xsl:if>"#),
+                version,
+            );
+            let program =
+                compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+            let mut control = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "context", &mut control).unwrap(),
+                expected
+            );
+            let mut cancelled = InvocationControl::unbounded()
+                .cancelling_on_charge(WorkDomain::XdmStringValueNode, 0);
+            assert!(
+                execute(&program, &source, "cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            let mut limits = WorkLimits::unbounded();
+            limits.xdm_string_value_nodes = control.consumed(WorkDomain::XdmStringValueNode) - 1;
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits)
+                )
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in ["..='b'", "string(.)='b'", ".!='b'", ".=1", "child[1]='b'"] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err(),
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b14_child_string_conditions() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = document("urn:child-condition", b"<item xmlns:p='urn:p'><sex>F</sex><sex>M</sex><empty/><group><sex><b>M</b></sex></group><p:sex>P</p:sex></item>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("sex='M'", "X"),
+            ("'M'=sex", "X"),
+            ("sex='P'", ""),
+            ("missing=''", ""),
+            ("empty=''", "X"),
+            ("group/sex='M'", "X"),
+            ("not(sex='F')", ""),
+            ("sex='F' and sex='M'", "X"),
+        ] {
+            let style = sheet(
+                &format!(r#"<xsl:if test="{expression}">X</xsl:if>"#),
+                version,
+            );
+            let program =
+                compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+            let mut control = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "child", &mut control).unwrap(),
+                expected,
+                "{expression}"
+            );
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+            assert!(
+                execute(&program, &source, "cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            let mut limits = WorkLimits::unbounded();
+            limits.xpath_node_visits = control.consumed(WorkDomain::XPathNodeVisit) - 1;
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits)
+                )
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "/item/sex='M'",
+            "//sex='M'",
+            "sex[1]='M'",
+            "p:sex='P'",
+            "*='M'",
+            "sex!='M'",
+            "sex=1",
+            "group[1]/@sex='M'",
+        ] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err(),
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b14_child_attribute_string_conditions() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = document("urn:child-attribute-condition", b"<item><zoneone checked='0'/><zoneone checked='1'/><group><zoneone checked='01' empty=''/></group></item>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("zoneone/@checked='1'", "X"),
+            ("'1'=zoneone/@checked", "X"),
+            ("group/zoneone/@checked='1'", ""),
+            ("group/zoneone/@empty=''", "X"),
+            ("missing/@checked=''", ""),
+            ("not(zoneone/@missing='1')", "X"),
+        ] {
+            let style = sheet(
+                &format!(r#"<xsl:if test="{expression}">X</xsl:if>"#),
+                version,
+            );
+            let program =
+                compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+            let mut control = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "child-attribute", &mut control).unwrap(),
+                expected
+            );
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+            assert!(
+                execute(&program, &source, "cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            let mut limits = WorkLimits::unbounded();
+            limits.xpath_node_visits = control.consumed(WorkDomain::XPathNodeVisit) - 1;
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits)
+                )
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "/zoneone/@checked='1'",
+            "zoneone//@checked='1'",
+            "zoneone/@p:checked='1'",
+            "zoneone/@*='1'",
+            "zoneone[1]/@checked='1'",
+            "zoneone/@checked!='1'",
+            "zoneone/@checked=1",
+        ] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err(),
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b14_string_predicate_conditions() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = document(
+        "urn:predicate-condition",
+        b"<item><sex>F</sex><sex><b>M</b></sex><empty/><group><sex>M</sex></group></item>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("sex[.='M']", "X"),
+            ("sex[.='absent']", ""),
+            ("missing[.='']", ""),
+            ("empty[.='']", "X"),
+            ("group/sex[.='M']", "X"),
+            ("not(sex[.='M'])", ""),
+            ("sex[.='M'] and sex[.='F']", "X"),
+        ] {
+            let style = sheet(
+                &format!(r#"<xsl:if test="{expression}">X</xsl:if>"#),
+                version,
+            );
+            let program =
+                compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+            let mut control = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "predicate", &mut control).unwrap(),
+                expected,
+                "{expression}"
+            );
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+            assert!(
+                execute(&program, &source, "cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            let mut limits = WorkLimits::unbounded();
+            limits.xpath_node_visits = control.consumed(WorkDomain::XPathNodeVisit) - 1;
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits)
+                )
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "sex[.='M'][1]",
+            "sex[.='M']/b",
+            "sex[.!='M']",
+            "sex['M'=.]",
+            "sex[.=1]",
+            "sex[.='[']",
+            "p:sex[.='M']",
+            "//sex[.='M']",
+            "@sex[.='M']",
+        ] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err(),
+                "{expression}"
+            );
+        }
+    }
+}

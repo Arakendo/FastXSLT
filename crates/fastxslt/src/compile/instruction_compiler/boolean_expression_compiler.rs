@@ -985,7 +985,7 @@ fn split_top_level_boolean_operator<'a>(
     None
 }
 
-fn split_top_level_symbol(expression: &str, symbol: u8) -> Option<(&str, &str)> {
+pub(super) fn split_top_level_symbol(expression: &str, symbol: u8) -> Option<(&str, &str)> {
     let bytes = expression.as_bytes();
     let mut quote = None;
     let mut parentheses = 0_usize;
@@ -1284,6 +1284,20 @@ fn is_context_position_not_equal_size(expression: &str) -> bool {
 }
 
 fn parse_context_string_comparison(expression: &str) -> Option<(&str, bool)> {
+    // A comparison character inside a quoted equality operand is literal text.
+    // Keep the older inequality admission below unchanged.
+    if let Some((left, right)) = split_top_level_symbol(expression, b'=') {
+        if left == "."
+            && let Some(literal) = xpath_string_literal(right)
+        {
+            return Some((literal, true));
+        }
+        if right == "."
+            && let Some(literal) = xpath_string_literal(left)
+        {
+            return Some((literal, true));
+        }
+    }
     for (operator, equal) in [("!=", false), ("=", true)] {
         let Some((left, right)) = expression.split_once(operator) else {
             continue;
@@ -1465,7 +1479,7 @@ fn variable_string_operand(expression: &str) -> Option<ParsedStringVariable<'_>>
     })
 }
 
-fn parse_path_context_string_predicate(expression: &str) -> Option<(&str, &str)> {
+pub(super) fn parse_path_context_string_predicate(expression: &str) -> Option<(&str, &str)> {
     let (path, predicate) = expression.split_once('[')?;
     if path.trim().is_empty() || path.contains(']') {
         return None;

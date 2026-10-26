@@ -1,11 +1,55 @@
 //! Private bounded value eligibility; shared `XPath` owners retain evaluation.
 use super::{is_ascii_ncname, template_arguments, xpath_string_literal};
 
-pub(super) fn source_string_predicate(expression: &str) -> bool {
+pub(super) fn context_string(expression: &str) -> bool {
+    expression.len() <= 4096
+        && (matches!(
+            expression.trim(),
+            "normalize-space()" | "normalize-space(.)" | "string-length(.)"
+        ) || super::super::value_expression_compiler::is_zero_argument_function(
+            expression,
+            "string-length",
+        ))
+}
+
+fn static_string_atom(argument: &str) -> bool {
+    let argument = argument.trim();
+    let integer = argument.strip_prefix('-').unwrap_or(argument);
+    xpath_string_literal(argument).is_some()
+        || matches!(argument, "true()" | "false()")
+        || !integer.is_empty() && integer.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+pub(super) fn source_string(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("string(")
+            .and_then(|body| body.strip_suffix(')'))
+            .is_some_and(|argument| {
+                let argument = argument.trim();
+                argument.split('/').all(is_ascii_ncname)
+                    || xpath_string_literal(argument).is_some()
+                    || matches!(argument, "true()" | "false()")
+                    || {
+                        let integer = argument.strip_prefix('-').unwrap_or(argument);
+                        !integer.is_empty() && integer.bytes().all(|byte| byte.is_ascii_digit())
+                    }
+            })
+}
+
+pub(super) fn source_literal_string_function(expression: &str) -> bool {
     if expression.len() > 4096 {
         return false;
     }
-    let Some(body) = ["contains(", "starts-with("].iter().find_map(|prefix| {
+    let Some(body) = [
+        "contains(",
+        "starts-with(",
+        "substring-before(",
+        "substring-after(",
+    ]
+    .iter()
+    .find_map(|prefix| {
         expression
             .trim()
             .strip_prefix(prefix)
@@ -19,7 +63,15 @@ pub(super) fn source_string_predicate(expression: &str) -> bool {
     let [path, operand] = arguments.as_slice() else {
         return false;
     };
-    path.trim().split('/').all(is_ascii_ncname) && xpath_string_literal(operand).is_some()
+    source_string_operand(path) && xpath_string_literal(operand).is_some()
+}
+
+fn source_string_operand(path: &str) -> bool {
+    let path = path.trim();
+    path.split('/').all(is_ascii_ncname)
+        || path.rsplit_once("/@").is_some_and(|(parent, attribute)| {
+            parent.split('/').all(is_ascii_ncname) && is_ascii_ncname(attribute)
+        })
 }
 
 pub(super) fn substring(expression: &str) -> bool {
@@ -37,7 +89,7 @@ pub(super) fn substring(expression: &str) -> bool {
         return false;
     };
     (2..=3).contains(&arguments.len())
-        && xpath_string_literal(arguments[0]).is_some()
+        && (xpath_string_literal(arguments[0]).is_some() || source_string_operand(arguments[0]))
         && arguments[1..].iter().all(|argument| {
             crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(argument)
                 .is_some_and(f64::is_finite)
@@ -55,11 +107,50 @@ pub(super) fn normalize_space(expression: &str) -> bool {
         .trim()
         .strip_prefix("normalize-space(")
         .and_then(|body| body.strip_suffix(')'))
-        .is_some_and(|argument| argument.trim().split('/').all(is_ascii_ncname))
+        .is_some_and(|argument| {
+            let argument = argument.trim();
+            argument.split('/').all(is_ascii_ncname)
+                || argument == "text()"
+                || argument
+                    .strip_suffix("/text()")
+                    .is_some_and(|parent| parent.split('/').all(is_ascii_ncname))
+        })
 }
 
 pub(super) fn concatenation(expression: &str) -> bool {
     quoted_arguments(expression, "concat", 2, 4096).is_some()
+        || expression.len() <= 4096
+            && expression
+                .trim()
+                .strip_prefix("concat(")
+                .and_then(|body| body.strip_suffix(')'))
+                .and_then(|body| {
+                    crate::xpath::static_string_experiment::split_arguments(body, 4096)
+                })
+                .is_some_and(|arguments| {
+                    arguments.len() >= 2
+                        && arguments.iter().all(|argument| {
+                            static_string_atom(argument)
+                                || argument
+                                    .trim()
+                                    .strip_prefix("string(")
+                                    .and_then(|body| body.strip_suffix(')'))
+                                    .is_some_and(static_string_atom)
+                        })
+                })
+        || expression.len() <= 4096
+            && expression
+                .trim()
+                .strip_prefix("concat(")
+                .and_then(|body| body.strip_suffix(')'))
+                .and_then(|body| crate::xpath::static_string_experiment::split_arguments(body, 64))
+                .is_some_and(|arguments| {
+                    arguments.len() >= 2
+                        && arguments.iter().all(|argument| {
+                            xpath_string_literal(argument).is_some()
+                                || argument.trim().split('/').all(is_ascii_ncname)
+                        })
+                })
 }
 
 pub(super) fn string_length(expression: &str) -> bool {
@@ -73,7 +164,28 @@ pub(super) fn string_length(expression: &str) -> bool {
 }
 
 pub(super) fn translate(expression: &str) -> bool {
-    quoted_arguments(expression, "translate", 3, 3).is_some()
+    if quoted_arguments(expression, "translate", 3, 3).is_some() {
+        return true;
+    }
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some(body) = expression
+        .trim()
+        .strip_prefix("translate(")
+        .and_then(|body| body.strip_suffix(')'))
+    else {
+        return false;
+    };
+    let Some(arguments) = crate::xpath::static_string_experiment::split_arguments(body, 3) else {
+        return false;
+    };
+    let [path, search, replacement] = arguments.as_slice() else {
+        return false;
+    };
+    source_string_operand(path)
+        && xpath_string_literal(search).is_some()
+        && xpath_string_literal(replacement).is_some()
 }
 
 fn quoted_arguments<'a>(

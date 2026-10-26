@@ -1288,7 +1288,10 @@ fn compile_global_default(
         {
             Ok(GlobalBindingDefault::Text(value.to_owned()))
         } else if let Some(value) =
-            crate::xpath::static_string_experiment::fold_string_function(select)
+            crate::xpath::static_string_experiment::fold_string_with_compatibility(
+                select,
+                instruction_compiler::uses_xslt10_compatibility(document, element),
+            )
         {
             Ok(GlobalBindingDefault::Text(value))
         } else if let Ok(value) = select.parse::<i64>() {

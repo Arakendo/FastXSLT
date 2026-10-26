@@ -23,26 +23,41 @@ pub(super) fn compile(
     let is_if = is_xslt_element(document, element, "if");
     let mut attributes =
         |document: &Document, element| validate_attributes(document, element, version);
-    let mut condition =
-        |document: &Document, element: NodeId, expression: &str, location: &SourceLocation| {
-            if let Some(lookup) =
-                selected_keys::lookup(document, element, expression, version, &bindings.visible())?
-            {
-                return Ok(BooleanExpression::Xslt10KeyLookupEffectiveBooleanValue(
-                    Box::new(lookup),
-                ));
-            }
-            boolean_call_timing::condition(
-                expression,
-                version,
-                location,
-                &bindings.visible(),
-                &|expression| {
-                    selected_introspection::boolean_leaf(document, element, expression, version)
-                },
-            )?
-            .ok_or_else(|| refusal(document, element))
-        };
+    let mut condition = |document: &Document,
+                         element: NodeId,
+                         expression: &str,
+                         location: &SourceLocation| {
+        if let Some(lookup) =
+            selected_keys::lookup(document, element, expression, version, &bindings.visible())?
+        {
+            return Ok(BooleanExpression::Xslt10KeyLookupEffectiveBooleanValue(
+                Box::new(lookup),
+            ));
+        }
+        boolean_call_timing::condition(
+            expression,
+            version,
+            location,
+            &bindings.visible(),
+            &|expression| {
+                selected_introspection::boolean_leaf(document, element, expression, version)
+                    .or_else(|| focus_equality(document, element, expression, version, location))
+                    .or_else(|| {
+                        literal_numeric_condition(document, element, expression, version, location)
+                    })
+                    .or_else(|| {
+                        literal_string_condition(document, element, expression, version, location)
+                    })
+                    .or_else(|| {
+                        source_string_condition(document, element, expression, version, location)
+                    })
+                    .or_else(|| {
+                        source_predicate_condition(document, element, expression, version, location)
+                    })
+            },
+        )?
+        .ok_or_else(|| refusal(document, element))
+    };
     if is_if {
         compile_if_with_lowerers(
             document,
@@ -64,6 +79,183 @@ pub(super) fn compile(
             },
         )
     }
+}
+
+// Admission only: preserve shared Boolean compilation and runtime semantics.
+fn source_predicate_condition(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if matches!(version, LocalVersion::ModernWitness(_)) {
+        return None;
+    }
+    let (path, _) =
+        super::boolean_expression_compiler::parse_path_context_string_predicate(expression)?;
+    if !path.split('/').all(super::super::is_ascii_ncname) {
+        return None;
+    }
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
+}
+
+fn source_string_condition(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if matches!(version, LocalVersion::ModernWitness(_)) {
+        return None;
+    }
+    let (left, right) =
+        super::boolean_expression_compiler::split_top_level_symbol(expression, b'=')?;
+    let operand = |path: &str, literal: &str| {
+        (path.trim() == "."
+            || path.trim().split('/').all(super::super::is_ascii_ncname)
+            || path
+                .trim()
+                .rsplit_once("/@")
+                .is_some_and(|(parents, attribute)| {
+                    parents.split('/').all(super::super::is_ascii_ncname)
+                        && super::super::is_ascii_ncname(attribute)
+                })
+            || path
+                .trim()
+                .strip_prefix('@')
+                .is_some_and(super::super::is_ascii_ncname))
+            && super::super::xpath_string_literal(literal.trim()).is_some()
+    };
+    if !operand(left, right) && !operand(right, left) {
+        return None;
+    }
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
+}
+
+fn literal_string_condition(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if matches!(version, LocalVersion::ModernWitness(_)) {
+        return None;
+    }
+    let plain = |operand: &str| {
+        super::super::xpath_string_literal(operand.trim())
+            .is_some_and(|value| !value.contains(['=', '!', '<', '>', '(', ')']))
+    };
+    if super::super::xpath_string_literal(expression).is_none()
+        && !expression
+            .split_once('=')
+            .is_some_and(|(left, right)| plain(left) && plain(right))
+    {
+        return None;
+    }
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
+}
+
+fn literal_numeric_condition(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if matches!(version, LocalVersion::ModernWitness(_)) {
+        return None;
+    }
+    let unsigned = !expression.is_empty()
+        && expression.bytes().all(|byte| byte.is_ascii_digit())
+        && expression.parse::<u32>().is_ok();
+    let comparison = expression
+        .split_once('=')
+        .or_else(|| expression.split_once('>'))
+        .is_some_and(|(left, right)| {
+            [left, right].into_iter().all(|operand| {
+                crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(operand)
+                    .is_some_and(f64::is_finite)
+            })
+        });
+    if !unsigned && !comparison {
+        return None;
+    }
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
+}
+
+fn focus_equality(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if matches!(version, LocalVersion::ModernWitness(_)) {
+        return None;
+    }
+    let (left, right) = expression
+        .split_once("!=")
+        .or_else(|| expression.split_once('='))?;
+    let unsigned = |value: &str| {
+        !value.is_empty()
+            && value.bytes().all(|byte| byte.is_ascii_digit())
+            && value.parse::<u32>().is_ok()
+    };
+    let literal_equality = !expression.contains('!')
+        && ((matches!(left.trim(), "position()" | "last()") && unsigned(right.trim()))
+            || (unsigned(left.trim()) && matches!(right.trim(), "position()" | "last()")));
+    if !literal_equality
+        && !matches!(
+            (left.trim(), right.trim()),
+            ("position()", "last()") | ("last()", "position()")
+        )
+    {
+        return None;
+    }
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
 }
 
 fn validate_attributes(

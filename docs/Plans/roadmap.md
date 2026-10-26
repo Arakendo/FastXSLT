@@ -6,21 +6,14 @@ standards scope are decided.
 
 ## Current critical path
 
-**Control repair complete:** [B03-C01](../Campaigns/processor-edition-profile/evidence/b03-utf16-ceiling-repair-2026-10-23.md)
-bounds UTF-16 staging and admits encoded capacity before allocation. Both corpus
-reports are unchanged. S2 subsequently admitted UTF-16; S3 admits boolean constant
-copy. [B03 completed 3/3; B04 continuation approved](../Campaigns/processor-edition-profile/evidence/b03-review-2026-10-23.md).
-No R0 denominator change.
-
-Current operation: [autonomous bounded breadth](../Campaigns/processor-edition-profile/breadth-workflow.md),
-batch **B12**, authorized after [B11 approval](../Campaigns/processor-edition-profile/evidence/b11-completion-review-2026-10-24.md)
-with a maintainer-selected **ten-slice** finite interval. Start selected
-**593/3,173**; ordinary **2,504/3,173**. All early-stop triggers remain.
-Current **10/10 complete**: selected **641 (+48)**, ordinary unchanged.
-C01–C03 were repaired under maintainer approval; S9/S10 gained +1/+4 cases.
-[Completion review](../Campaigns/processor-edition-profile/evidence/b12-completion-review-2026-10-24.md)
-records all passing gates and closed blockers. Return for review before another
-batch; no eleventh slice under B12.
+Current operation: [bounded breadth campaign](../Campaigns/processor-edition-profile/breadth-workflow.md),
+**B14 complete 10/10; stopped for maintainer review**.
+[Completion review](../Campaigns/processor-edition-profile/evidence/b14-completion-review-2026-10-25.md):
+selected legacy / strict profile **684 → 695 / 3,173 (+11)**;
+ordinary baseline **2,504 / 3,173 unchanged**. C01 repaired and closed;
+all verification/WASM gates pass, no unresolved provisional blocker.
+Next: review this finite batch, then re-rank concrete value/iteration refusals
+before any further admission. No automatic eleventh slice.
 Record each named
 blocker, scope, exclusions and stop condition before
 coding; eligible routine slices need no individual approval. Carry the live

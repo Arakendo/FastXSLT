@@ -731,8 +731,43 @@ passed unchanged dual replays before S8 earned six cases. C03's approved
 [wiring repair](../Campaigns/processor-edition-profile/evidence/b12-c03-repair-2026-10-24.md)
 passed unchanged dual replay before S9/S10 earned +1/+4 cases. Modern cardinality
 rules remain unchanged. B12 is complete at 10/10 with all blockers closed;
-further breadth awaits the campaign review, not a new default or public selector.
+the maintainer approved B13 ordinary breadth under the same finite workflow.
+B13's completed ten slices admit relative named-child source operands for
+substring-before/after and translate with literal delimiter/mapping operands,
+substring with finite literal positions and explicit string conversion.
+Terminal named-attribute operands are also admitted for contains, starts-with,
+substring-before/after, translate and substring. It also admits explicit string
+conversion and static concat over the bounded quoted/integer/Boolean atom forms,
+flat named-child/literal concat, context-default string length/normalization,
+and terminal text-node normalization. Other function/selector and mixed
+source/atomic concat extensions stay guarded. They reuse shared controlled
+legacy semantics. Selected **684/3,173**,
+ordinary **2,504 unchanged**; no public/default selection change.
+[B13 progress](../Campaigns/processor-edition-profile/evidence/b13-progress-2026-10-24.md)
+records the remaining exclusions and per-slice evidence.
+B13's [approved C01 repair](../Campaigns/processor-edition-profile/evidence/b13-c01-repair-2026-10-24.md)
+qualifies numeric static string/concat folding by compatibility, reusing numeric
+canonicalization and the existing runtime double formatter. All gates and
+unchanged dual replays pass; further selected breadth is measured separately.
+[C02's approved repair](../Campaigns/processor-edition-profile/evidence/b13-c02-repair-2026-10-25.md)
+likewise normalizes existing i64 literal parts in typed legacy concat through
+the shared double formatter, preserving lexical/range admission. Both repairs
+passed unchanged dual replays. B13 is [complete at 10/10](../Campaigns/processor-edition-profile/evidence/b13-completion-review-2026-10-25.md),
+with no unresolved blocker and no public/default/profile-promotion change.
 
+B14's bounded selected conditional integration admits focus equality, finite
+numeric literal equality/greater-than, unsigned-u32 literal EBV, literal string
+EBV/equality, and quoted-string equality against the context node, named
+attributes, relative named-child paths and their terminal named attributes.
+A terminal named-child [.='literal'] predicate is also admitted as a Boolean
+condition. Existing bounded Boolean composition and shared compiler/runtime
+semantics remain authoritative; the precise guards/exclusions remain recorded
+in the [B14 review](../Campaigns/processor-edition-profile/evidence/b14-completion-review-2026-10-25.md).
+The approved C01 repair corrects plain finite-literal legacy equality intercepted
+by a nested conversion folder: double comparison replaces canonical decimal
+string equality. Modern semantics remain unchanged. Full replays measure
+695 selected exact and 2,504 ordinary exact; no defaults, public selectors or
+conformance claims follow from these private capability increments.
 Context-taking helpers that still use declaration-driven lowering accept only
 that processor qualification; a selected processor request fails explicitly
 before compilation or graph fallback. Preprocessing qualification alone does

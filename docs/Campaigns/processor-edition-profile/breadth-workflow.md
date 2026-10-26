@@ -123,6 +123,30 @@ not itself create a new promotion decision.
 
 ## Live batch register
 
+- **B14: 10/10 complete; stopped for maintainer review**, authorized by maintainer acceptance of B13 on 2026-10-25. Start selected **684/3,173**; current **695 (+11)**, ordinary **2,504/3,173 unchanged**. [B14-C01 closed](evidence/b14-c01-repair-2026-10-25.md) with unchanged dual replays; no unresolved blockers. No-gain/no-risk-closure streak 0. See [B14 completion review](evidence/b14-completion-review-2026-10-25.md). No S11.
+
+## Preserved B13 register
+
+- **B13: 10/10 completed; stopped for maintainer batch review**, authorized after maintainer acceptance of B12.
+  Current selected **684 (+43)**, ordinary **2,504 unchanged**.
+  [Completion review](evidence/b13-completion-review-2026-10-25.md). S10 removed
+  position11's text-normalization blocker but gained no exact case; its next
+  conditional remains unsupported. No eleventh slice before disposition.
+  [B13-C01](evidence/b13-c01-numeric-string-fold-2026-10-24.md) confirms shared
+  numeric string-folding defects are closed by the [approved repair](evidence/b13-c01-repair-2026-10-24.md)
+  and unchanged dual replays. S6 then earned four cases.
+  [C02 review](evidence/b13-c02-source-concat-review-2026-10-24.md) confirms a separate
+  numeric literal shortcut in the typed source-dependent concat compiler. No
+  unresolved defect remains: [approved repair](evidence/b13-c02-repair-2026-10-25.md)
+  passed unchanged dual replay and all gates. Repair is not a slice.
+  Start selected **641/3,173**, ordinary **2,504/3,173**, R0 9/9 closed,
+  no unresolved provisional blockers, no-gain streak 0. Ten-slice interval and all early
+  stops persist. Fresh frontier ranking precedes every slice; scopes/results
+  live in [B13 progress](evidence/b13-progress-2026-10-24.md). Return at 10/10
+  or an earlier trigger. No public/default/promotion authority is added.
+
+## Preserved B12 register
+
 - **B12: 10/10 completed; stopped for maintainer review**, authorized 2026-10-24 after B11 approval.
   Current selected **641**, ordinary **2,504 unchanged**; gains +8/+9/+3/+1/+6/+1/+9/+6/+1/+4;
   completed-slice gates/WASM pass. **B12-C01 closed** after the maintainer-approved
