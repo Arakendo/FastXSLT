@@ -287,13 +287,22 @@ pub(super) fn compile_value_expression_with_processor(
     ) {
         return Ok(ValueExpression::LiteralString(literal));
     }
-    if let Some(literal) =
-        crate::xpath::constant_numeric_experiment::fold_integral_function(expression)
+    if static_context.compatibility == ValueCompatibilityMode::Xslt10
+        && let Some(literal) =
+            crate::xpath::constant_numeric_experiment::fold_xslt10_literal_integral(expression)
     {
         return Ok(ValueExpression::LiteralString(literal));
     }
-    if let Some(literal) =
-        crate::xpath::constant_numeric_experiment::fold_exact_integral_arithmetic(expression)
+    if let Some(literal) = if static_context.compatibility == ValueCompatibilityMode::Xslt10 {
+        crate::xpath::constant_numeric_experiment::fold_xslt10_integral_function(expression)
+    } else {
+        crate::xpath::constant_numeric_experiment::fold_integral_function(expression)
+    } {
+        return Ok(ValueExpression::LiteralString(literal));
+    }
+    if static_context.compatibility == ValueCompatibilityMode::Modern
+        && let Some(literal) =
+            crate::xpath::constant_numeric_experiment::fold_exact_integral_arithmetic(expression)
     {
         return Ok(ValueExpression::LiteralString(literal));
     }
@@ -437,7 +446,13 @@ pub(super) fn compile_value_expression_with_processor(
             ),
         )));
     }
-    if let Some(value) = compile_integral_function_path(document, element, expression, location)? {
+    if let Some(value) = compile_integral_function_path(
+        document,
+        element,
+        expression,
+        location,
+        static_context.compatibility,
+    )? {
         return Ok(value);
     }
     if static_context.compatibility == ValueCompatibilityMode::Xslt10
@@ -625,7 +640,13 @@ pub(super) fn compile_value_expression_with_processor(
         return Ok(comparison);
     }
     if let Some(path) = compile_number_path(document, element, expression, location)? {
-        return Ok(ValueExpression::NumberPath(path));
+        return Ok(
+            if static_context.compatibility == ValueCompatibilityMode::Xslt10 {
+                ValueExpression::Xslt10FirstNodeNumberPath(path)
+            } else {
+                ValueExpression::NumberPath(path)
+            },
+        );
     }
     if let Some(path) = compile_string_path(document, element, expression, location) {
         return Ok(match static_context.compatibility {
@@ -3100,6 +3121,7 @@ fn compile_integral_function_path(
     element: NodeId,
     expression: &str,
     location: &SourceLocation,
+    compatibility: ValueCompatibilityMode,
 ) -> Result<Option<ValueExpression>, CompileFailure> {
     let Some((function, argument)) =
         crate::xpath::constant_numeric_experiment::integral_function_call(expression)
@@ -3118,6 +3140,7 @@ fn compile_integral_function_path(
         }
     }
     Ok(Some(ValueExpression::IntegralFunctionPath {
+        xslt10: compatibility == ValueCompatibilityMode::Xslt10,
         function,
         path,
     }))
@@ -3173,8 +3196,15 @@ fn compile_xslt10_string_numeric_expression(
             let variable = normalize_variable_qname(document, element, variable)?;
             return Ok(Some(ValueExpression::Xslt10VariableNumber(variable)));
         }
-        return compile_number_path(document, element, numeric_expression, location)
-            .map(|path| path.map(ValueExpression::NumberPath));
+        return compile_number_path(document, element, numeric_expression, location).map(|path| {
+            path.map(|path| {
+                if static_context.compatibility == ValueCompatibilityMode::Xslt10 {
+                    ValueExpression::Xslt10FirstNodeNumberPath(path)
+                } else {
+                    ValueExpression::NumberPath(path)
+                }
+            })
+        });
     }
     let admitted_product = crate::xpath::binary_numeric_experiment::split_paths(numeric_expression)
         .is_some_and(|(left, operator, right)| {

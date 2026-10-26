@@ -1,5 +1,29 @@
 # Evidence: evidence
 
+- [B16 completion:10/10, selected+56](b16-completion-review-2026-10-26.md)
+
+- [B16 C06 verified token-boundary repair](b16-c06-repair-2026-10-26.md)
+
+- [B16 C06 review at7/10, selected771](b16-c06-review-2026-10-26.md)
+
+- [B16 C05 verified repair](b16-c05-repair-2026-10-26.md)
+
+- [B16 C05 grouped caller-audit stop](b16-c05-review-2026-10-26.md)
+- [B16-C04 verified value-fold repair](b16-c04-repair-2026-10-26.md)
+
+- [B16 C04 review at5/10, selected+29](b16-c04-review-2026-10-26.md)
+- [B16-C03 approved repair closure](b16-c03-repair-2026-10-26.md)
+
+- [B16 C03 review at3/10, selected+17](b16-c03-review-2026-10-26.md)
+
+- [B16-C02 approved repair closure](b16-c02-repair-2026-10-26.md)
+
+- [B16-C02 correctness stop after S1](b16-c02-review-2026-10-26.md)
+- [B16-C01 approved repair closure](b16-c01-repair-2026-10-26.md)
+
+- [B16-C01 source-number cardinality stop](b16-c01-review-2026-10-26.md)
+- [B16 scope and progress](b16-progress-2026-10-26.md)
+
 - [B15 complete 10/10: selected +29, no blockers](b15-completion-review-2026-10-26.md)
 
 - [B15 bounded scopes and results](b15-progress-2026-10-26.md)

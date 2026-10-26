@@ -1298,12 +1298,11 @@ fn compile_global_default(
             Ok(GlobalBindingDefault::Integer(value))
         } else if let Some(boolean) = compile_untyped_boolean_global(select) {
             Ok(boolean)
-        } else if let Some(value) =
-            crate::xpath::constant_numeric_experiment::fold_exact_integral_arithmetic(select)
-        {
-            Ok(GlobalBindingDefault::Atomic(
-                AtomicValue::from_validated_lexical(BuiltinAtomicType::Integer, value),
-            ))
+        } else if let Some(value) = instruction_compiler::fold_static_atomic_arithmetic(
+            select,
+            instruction_compiler::uses_xslt10_compatibility(document, element),
+        ) {
+            Ok(GlobalBindingDefault::Atomic(value))
         } else if let Some(count) = compile_count_global(select, document.location(element))? {
             Ok(count)
         } else if let Some(number) = compile_xslt10_number_path_global(document, element, select)? {

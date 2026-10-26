@@ -1518,10 +1518,12 @@ pub(crate) enum ValueExpression {
     Xslt10FirstNodeStringPath(LocationPath),
     Xslt10FirstNodeStringLengthPath(LocationPath),
     IntegralFunctionPath {
+        xslt10: bool,
         function: crate::xpath::constant_numeric_experiment::IntegralFunction,
         path: LocationPath,
     },
     NumberPath(LocationPath),
+    Xslt10FirstNodeNumberPath(LocationPath),
     BinaryNumeric(Box<BinaryNumericExpression>),
     ContextNodeStringLength(SourceLocation),
     ContextPosition(SourceLocation),

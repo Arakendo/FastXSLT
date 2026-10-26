@@ -462,7 +462,7 @@ fn global_string_value(
 ) -> Result<String, ExecutionFailure> {
     globals.with_completed(name, control, |globals, control| {
         if let Some(value) = globals.atomics.get(name) {
-            return Ok(value.lexical().to_owned());
+            return Ok(crate::runtime::golden_runtime_experiment::value_evaluator::xslt10_atomic_string_value(value));
         }
         if globals.empty_sequences.contains(name) {
             return Ok(String::new());

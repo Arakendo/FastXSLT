@@ -1,0 +1,26 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnkq6pc9y8-1vwjp83-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 19.57s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+B16-C02	round(0.49999999999999999)	expected=1	actual=Ok("0")
+B16-C02	floor(0.99999999999999999)	expected=1	actual=Ok("0")
+B16-C02	ceiling(1.00000000000000001)	expected=1	actual=Ok("2")
+B16-C02	round(-1.5)	expected=-1	actual=Ok("-1")
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c02_literal_integral_binary64_preflight' (28040) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_number_tests.rs:337:5:
+XPath 1.0 integral arguments convert to binary64 first: [("round(0.49999999999999999)", "1", Ok("0")), ("floor(0.99999999999999999)", "1", Ok("0")), ("ceiling(1.00000000000000001)", "1", Ok("2"))]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c02_literal_integral_binary64_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c02_literal_integral_binary64_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2474 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

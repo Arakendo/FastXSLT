@@ -1,0 +1,28 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnkt0w85zq-0n8hqi3-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.59s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+B16-C05	global	3.0	actual=Ok("9007199254740994")
+B16-C05	global	1.0	actual=Ok("9007199254740994")
+B16-C05	local	3.0	actual=Ok("9007199254740994")
+B16-C05	local	1.0	actual=Ok("9007199254740994")
+B16-C05	comparison	3.0	actual=Ok("false")
+B16-C05	comparison	1.0	actual=Ok("false")
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c05_remaining_arithmetic_consumers' (49668) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\finite_arithmetic_tests.rs:209:5:
+legacy constant numeric consumers retain exact arithmetic: [("global", Ok("9007199254740994")), ("local", Ok("9007199254740994")), ("comparison", Ok("false"))]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c05_remaining_arithmetic_consumers ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c05_remaining_arithmetic_consumers
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2485 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

@@ -1383,8 +1383,13 @@ fn local_variable(
             return Err(refusal(document, element));
         }
         ensure_no_meaningful_children(document, element, "xsl:variable")?;
-        let instruction = compile_static_atomic_variable(&name, select, document.location(element))
-            .expect("string literal passed shared eligibility");
+        let instruction = compile_static_atomic_variable(
+            &name,
+            select,
+            document.location(element),
+            !matches!(version, LocalVersion::ModernWitness(_)),
+        )
+        .expect("string literal passed shared eligibility");
         bindings.push(name);
         return Ok(instruction);
     }
@@ -1726,6 +1731,22 @@ fn lower_selected_value_of(
 
 fn admitted_value(path: &str, version: LocalVersion) -> bool {
     xpath_string_literal(path).is_some()
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::source_number(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::literal_integral(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::source_integral(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::nonfinite_division(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::finite_integer_arithmetic(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::literal_integral_equality(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::boolean_number_equality(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::nonfinite_comparison(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::qualified_attribute(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::language(path)

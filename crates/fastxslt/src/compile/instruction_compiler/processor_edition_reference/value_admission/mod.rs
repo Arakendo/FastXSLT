@@ -386,3 +386,120 @@ pub(super) fn qualified_attribute(expression: &str) -> bool {
         .and_then(|name| name.split_once(':'))
         .is_some_and(|(prefix, local)| is_ascii_ncname(prefix) && is_ascii_ncname(local))
 }
+
+pub(super) fn source_number(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("number(")
+            .and_then(|body| body.strip_suffix(')'))
+            .is_some_and(|path| {
+                matches!(path.trim(), "" | ".") || path.trim().split('/').all(is_ascii_ncname)
+            })
+}
+
+pub(super) fn literal_integral(expression: &str) -> bool {
+    expression.len() <= 4096
+        && crate::xpath::constant_numeric_experiment::integral_function_call(expression)
+            .is_some_and(|(_, argument)| {
+                crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(argument)
+                    .is_some_and(f64::is_finite)
+            })
+}
+
+pub(super) fn source_integral(expression: &str) -> bool {
+    expression.len() <= 4096
+        && crate::xpath::constant_numeric_experiment::integral_function_call(expression)
+            .is_some_and(|(_, argument)| argument.trim().split('/').all(is_ascii_ncname))
+}
+
+pub(super) fn nonfinite_division(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let expression = expression.trim();
+    let quotient = expression
+        .strip_prefix("boolean(")
+        .and_then(|body| body.strip_suffix(')'))
+        .unwrap_or(expression);
+    let mut parts = quotient.split_ascii_whitespace();
+    let Some(numerator) = parts.next() else {
+        return false;
+    };
+    !numerator.starts_with('+')
+        && numerator.parse::<i32>().is_ok()
+        && parts.next() == Some("div")
+        && matches!(parts.next(), Some("0" | "-0"))
+        && parts.next().is_none()
+        && crate::xpath::constant_numeric_experiment::fold_xslt10_non_finite_division(expression)
+            .is_some()
+}
+
+pub(super) fn finite_integer_arithmetic(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let expression = expression.trim();
+    let pair = ["+", "*", " div ", " mod "]
+        .into_iter()
+        .find_map(|operator| expression.split_once(operator))
+        .or_else(|| {
+            expression
+                .char_indices()
+                .skip(1)
+                .find_map(|(index, character)| {
+                    (character == '-').then(|| (&expression[..index], &expression[index + 1..]))
+                })
+        });
+    let Some((left, right)) = pair else {
+        return false;
+    };
+    let integer = |value: &str| {
+        let value = value.trim();
+        !value.starts_with('+') && value.parse::<i32>().is_ok()
+    };
+    integer(left)
+        && integer(right)
+        && crate::xpath::constant_numeric_experiment::fold_xslt10_finite_arithmetic(expression)
+            .is_some()
+}
+
+pub(super) fn literal_integral_equality(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some((left, right)) = expression.split_once('=') else {
+        return false;
+    };
+    literal_integral(left.trim())
+        && crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(right.trim())
+            .is_some_and(f64::is_finite)
+        && crate::xpath::constant_numeric_experiment::fold_xslt10_finite_comparison(expression)
+            .is_some()
+}
+
+pub(super) fn boolean_number_equality(expression: &str) -> bool {
+    expression.len() <= 4096
+        && crate::xpath::constant_numeric_experiment::fold_boolean_number_equality(expression)
+            .is_some()
+}
+
+pub(super) fn nonfinite_comparison(expression: &str) -> bool {
+    if expression.len() > 4096 || !expression.is_ascii() {
+        return false;
+    }
+    let operand = |value: &str| {
+        let value = value.trim_matches([' ', '\t', '\r', '\n']);
+        (!value.starts_with('+') && value.parse::<i32>().is_ok())
+            || (!value.contains('(') && nonfinite_division(value))
+    };
+    [">=", "<=", "!=", "=", ">", "<"]
+        .into_iter()
+        .any(|operator| {
+            expression
+                .split_once(operator)
+                .is_some_and(|(left, right)| operand(left) && operand(right))
+        })
+        && crate::xpath::constant_numeric_experiment::fold_xslt10_non_finite_comparison(expression)
+            .is_some()
+}

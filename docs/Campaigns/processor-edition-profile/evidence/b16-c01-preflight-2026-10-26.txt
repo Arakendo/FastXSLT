@@ -1,0 +1,31 @@
+    Blocking waiting for file lock on artifact directory
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnkpl206d3-0wwa3xk-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 36.79s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+B16-C01	3.0	single	Ok("7")
+B16-C01	3.0	empty	Ok("NaN")
+B16-C01	3.0	many	Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"source-number-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..166 }), detail: \"fn:number requires a zero-or-one item argument\" }")
+B16-C01	1.0	single	Ok("7")
+B16-C01	1.0	empty	Ok("NaN")
+B16-C01	1.0	many	Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"source-number-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..166 }), detail: \"fn:number requires a zero-or-one item argument\" }")
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c01_source_number_cardinality_preflight' (35412) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_number_tests.rs:52:5:
+assertion `left == right` failed: XPath 1.0 number(node-set) converts the first node in document order
+  left: Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"source-number-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..166 }), detail: \"fn:number requires a zero-or-one item argument\" }")
+ right: Ok("7")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c01_source_number_cardinality_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c01_source_number_cardinality_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2470 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

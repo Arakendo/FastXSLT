@@ -1,0 +1,25 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnkue3h1nz-07xrf43-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 44.69s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+B16-C06	number(tr ue())=1	actual=Ok("true")
+B16-C06	nu mber(false())=0	actual=Ok("true")
+B16-C06	number(fal se())=0	actual=Ok("true")
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c06_boolean_number_token_boundaries' (46728) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\finite_arithmetic_tests.rs:645:5:
+invalid token spellings accepted: ["number(tr ue())=1", "nu mber(false())=0", "number(fal se())=0"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c06_boolean_number_token_boundaries ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c06_boolean_number_token_boundaries
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2494 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

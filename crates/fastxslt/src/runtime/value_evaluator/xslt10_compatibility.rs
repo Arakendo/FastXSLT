@@ -78,7 +78,7 @@ fn variable_string_value_for(
     #[cfg(test)] comparison: bool,
 ) -> Result<String, ExecutionFailure> {
     if let Some(value) = variables.atomics.get(name) {
-        return Ok(value.lexical().to_owned());
+        return Ok(atomic_string_value(value));
     }
     if variables.allows_global_fallback(name)
         && let Some(owner) = inputs.initializing_globals
@@ -88,10 +88,10 @@ fn variable_string_value_for(
     if variables.allows_global_fallback(name)
         && let Some(value) = inputs.globals.atomics.get(name)
     {
-        return Ok(value.lexical().to_owned());
+        return Ok(atomic_string_value(value));
     }
     if let Some(values) = variables.atomic_sequences.get(name) {
-        return Ok(values.first().map_or("", AtomicValue::lexical).to_owned());
+        return Ok(values.first().map_or_else(String::new, atomic_string_value));
     }
     if let Some(values) = variables.detached_source_node_strings(name) {
         return Ok(values.first().map_or("", String::as_str).to_owned());
@@ -146,6 +146,16 @@ fn variable_string_value_for(
         Some(inputs.request_id),
         format!("unbound variable: ${name}"),
     ))
+}
+
+/// `XPath` 1.0 display conversion must not erase the stored numeric sign.
+pub(in crate::runtime) fn atomic_string_value(value: &AtomicValue) -> String {
+    if value.atomic_type() == BuiltinAtomicType::Double
+        && let Ok(number) = value.lexical().parse::<f64>()
+    {
+        return crate::xpath::constant_numeric_experiment::xslt10_double_lexical(number);
+    }
+    value.lexical().to_owned()
 }
 
 pub(super) fn variable_numeric_lexical_value(

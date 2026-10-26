@@ -7,8 +7,14 @@ mod literal_strings;
 
 #[path = "selected_value_breadth_tests/context_string_tests.rs"]
 mod context_strings;
+#[path = "selected_value_breadth_tests/finite_arithmetic_tests.rs"]
+mod finite_arithmetic;
+#[path = "selected_value_breadth_tests/nonfinite_number_tests.rs"]
+mod nonfinite_numbers;
 #[path = "selected_value_breadth_tests/numeric_string_tests.rs"]
 mod numeric_strings;
+#[path = "selected_value_breadth_tests/source_number_tests.rs"]
+mod source_numbers;
 #[path = "selected_value_breadth_tests/source_string_tests.rs"]
 mod source_strings;
 
@@ -359,7 +365,14 @@ fn selected_value_numeric_literals_preserve_xpath10_double_formatting() {
         }
         // The shared formatter does not yet admit trailing-dot numerals.
         for expression in [
-            "1.", "+1", "1e2", "NaN()", "1.2.3", "1 + 1", "- 1", "1 div 0",
+            "1.",
+            "+1",
+            "1e2",
+            "NaN()",
+            "1.2.3",
+            "1 + 1 + 1",
+            "- 1",
+            "1 div 3",
         ] {
             assert_eq!(
                 program(version, expression).unwrap_err().category,
@@ -606,9 +619,9 @@ fn selected_literal_number_preserves_policy_precision_and_scope() {
             );
         }
         for expression in [
-            "number()",
-            "number(.)",
-            "number(r)",
+            "number(@a)",
+            "number(..)",
+            "number(r/*)",
             "number(true())",
             "number(number(1))",
             "number(1+1)",

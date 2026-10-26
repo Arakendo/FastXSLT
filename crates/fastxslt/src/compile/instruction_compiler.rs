@@ -2443,7 +2443,12 @@ fn compile_select_variable(
             location,
         });
     }
-    if let Some(variable) = compile_static_atomic_variable(&name, expression, &location) {
+    if let Some(variable) = compile_static_atomic_variable(
+        &name,
+        expression,
+        &location,
+        uses_xslt10_compatibility(document, element),
+    ) {
         return Ok(variable);
     }
     if let Some(variable) =
@@ -2992,6 +2997,7 @@ fn compile_static_atomic_variable(
     name: &str,
     expression: &str,
     location: &SourceLocation,
+    xslt10: bool,
 ) -> Option<Instruction> {
     let value = if let Some(value) = xpath_string_literal(expression.trim()) {
         AtomicValue::string(value.to_owned())
@@ -3000,15 +3006,35 @@ fn compile_static_atomic_variable(
     } else if let Some(value) = parse_static_contains(expression) {
         AtomicValue::from_validated_lexical(BuiltinAtomicType::Boolean, value.to_string())
     } else {
-        let value =
-            crate::xpath::constant_numeric_experiment::fold_exact_integral_arithmetic(expression)?;
-        AtomicValue::from_validated_lexical(BuiltinAtomicType::Integer, value)
+        fold_static_atomic_arithmetic(expression, xslt10)?
     };
     Some(Instruction::StaticAtomicVariable {
         name: name.to_owned(),
         value,
         location: location.clone(),
     })
+}
+
+pub(super) fn fold_static_atomic_arithmetic(expression: &str, xslt10: bool) -> Option<AtomicValue> {
+    // Keep the former integral-only eligibility for untyped static bindings.
+    let exact =
+        crate::xpath::constant_numeric_experiment::fold_exact_integral_arithmetic(expression)?;
+    if xslt10 {
+        let value =
+            crate::xpath::constant_numeric_experiment::fold_xslt10_finite_arithmetic_number(
+                expression,
+            )?;
+        // Atomic storage preserves negative zero for later numeric use.
+        Some(AtomicValue::from_validated_lexical(
+            BuiltinAtomicType::Double,
+            value.to_string(),
+        ))
+    } else {
+        Some(AtomicValue::from_validated_lexical(
+            BuiltinAtomicType::Integer,
+            exact,
+        ))
+    }
 }
 
 fn parse_static_contains(expression: &str) -> Option<bool> {

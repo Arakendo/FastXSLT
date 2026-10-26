@@ -78,6 +78,7 @@ use crate::xslt::golden_semantics_experiment::{
 
 #[path = "value_evaluator/xslt10_compatibility.rs"]
 mod xslt10_compatibility;
+pub(in crate::runtime) use xslt10_compatibility::atomic_string_value as xslt10_atomic_string_value;
 
 #[path = "value_evaluator/temporary_attribute_path.rs"]
 mod temporary_attribute_path;
@@ -892,11 +893,20 @@ pub(super) fn execute_value_of(
         ValueExpression::Xslt10FirstNodeStringLengthPath(path) => {
             append_xslt10_first_node_string_length_path(inputs, path, context, result, control)?;
         }
-        ValueExpression::IntegralFunctionPath { function, path } => {
-            append_integral_function_path(inputs, context, *function, path, result, control)?;
+        ValueExpression::IntegralFunctionPath {
+            xslt10,
+            function,
+            path,
+        } => {
+            append_integral_function_path(
+                inputs, context, *function, path, *xslt10, result, control,
+            )?;
+        }
+        ValueExpression::Xslt10FirstNodeNumberPath(path) => {
+            append_number_path(inputs, context, path, true, result, control)?;
         }
         ValueExpression::NumberPath(path) => {
-            append_number_path(inputs, context, path, result, control)?;
+            append_number_path(inputs, context, path, false, result, control)?;
         }
         ValueExpression::BinaryNumeric(expression) => {
             append_binary_numeric(inputs, execution, expression, variables, result, control)?;
@@ -1336,7 +1346,7 @@ pub(super) fn execute_value_of(
             append_boolean(inputs, matches != *negate, result, control)?;
         }
         ValueExpression::Xslt10NumberPathComparison { path, value, equal } => {
-            let dynamic = evaluate_number_path(inputs, context, path, control)?;
+            let dynamic = evaluate_number_path(inputs, context, path, true, control)?;
             let dynamic =
                 crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(&dynamic)
                     .unwrap_or(f64::NAN);
@@ -2772,13 +2782,14 @@ fn append_integral_function_path(
     context: Option<NodeId>,
     function: crate::xpath::constant_numeric_experiment::IntegralFunction,
     path: &crate::xpath::path_experiment::LocationPath,
+    xslt10: bool,
     result: &mut Vec<ResultNode>,
     control: &mut InvocationControl,
 ) -> Result<(), ExecutionFailure> {
     let (source, context) = required_source_context(inputs, context)?;
     let selected = evaluate_location_path_controlled(source, context, path, control)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    if selected.len() > 1 {
+    if !xslt10 && selected.len() > 1 {
         return Err(failure_at(
             "XPTY0004",
             FailureCategory::Invalid,
@@ -2787,18 +2798,32 @@ fn append_integral_function_path(
             "integral numeric function requires a zero-or-one item argument",
         ));
     }
-    let Some(node) = selected.first().copied() else {
+    let lexical = if let Some(node) = selected.first().copied() {
+        source
+            .string_value_controlled(node, control)
+            .map_err(|failure| control_failure(failure, inputs.request_id))?
+    } else if xslt10 {
+        String::new()
+    } else {
         return Ok(());
     };
-    let lexical = source
-        .string_value_controlled(node, control)
-        .map_err(|failure| control_failure(failure, inputs.request_id))?;
     control
         .charge(WorkDomain::XPathOperation, 1)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    let value = crate::xpath::constant_numeric_experiment::evaluate_integral_lexical(
-        function, &lexical,
-    )
+    let value = if xslt10 {
+        let number =
+            crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(&lexical)
+                .unwrap_or(f64::NAN);
+        Ok(
+            crate::xpath::constant_numeric_experiment::xslt10_double_lexical(
+                crate::xpath::constant_numeric_experiment::evaluate_xslt10_integral(
+                    function, number,
+                ),
+            ),
+        )
+    } else {
+        crate::xpath::constant_numeric_experiment::evaluate_integral_lexical(function, &lexical)
+    }
     .map_err(|numeric_failure| match numeric_failure {
         crate::xpath::constant_numeric_experiment::ConstantNumericFailure::Invalid => failure_at(
             "FORG0001",
@@ -2824,10 +2849,11 @@ fn append_number_path(
     inputs: &SequenceInputs<'_>,
     context: Option<NodeId>,
     path: &crate::xpath::path_experiment::LocationPath,
+    xslt10: bool,
     result: &mut Vec<ResultNode>,
     control: &mut InvocationControl,
 ) -> Result<(), ExecutionFailure> {
-    let value = evaluate_number_path(inputs, context, path, control)?;
+    let value = evaluate_number_path(inputs, context, path, xslt10, control)?;
     append_text(result, &value, inputs.request_id, control)
 }
 
@@ -2835,12 +2861,13 @@ fn evaluate_number_path(
     inputs: &SequenceInputs<'_>,
     context: Option<NodeId>,
     path: &crate::xpath::path_experiment::LocationPath,
+    xslt10: bool,
     control: &mut InvocationControl,
 ) -> Result<String, ExecutionFailure> {
     let (source, context) = required_source_context(inputs, context)?;
     let selected = evaluate_location_path_controlled(source, context, path, control)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    if selected.len() > 1 {
+    if !xslt10 && selected.len() > 1 {
         return Err(failure_at(
             "XPTY0004",
             FailureCategory::Invalid,
@@ -2858,6 +2885,15 @@ fn evaluate_number_path(
     control
         .charge(WorkDomain::XPathOperation, 1)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
+    if xslt10 {
+        return Ok(
+            crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(&lexical)
+                .map_or_else(
+                    || "NaN".to_owned(),
+                    crate::xpath::constant_numeric_experiment::xslt10_double_lexical,
+                ),
+        );
+    }
     crate::xpath::constant_numeric_experiment::evaluate_number_lexical(&lexical).map_err(
         |numeric_failure| match numeric_failure {
             crate::xpath::constant_numeric_experiment::ConstantNumericFailure::Invalid => {

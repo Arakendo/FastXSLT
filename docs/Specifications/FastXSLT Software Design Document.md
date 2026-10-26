@@ -778,6 +778,27 @@ there is no general predicate or path-grammar expansion. The
 pins exclusions, namespace/focus/view behavior and controls. Full replay measures
 724 selected exact, with ordinary 2,504 unchanged; this changes no supported
 profile claim, default or public selector.
+B16-S1–S5 additionally admit `number()` of relative ASCII named-child paths,
+context `number()`/`number(.)`, finite literal and named-child source
+floor/ceiling/round, and bounded integer division by zero with optional Boolean
+conversion. Legacy source numeric values use first-node XML-S conversion;
+legacy integral functions operate on binary64 through one shared operation.
+Modern cardinality and exact-decimal behavior remain unchanged. Ordinary legacy
+constant value arithmetic now carries binary64 operands/operations through the
+shared bounded parser, while exact range/grammar gates remain. Selected finite
+arithmetic admission remains separately guarded. Untyped static arithmetic bindings and composite constant comparisons now use
+the same legacy numeric domain under their existing admission gates. Modern exact
+values remain unchanged. Legacy Double string conversion preserves stored signed
+zero while displaying zero according to XPath1.0.
+S6-S10 additionally admit bounded two-integer finite arithmetic, literal
+integral-function equality, eight Boolean-number equality forms, and bounded
+NaN/infinity constant comparisons through shared lowering. Boolean-number
+recognition preserves token boundaries; it does not join whitespace-split
+function names. The
+[B16 completion review](../Campaigns/processor-edition-profile/evidence/b16-completion-review-2026-10-26.md)
+records780 selected exact and2504 ordinary exact cases, with all ten slices
+complete and C01-C06 closed. No default or public profile-selector change follows
+these private capability increments.
 Context-taking helpers that still use declaration-driven lowering accept only
 that processor qualification; a selected processor request fails explicitly
 before compilation or graph fallback. Preprocessing qualification alone does

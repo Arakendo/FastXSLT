@@ -1,0 +1,37 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnkrfllx2q-12fhmi8-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.36s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+B16-C03	floor	single	expected=7	actual=Ok("7")
+B16-C03	floor	empty	expected=NaN	actual=Ok("")
+B16-C03	floor	many	expected=7	actual=Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..165 }), detail: \"integral numeric function requires a zero-or-one item argument\" }")
+B16-C03	floor	invalid	expected=NaN	actual=Err("ExecutionFailure { code: \"FORG0001\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..165 }), detail: \"value is not a valid finite numeric lexical: bad\" }")
+B16-C03	floor	precision	expected=9007199254740992	actual=Ok("9007199254740993")
+B16-C03	ceiling	single	expected=7	actual=Ok("7")
+B16-C03	ceiling	empty	expected=NaN	actual=Ok("")
+B16-C03	ceiling	many	expected=7	actual=Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..167 }), detail: \"integral numeric function requires a zero-or-one item argument\" }")
+B16-C03	ceiling	invalid	expected=NaN	actual=Err("ExecutionFailure { code: \"FORG0001\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..167 }), detail: \"value is not a valid finite numeric lexical: bad\" }")
+B16-C03	ceiling	precision	expected=9007199254740992	actual=Ok("9007199254740993")
+B16-C03	round	single	expected=7	actual=Ok("7")
+B16-C03	round	empty	expected=NaN	actual=Ok("")
+B16-C03	round	many	expected=7	actual=Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..165 }), detail: \"integral numeric function requires a zero-or-one item argument\" }")
+B16-C03	round	invalid	expected=NaN	actual=Err("ExecutionFailure { code: \"FORG0001\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..165 }), detail: \"value is not a valid finite numeric lexical: bad\" }")
+B16-C03	round	precision	expected=9007199254740992	actual=Ok("9007199254740993")
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c03_source_integral_compatibility_preflight' (14788) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_number_tests.rs:607:5:
+legacy integral functions convert node-set through number(): [("floor", "empty", "NaN", Ok("")), ("floor", "many", "7", Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..165 }), detail: \"integral numeric function requires a zero-or-one item argument\" }")), ("floor", "invalid", "NaN", Err("ExecutionFailure { code: \"FORG0001\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..165 }), detail: \"value is not a valid finite numeric lexical: bad\" }")), ("floor", "precision", "9007199254740992", Ok("9007199254740993")), ("ceiling", "empty", "NaN", Ok("")), ("ceiling", "many", "7", Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..167 }), detail: \"integral numeric function requires a zero-or-one item argument\" }")), ("ceiling", "invalid", "NaN", Err("ExecutionFailure { code: \"FORG0001\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..167 }), detail: \"value is not a valid finite numeric lexical: bad\" }")), ("ceiling", "precision", "9007199254740992", Ok("9007199254740993")), ("round", "empty", "NaN", Ok("")), ("round", "many", "7", Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..165 }), detail: \"integral numeric function requires a zero-or-one item argument\" }")), ("round", "invalid", "NaN", Err("ExecutionFailure { code: \"FORG0001\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b16-c01:style\", span: 130..165 }), detail: \"value is not a valid finite numeric lexical: bad\" }")), ("round", "precision", "9007199254740992", Ok("9007199254740993"))]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c03_source_integral_compatibility_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c03_source_integral_compatibility_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2478 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

@@ -2,6 +2,9 @@
 
 use std::cmp::Ordering;
 
+mod arithmetic_value;
+use arithmetic_value::ArithmeticValue;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ConstantNumericFailure {
     Invalid,
@@ -42,6 +45,56 @@ pub(crate) fn fold_integral_function(expression: &str) -> Option<String> {
     (value.denominator == 1).then(|| value.numerator.to_string())
 }
 
+/// `XPath` 1.0 converts a numeric literal to binary64 before applying the function.
+/// Compound expressions retain their existing separately bounded lowering.
+pub(crate) fn fold_xslt10_literal_integral(expression: &str) -> Option<String> {
+    let (function, argument) = integral_function_call(expression)?;
+    let value = super::constant_boolean_experiment::parse_xpath_number_literal(argument)?;
+    if !value.is_finite() {
+        return None;
+    }
+    Some(xslt10_double_lexical(evaluate_xslt10_integral(
+        function, value,
+    )))
+}
+
+pub(crate) fn evaluate_xslt10_integral(function: IntegralFunction, value: f64) -> f64 {
+    if !value.is_finite() || value == 0.0 {
+        return value;
+    }
+    match function {
+        IntegralFunction::Floor => value.floor(),
+        IntegralFunction::Ceiling => value.ceil(),
+        IntegralFunction::Round => {
+            // Adding 0.5 first rounds twice near a half boundary. Subtracting
+            // floor instead preserves the binary64 argument's side of the tie.
+            let floor = value.floor();
+            let rounded = if value - floor < 0.5 {
+                floor
+            } else {
+                floor + 1.0
+            };
+            if rounded == 0.0 && value.is_sign_negative() {
+                -0.0
+            } else {
+                rounded
+            }
+        }
+    }
+}
+
+pub(crate) fn fold_xslt10_integral_function(expression: &str) -> Option<String> {
+    integral_function_call(expression)?;
+    let value = evaluate_arithmetic(expression.trim(), false).ok()?;
+    if value.exact.denominator != 1 {
+        return None;
+    }
+    value
+        .double
+        .filter(|value| value.is_finite())
+        .map(xslt10_double_lexical)
+}
+
 pub(crate) fn fold_exact_integral_arithmetic(expression: &str) -> Option<String> {
     let expression = expression.trim();
     contains_binary_arithmetic_operator(expression)?;
@@ -51,9 +104,16 @@ pub(crate) fn fold_exact_integral_arithmetic(expression: &str) -> Option<String>
 }
 
 pub(crate) fn fold_xslt10_finite_arithmetic(expression: &str) -> Option<String> {
+    fold_xslt10_finite_arithmetic_number(expression).map(xslt10_double_lexical)
+}
+
+pub(crate) fn fold_xslt10_finite_arithmetic_number(expression: &str) -> Option<f64> {
     let expression = expression.trim();
     contains_binary_arithmetic_operator(expression)?;
-    rational_to_decimal(evaluate_xslt10(expression).ok()?)
+    let value = evaluate_arithmetic(expression, true).ok()?;
+    // Preserve the existing terminating-result and checked-exact admission gates.
+    rational_to_decimal(value.exact)?;
+    value.double.filter(|value| value.is_finite())
 }
 
 pub(crate) fn fold_xslt10_numeric_literal(expression: &str) -> Option<String> {
@@ -195,20 +255,17 @@ pub(crate) fn fold_xslt10_finite_comparison(expression: &str) -> Option<bool> {
         ) {
             return Some(comparison.evaluate_ordering(left.partial_cmp(&right)));
         }
-        let left = evaluate_xslt10(left.trim()).ok()?;
-        let right = evaluate_xslt10(right.trim()).ok()?;
-        let ordering = compare_xslt10_numbers(
-            Xslt10ConstantNumber::Finite(left),
-            Xslt10ConstantNumber::Finite(right),
+        let left = evaluate_arithmetic(left.trim(), true).ok()?;
+        let right = evaluate_arithmetic(right.trim(), true).ok()?;
+        // Retain the previous checked comparison eligibility, but do not use
+        // its exact ordering as the legacy numeric result.
+        compare_xslt10_numbers(
+            Xslt10ConstantNumber::Finite(left.exact),
+            Xslt10ConstantNumber::Finite(right.exact),
         )?;
-        return Some(match comparison {
-            NumericComparison::Equal => ordering.is_eq(),
-            NumericComparison::NotEqual => !ordering.is_eq(),
-            NumericComparison::LessThan => ordering.is_lt(),
-            NumericComparison::LessThanOrEqual => !ordering.is_gt(),
-            NumericComparison::GreaterThan => ordering.is_gt(),
-            NumericComparison::GreaterThanOrEqual => !ordering.is_lt(),
-        });
+        let left = left.double.filter(|value| value.is_finite())?;
+        let right = right.double.filter(|value| value.is_finite())?;
+        return Some(comparison.evaluate_ordering(left.partial_cmp(&right)));
     }
     None
 }
@@ -455,19 +512,38 @@ fn is_nan_number_call(expression: &str) -> bool {
 }
 
 pub(crate) fn fold_boolean_number_equality(expression: &str) -> Option<bool> {
-    let compact = expression
-        .bytes()
-        .filter(|byte| !byte.is_ascii_whitespace())
-        .collect::<Vec<_>>();
-    match compact.as_slice() {
-        b"number(true())=1" | b"1=number(true())" | b"number(false())=0" | b"0=number(false())" => {
-            Some(true)
-        }
-        b"number(true())=0" | b"0=number(true())" | b"number(false())=1" | b"1=number(false())" => {
-            Some(false)
-        }
+    let (left, right) = expression.split_once('=')?;
+    let bit = |value: &str| match value.trim_matches([' ', '\t', '\r', '\n']) {
+        "0" => Some(false),
+        "1" => Some(true),
         _ => None,
+    };
+    if let (Some(value), Some(expected)) = (boolean_number_operand(left), bit(right)) {
+        return Some(value == expected);
     }
+    Some(bit(left)? == boolean_number_operand(right)?)
+}
+
+fn boolean_number_operand(expression: &str) -> Option<bool> {
+    for (keyword, value) in [("true", true), ("false", false)] {
+        let mut remaining = expression;
+        let matched = ["number", "(", keyword, "(", ")", ")"]
+            .into_iter()
+            .all(|token| {
+                let Some(tail) = remaining
+                    .trim_start_matches([' ', '\t', '\r', '\n'])
+                    .strip_prefix(token)
+                else {
+                    return false;
+                };
+                remaining = tail;
+                true
+            });
+        if matched && remaining.trim_matches([' ', '\t', '\r', '\n']).is_empty() {
+            return Some(value);
+        }
+    }
+    None
 }
 
 pub(crate) fn number_function_call(expression: &str) -> Option<&str> {
@@ -770,25 +846,17 @@ impl Rational {
 }
 
 fn evaluate(expression: &str) -> Result<Rational, ConstantNumericFailure> {
-    let mut parser = Parser {
-        input: expression.as_bytes(),
-        offset: 0,
-        xslt10_string_numbers: false,
-    };
-    let value = parser.additive()?;
-    parser.whitespace();
-    if parser.offset == parser.input.len() {
-        Ok(value)
-    } else {
-        Err(ConstantNumericFailure::Unsupported)
-    }
+    evaluate_arithmetic(expression, false).map(|value| value.exact)
 }
 
-fn evaluate_xslt10(expression: &str) -> Result<Rational, ConstantNumericFailure> {
+fn evaluate_arithmetic(
+    expression: &str,
+    xslt10_string_numbers: bool,
+) -> Result<ArithmeticValue, ConstantNumericFailure> {
     let mut parser = Parser {
         input: expression.as_bytes(),
         offset: 0,
-        xslt10_string_numbers: true,
+        xslt10_string_numbers,
     };
     let value = parser.additive()?;
     parser.whitespace();
@@ -806,7 +874,7 @@ struct Parser<'a> {
 }
 
 impl Parser<'_> {
-    fn additive(&mut self) -> Result<Rational, ConstantNumericFailure> {
+    fn additive(&mut self) -> Result<ArithmeticValue, ConstantNumericFailure> {
         let mut value = self.multiplicative()?;
         loop {
             self.whitespace();
@@ -820,7 +888,7 @@ impl Parser<'_> {
         }
     }
 
-    fn multiplicative(&mut self) -> Result<Rational, ConstantNumericFailure> {
+    fn multiplicative(&mut self) -> Result<ArithmeticValue, ConstantNumericFailure> {
         let mut value = self.primary()?;
         loop {
             self.whitespace();
@@ -836,20 +904,14 @@ impl Parser<'_> {
         }
     }
 
-    fn primary(&mut self) -> Result<Rational, ConstantNumericFailure> {
+    fn primary(&mut self) -> Result<ArithmeticValue, ConstantNumericFailure> {
         self.whitespace();
         if self.consume(b'+') {
             return self.primary();
         }
         if self.consume(b'-') {
             let value = self.primary()?;
-            return Ok(Rational {
-                numerator: value
-                    .numerator
-                    .checked_neg()
-                    .ok_or(ConstantNumericFailure::Invalid)?,
-                denominator: value.denominator,
-            });
+            return value.negate();
         }
         if self.consume_keyword(b"floor") {
             self.whitespace();
@@ -896,6 +958,10 @@ impl Parser<'_> {
         if let Some(value) = self.xslt10_string_number() {
             return value;
         }
+        self.numeric_literal()
+    }
+
+    fn numeric_literal(&mut self) -> Result<ArithmeticValue, ConstantNumericFailure> {
         let integer_start = self.offset;
         while self.input.get(self.offset).is_some_and(u8::is_ascii_digit) {
             self.offset += 1;
@@ -908,7 +974,12 @@ impl Parser<'_> {
             .parse()
             .map_err(|_| ConstantNumericFailure::Invalid)?;
         if !self.consume(b'.') {
-            return Ok(Rational::integer(integer));
+            let lexical = std::str::from_utf8(&self.input[integer_start..self.offset])
+                .expect("ASCII numeric literal");
+            return Ok(ArithmeticValue::literal(
+                lexical,
+                Rational::integer(integer),
+            ));
         }
         let fraction_start = self.offset;
         while self.input.get(self.offset).is_some_and(u8::is_ascii_digit) {
@@ -930,13 +1001,20 @@ impl Parser<'_> {
             .checked_mul(denominator)
             .and_then(|value| value.checked_add(fraction))
             .ok_or(ConstantNumericFailure::Invalid)?;
-        Ok(Rational {
-            numerator,
-            denominator,
-        })
+        let lexical = std::str::from_utf8(&self.input[integer_start..self.offset])
+            .expect("ASCII numeric literal");
+        Ok(ArithmeticValue::literal(
+            lexical,
+            Rational {
+                numerator,
+                denominator,
+            },
+        ))
     }
 
-    fn xslt10_number_function(&mut self) -> Option<Result<Rational, ConstantNumericFailure>> {
+    fn xslt10_number_function(
+        &mut self,
+    ) -> Option<Result<ArithmeticValue, ConstantNumericFailure>> {
         if !self.xslt10_string_numbers || !self.consume_keyword(b"number") {
             return None;
         }
@@ -954,7 +1032,7 @@ impl Parser<'_> {
         })())
     }
 
-    fn parenthesized(&mut self) -> Option<Result<Rational, ConstantNumericFailure>> {
+    fn parenthesized(&mut self) -> Option<Result<ArithmeticValue, ConstantNumericFailure>> {
         if !self.consume(b'(') {
             return None;
         }
@@ -968,7 +1046,7 @@ impl Parser<'_> {
         })())
     }
 
-    fn xslt10_string_number(&mut self) -> Option<Result<Rational, ConstantNumericFailure>> {
+    fn xslt10_string_number(&mut self) -> Option<Result<ArithmeticValue, ConstantNumericFailure>> {
         if !self.xslt10_string_numbers
             || !self
                 .input
@@ -992,9 +1070,8 @@ impl Parser<'_> {
                 return Err(ConstantNumericFailure::Invalid);
             }
             let lexical = std::str::from_utf8(&self.input[start..self.offset - 1])
-                .expect("an XPath numeric string literal is valid UTF-8")
-                .trim();
-            evaluate(lexical)
+                .expect("an XPath numeric string literal is valid UTF-8");
+            evaluate(lexical.trim()).map(|exact| ArithmeticValue::string(lexical, exact))
         })())
     }
 

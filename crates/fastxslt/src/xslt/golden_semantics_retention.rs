@@ -1587,6 +1587,7 @@ fn value_expression_owned(value: &ValueExpression) -> usize {
         | ValueExpression::GeneratedRootIdentity(path)
         | ValueExpression::EmptyLocationPath(path)
         | ValueExpression::NumberPath(path)
+        | ValueExpression::Xslt10FirstNodeNumberPath(path)
         | ValueExpression::Xslt10SumPath(path)
         | ValueExpression::IntegralFunctionPath { path, .. } => path.known_owned_capacity_bytes(),
         ValueExpression::Xslt10FirstNodePathUnion(alternatives)
