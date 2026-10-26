@@ -41,13 +41,13 @@ fn selected_b12_source_string_predicates() {
         }
     }
     excluded(&[
-        "contains(.,'a')",
+        "contains(..,'a')",
         "contains(r/@*,'a')",
         "contains(/r,'a')",
         "contains(r/*,'a')",
         "contains(r/a[1],'a')",
         "contains(r,$v)",
-        "contains(r,r)",
+        "contains(r,../r)",
         "contains(r,1)",
         "contains(r,'a','b')",
         "contains(string(r),'a')",
@@ -507,7 +507,7 @@ fn selected_b12_contains_literals() {
     ]);
     excluded(&[
         "contains(r/@*,'a')",
-        "contains(.,'a')",
+        "contains(..,'a')",
         "contains($a,'a')",
         "contains(1,'1')",
         "contains(true(),'tr')",
@@ -632,7 +632,7 @@ fn selected_b12_translate_literals() {
         "translate('a','a')",
         "translate('a','a','b','c')",
         "translate(r/@*,'a','b')",
-        "translate(.,'a','b')",
+        "translate(..,'a','b')",
         "translate($v,'a','b')",
         "translate(1,'1','b')",
         "translate('a',string('a'),'b')",

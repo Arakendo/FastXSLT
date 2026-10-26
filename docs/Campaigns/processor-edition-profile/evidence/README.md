@@ -1,5 +1,9 @@
 # Evidence: evidence
 
+- [B15 complete 10/10: selected +29, no blockers](b15-completion-review-2026-10-26.md)
+
+- [B15 bounded scopes and results](b15-progress-2026-10-26.md)
+
 - [B14 complete 10/10: selected +11, C01 closed](b14-completion-review-2026-10-25.md)
 
 - [B14-C01 approved repair closure](b14-c01-repair-2026-10-25.md)

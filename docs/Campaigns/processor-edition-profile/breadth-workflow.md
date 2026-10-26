@@ -123,6 +123,7 @@ not itself create a new promotion decision.
 
 ## Live batch register
 
+- **B15: 10/10 complete; stopped for maintainer review**, authorized 2026-10-26. Start selected **695/3,173**; current **724 (+29)**, ordinary **2,504/3,173**. No unresolved blocker; streak0. [Completion review](evidence/b15-completion-review-2026-10-26.md). No S11.
 - **B14: 10/10 complete; stopped for maintainer review**, authorized by maintainer acceptance of B13 on 2026-10-25. Start selected **684/3,173**; current **695 (+11)**, ordinary **2,504/3,173 unchanged**. [B14-C01 closed](evidence/b14-c01-repair-2026-10-25.md) with unchanged dual replays; no unresolved blockers. No-gain/no-risk-closure streak 0. See [B14 completion review](evidence/b14-completion-review-2026-10-25.md). No S11.
 
 ## Preserved B13 register

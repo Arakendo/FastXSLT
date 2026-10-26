@@ -1726,6 +1726,13 @@ fn lower_selected_value_of(
 
 fn admitted_value(path: &str, version: LocalVersion) -> bool {
     xpath_string_literal(path).is_some()
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::qualified_attribute(path)
+        || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::language(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::child_position(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::focus_equality(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && finite_numeric_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_comparison_value(path)
@@ -1767,7 +1774,7 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_))
             && matches!(
                 path.trim(),
-                "name()" | "name(.)" | "self::node()" | "." | "position()" | "last()"
+                "name()" | "name(.)" | "self::node()" | "." | "position()" | "last()" | "count(*)"
             )
         || !matches!(version, LocalVersion::ModernWitness(_))
             && path

@@ -63,7 +63,12 @@ pub(super) fn source_literal_string_function(expression: &str) -> bool {
     let [path, operand] = arguments.as_slice() else {
         return false;
     };
-    source_string_operand(path) && xpath_string_literal(operand).is_some()
+    ((source_string_operand(path)
+        || path.trim() == "." && expression.trim().starts_with("contains("))
+        && xpath_string_literal(operand).is_some())
+        || expression.trim().starts_with("contains(")
+            && path.trim().split('/').all(is_ascii_ncname)
+            && operand.trim().split('/').all(is_ascii_ncname)
 }
 
 fn source_string_operand(path: &str) -> bool {
@@ -183,7 +188,7 @@ pub(super) fn translate(expression: &str) -> bool {
     let [path, search, replacement] = arguments.as_slice() else {
         return false;
     };
-    source_string_operand(path)
+    (path.trim() == "." || source_string_operand(path))
         && xpath_string_literal(search).is_some()
         && xpath_string_literal(replacement).is_some()
 }
@@ -338,4 +343,46 @@ pub(super) fn literal_boolean_value(expression: &str) -> bool {
             xpath_string_literal(argument).is_some()
                 || template_arguments::selected_integer_argument(argument)
         })
+}
+
+pub(super) fn focus_equality(expression: &str) -> bool {
+    let Some((left, right)) = expression.trim().split_once('=') else {
+        return false;
+    };
+    let focus = |s: &str| matches!(s.trim(), "position()" | "last()");
+    let number = |s: &str| {
+        let s = s.trim();
+        !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) && s.parse::<u32>().is_ok()
+    };
+    focus(left) && (focus(right) || number(right)) || number(left) && focus(right)
+}
+
+pub(super) fn child_position(expression: &str) -> bool {
+    let Some((name, rest)) = expression.trim().split_once('[') else {
+        return false;
+    };
+    let Some(predicate) = rest.strip_suffix(']') else {
+        return false;
+    };
+    let number = predicate
+        .trim()
+        .strip_prefix("position()=")
+        .unwrap_or(predicate.trim())
+        .trim();
+    (is_ascii_ncname(name.trim()) || matches!(name.trim(), "text()" | "*"))
+        && !number.is_empty()
+        && number.bytes().all(|b| b.is_ascii_digit())
+        && number.parse::<u32>().is_ok()
+}
+
+pub(super) fn language(expression: &str) -> bool {
+    quoted_arguments(expression, "lang", 1, 1).is_some()
+}
+
+pub(super) fn qualified_attribute(expression: &str) -> bool {
+    expression
+        .trim()
+        .strip_prefix('@')
+        .and_then(|name| name.split_once(':'))
+        .is_some_and(|(prefix, local)| is_ascii_ncname(prefix) && is_ascii_ncname(local))
 }

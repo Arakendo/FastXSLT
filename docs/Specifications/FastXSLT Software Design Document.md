@@ -768,6 +768,16 @@ by a nested conversion folder: double comparison replaces canonical decimal
 string equality. Modern semantics remain unchanged. Full replays measure
 695 selected exact and 2,504 ordinary exact; no defaults, public selectors or
 conformance claims follow from these private capability increments.
+B15 extends the selected value-expression eligibility with context translate
+and contains using literal mappings/needles, contains of two relative named-child
+paths, count(*), bounded focus equality, single named/text/wildcard child steps
+with unsigned numeric position predicates, literal lang(), and bare qualified
+attribute reads. Existing shared lowering and runtime own all these semantics;
+there is no general predicate or path-grammar expansion. The
+[B15 review](../Campaigns/processor-edition-profile/evidence/b15-completion-review-2026-10-26.md)
+pins exclusions, namespace/focus/view behavior and controls. Full replay measures
+724 selected exact, with ordinary 2,504 unchanged; this changes no supported
+profile claim, default or public selector.
 Context-taking helpers that still use declaration-driven lowering accept only
 that processor qualification; a selected processor request fails explicitly
 before compilation or graph fallback. Preprocessing qualification alone does

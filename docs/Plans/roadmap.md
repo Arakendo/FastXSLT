@@ -7,13 +7,13 @@ standards scope are decided.
 ## Current critical path
 
 Current operation: [bounded breadth campaign](../Campaigns/processor-edition-profile/breadth-workflow.md),
-**B14 complete 10/10; stopped for maintainer review**.
-[Completion review](../Campaigns/processor-edition-profile/evidence/b14-completion-review-2026-10-25.md):
-selected legacy / strict profile **684 → 695 / 3,173 (+11)**;
-ordinary baseline **2,504 / 3,173 unchanged**. C01 repaired and closed;
-all verification/WASM gates pass, no unresolved provisional blocker.
-Next: review this finite batch, then re-rank concrete value/iteration refusals
-before any further admission. No automatic eleventh slice.
+**B15 complete 10/10; stopped for maintainer review**.
+[Completion review](../Campaigns/processor-edition-profile/evidence/b15-completion-review-2026-10-26.md):
+selected legacy / strict profile **695 → 724 / 3,173 (+29)**;
+ordinary baseline **2,504 / 3,173 unchanged**. All verification/WASM gates pass,
+with no unresolved blocker or unexplained regression. Next: review the batch,
+then re-rank concrete value/iteration refusals before further admission.
+No automatic eleventh slice; R0 remains closed.
 Record each named
 blocker, scope, exclusions and stop condition before
 coding; eligible routine slices need no individual approval. Carry the live
