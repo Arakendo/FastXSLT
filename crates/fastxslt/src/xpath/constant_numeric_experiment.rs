@@ -462,9 +462,9 @@ fn evaluate_xslt10_nested_string_number(expression: &str) -> Option<String> {
             .strip_prefix('(')?
             .strip_suffix(')')?
             .trim();
-        return canonical_finite_decimal(string_argument);
+        return canonical_finite_double(string_argument);
     }
-    canonical_finite_decimal(expression)
+    canonical_finite_double(expression)
 }
 
 pub(crate) fn xslt10_double_lexical(value: f64) -> String {

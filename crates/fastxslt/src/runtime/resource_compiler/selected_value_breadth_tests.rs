@@ -13,10 +13,14 @@ mod finite_arithmetic;
 mod nonfinite_numbers;
 #[path = "selected_value_breadth_tests/numeric_string_tests.rs"]
 mod numeric_strings;
+#[path = "selected_value_breadth_tests/source_name_tests.rs"]
+mod source_names;
 #[path = "selected_value_breadth_tests/source_number_tests.rs"]
 mod source_numbers;
 #[path = "selected_value_breadth_tests/source_string_tests.rs"]
 mod source_strings;
+#[path = "selected_value_breadth_tests/source_sum_tests.rs"]
+mod source_sums;
 
 #[test]
 fn selected_literal_boolean_shared_reference_pins_truth_and_arity() {
@@ -986,3 +990,6 @@ fn selected_value_boolean_child_paths_match_existing_condition_oracle() {
     }
     controls("boolean(r/group/a)");
 }
+
+#[path = "selected_value_breadth_tests/source_arithmetic_tests.rs"]
+mod source_arithmetic;

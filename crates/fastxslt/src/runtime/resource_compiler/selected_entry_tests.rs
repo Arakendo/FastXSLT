@@ -8,6 +8,13 @@ use crate::xslt::golden_semantics_experiment::{
     ProcessorPolicyStamp, StylesheetPreprocessingStamp,
 };
 
+#[path = "selected_axis_dispatch_tests.rs"]
+mod selected_axis_dispatch_tests;
+#[path = "selected_axis_iteration_tests.rs"]
+mod selected_axis_iteration_tests;
+#[path = "selected_pattern_tests.rs"]
+mod selected_pattern_tests;
+
 const PRINCIPAL: &str = "https://example.invalid/main.xsl";
 
 #[path = "selected_comment_tests.rs"]

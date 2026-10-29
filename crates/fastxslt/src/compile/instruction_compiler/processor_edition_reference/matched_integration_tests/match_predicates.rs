@@ -93,7 +93,7 @@ fn selected_match_predicates_do_not_admit_other_pattern_families() {
     for pattern in [
         "*[@val &gt; 1]",
         "a[position() &gt; 1]",
-        "node()",
+        "processing-instruction('pi')",
         "@val",
         "//a/b",
     ] {

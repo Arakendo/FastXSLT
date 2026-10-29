@@ -123,6 +123,12 @@ not itself create a new promotion decision.
 
 ## Live batch register
 
+- **B19: 10/10 complete; stopped for maintainer review**. Selected **854/3,173 (+14)**; ordinary **2,504/3,173**, all reports unchanged. C01/C02 closed; no open blocker. Final gates/WASM pass (2,482 passed, 105 ignored). [Completion review](evidence/b19-completion-review-2026-10-29.md), [progress](evidence/b19-progress-2026-10-29.md). Streak 0. No S11.
+
+- **B18: 10/10 complete; accepted for continuation 2026-10-29**. Selected **840/3,173 (+26)**; ordinary **2,504/3,173** unchanged. No open blocker; all repository/WASM gates pass. [Completion review](evidence/b18-completion-review-2026-10-27.md). No-gain streak 0. No S11.
+
+- **B17: 10/10 complete; accepted 2026-10-27**. Selected **814/3,173 (+34)**; ordinary **2,504/3,173** unchanged. C01-C03 closed; no open blocker. All repository/WASM gates pass. [Completion review](evidence/b17-completion-review-2026-10-27.md). No-gain streak 0. No S11.
+
 - **B16: 10/10 complete; stopped for maintainer review**. Start724; final **780/3,173 (+56)**, ordinary **2,504/3,173 unchanged**. C01-C06 closed; no unresolved blockers. Streak0. [Completion review](evidence/b16-completion-review-2026-10-26.md). No S11.
 - **B15: 10/10 complete; stopped for maintainer review**, authorized 2026-10-26. Start selected **695/3,173**; current **724 (+29)**, ordinary **2,504/3,173**. No unresolved blocker; streak0. [Completion review](evidence/b15-completion-review-2026-10-26.md). No S11.
 - **B14: 10/10 complete; stopped for maintainer review**, authorized by maintainer acceptance of B13 on 2026-10-25. Start selected **684/3,173**; current **695 (+11)**, ordinary **2,504/3,173 unchanged**. [B14-C01 closed](evidence/b14-c01-repair-2026-10-25.md) with unchanged dual replays; no unresolved blockers. No-gain/no-risk-closure streak 0. See [B14 completion review](evidence/b14-completion-review-2026-10-25.md). No S11.

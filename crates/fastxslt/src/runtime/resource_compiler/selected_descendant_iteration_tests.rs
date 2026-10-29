@@ -74,7 +74,7 @@ fn selected_descendant_iteration_keeps_adjacent_grammar_guarded() {
         "//p:a",
         "//a[1]",
         "//a | //b",
-        "//a/@id",
+        "//a/@id[1]",
         "//a()",
         "document('x')//a",
     ] {

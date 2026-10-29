@@ -61,7 +61,31 @@ pub(super) fn compile(
             }
         }
         if let Some(select) = optional_attribute(document, element, None, "select")
-            && select != "*"
+            && !matches!(
+                select,
+                "*" | "node()" | "text()" | "comment()" | "processing-instruction()"
+            )
+            && !select
+                .strip_prefix("child::")
+                .is_some_and(|test| test == "*" || is_ascii_ncname(test))
+            && ![
+                "descendant::",
+                "descendant-or-self::",
+                "self::",
+                "parent::",
+                "following-sibling::",
+                "preceding-sibling::",
+                "ancestor::",
+                "ancestor-or-self::",
+                "following::",
+                "preceding::",
+            ]
+            .iter()
+            .any(|axis| {
+                select
+                    .strip_prefix(axis)
+                    .is_some_and(|test| test == "*" || is_ascii_ncname(test))
+            })
             && !select
                 .strip_suffix("/*")
                 .unwrap_or(select)

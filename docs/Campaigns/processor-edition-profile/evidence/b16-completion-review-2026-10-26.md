@@ -1,6 +1,8 @@
 # B16 completion review: ten bounded numeric slices
 
-Status: **10/10 complete; stopped for maintainer batch review**. No S11.
+Maintainer accepted B16 and requested commit/continuation; committed as6aff384e.
+
+Historical completion status: **10/10 complete; stopped for maintainer batch review**. No S11.
 Selected legacy processor/strict preprocessing: **724→780/3173 exact (+56)**.
 Ordinary declaration-driven baseline: **2504/3173 exact (78.92%), unchanged**.
 R0 remains9/9 closed. No default, public selector, promotion or conformance claim.

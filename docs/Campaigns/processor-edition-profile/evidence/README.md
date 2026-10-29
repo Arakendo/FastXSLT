@@ -1,5 +1,23 @@
 # Evidence: evidence
 
+- [B18 completion review: 10/10, selected +26, ordinary unchanged](b18-completion-review-2026-10-27.md)
+
+- [B18 completed progress: 10/10, selected +26, ordinary unchanged](b18-progress-2026-10-27.md)
+
+- [B17 completion review: 10/10, +34 selected, ordinary unchanged](b17-completion-review-2026-10-27.md)
+
+- [B17 C03 repair verified, no corpus regression](b17-c03-repair-2026-10-27.md)
+- [B17 C03 historical stop: source sum whitespace, subsequently repaired](b17-c03-review-2026-10-27.md)
+- [B17 C02 repair verified](b17-c02-repair-2026-10-27.md)
+
+- [B17 C02: short-circuit lexical preflight, stopped 1/10](b17-c02-review-2026-10-26.md)
+
+- [B17 complete progress: 10/10, selected +34, ordinary unchanged](b17-progress-2026-10-26.md)
+
+- [B17 C01 repair verified; count remains 0/10](b17-c01-repair-2026-10-26.md)
+
+- [B17 C01 pattern preflight,0/10](b17-c01-review-2026-10-26.md)
+
 - [B16 completion:10/10, selected+56](b16-completion-review-2026-10-26.md)
 
 - [B16 C06 verified token-boundary repair](b16-c06-repair-2026-10-26.md)
@@ -152,3 +170,8 @@ Historical observations, not new approvals or current conformance claims.
 - [adr-0025-version-spelling-checkpoint-2026-10-17.md](adr-0025-version-spelling-checkpoint-2026-10-17.md)
 - [ar-0031-bounded-instruction-probe-2026-10-16.md](ar-0031-bounded-instruction-probe-2026-10-16.md)
 - [processor-edition-seam-investigation-2026-10-16.md](processor-edition-seam-investigation-2026-10-16.md)
+
+
+
+
+- [B19 completion review](b19-completion-review-2026-10-29.md): 10/10, selected 854 (+14), ordinary 2,504 unchanged; [progress](b19-progress-2026-10-29.md), [C01 closure](b19-c01-repair-2026-10-29.md), [C02 closure](b19-c02-repair-2026-10-29.md). All gates/WASM pass; awaiting maintainer review.

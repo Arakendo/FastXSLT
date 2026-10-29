@@ -503,3 +503,279 @@ pub(super) fn nonfinite_comparison(expression: &str) -> bool {
         && crate::xpath::constant_numeric_experiment::fold_xslt10_non_finite_comparison(expression)
             .is_some()
 }
+
+/// Only the shared source-free short-circuit forms; prefix resolution is not
+/// implied by this admission guard.
+pub(super) fn short_circuit(expression: &str) -> bool {
+    expression.len() <= 4096
+        && !expression.contains(':')
+        && crate::xpath::constant_boolean_experiment::fold_exact_short_circuit(expression).is_some()
+}
+
+pub(super) fn source_sum(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("sum(")
+            .and_then(|body| body.strip_suffix(')'))
+            .is_some_and(source_string_operand)
+}
+
+pub(super) fn child_attribute_name(expression: &str) -> bool {
+    expression.len() <= 4096
+        && ["name(", "local-name(", "namespace-uri("]
+            .iter()
+            .any(|prefix| {
+                expression
+                    .trim()
+                    .strip_prefix(prefix)
+                    .and_then(|body| body.strip_suffix(')'))
+                    .is_some_and(|path| path.trim().contains("/@") && source_string_operand(path))
+            })
+}
+
+pub(super) fn child_attribute_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("count(")
+            .and_then(|body| body.strip_suffix(')'))
+            .and_then(|path| {
+                path.trim()
+                    .strip_suffix("/@*")
+                    .or_else(|| path.trim().strip_suffix("/attribute::*"))
+            })
+            .is_some_and(|path| path.split('/').all(is_ascii_ncname))
+}
+
+pub(super) fn context_leaf(expression: &str) -> bool {
+    matches!(
+        expression.trim(),
+        "name()"
+            | "name(.)"
+            | "self::node()"
+            | "."
+            | "position()"
+            | "last()"
+            | "count(*)"
+            | "count(.//comment())"
+    )
+}
+
+pub(super) fn nan_number_equality(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some((left, right)) = expression.split_once('=') else {
+        return false;
+    };
+    let operand = |value: &str| {
+        let value = value.trim();
+        (!value.starts_with('+') && value.parse::<i32>().is_ok())
+            || value
+                .strip_prefix("number(")
+                .and_then(|body| body.strip_suffix(')'))
+                .and_then(xpath_string_literal)
+                .is_some_and(|literal| {
+                    !literal.is_empty() && literal.bytes().all(|b| b.is_ascii_alphabetic())
+                })
+    };
+    operand(left)
+        && operand(right)
+        && matches!(
+            crate::xpath::constant_numeric_experiment::fold_xslt10_nan_composition(expression),
+            Some(crate::xpath::constant_numeric_experiment::Xslt10NonFiniteValue::Boolean(_))
+        )
+}
+
+pub(super) fn nan_arithmetic(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let expression = expression.trim();
+    let body = expression
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .unwrap_or(expression)
+        .trim();
+    let operand = |value: &str| {
+        let value = value.trim();
+        (!value.starts_with('+') && value.parse::<i32>().is_ok())
+            || value
+                .strip_prefix('-')
+                .unwrap_or(value)
+                .strip_prefix("number(")
+                .and_then(|s| s.strip_suffix(')'))
+                .and_then(xpath_string_literal)
+                .is_some_and(|literal| {
+                    !literal.is_empty() && literal.bytes().all(|b| b.is_ascii_alphabetic())
+                })
+    };
+    [" + ", " - ", " * ", " div ", " mod "]
+        .iter()
+        .any(|operator| {
+            body.split_once(operator)
+                .is_some_and(|(left, right)| operand(left) && operand(right))
+        })
+        && matches!(
+            crate::xpath::constant_numeric_experiment::fold_xslt10_nan_composition(expression),
+            Some(crate::xpath::constant_numeric_experiment::Xslt10NonFiniteValue::Lexical("NaN"))
+        )
+}
+
+pub(super) fn nan_integral(expression: &str) -> bool {
+    expression.len() <= 4096
+        && crate::xpath::constant_numeric_experiment::integral_function_call(expression)
+            .and_then(|(_, argument)| {
+                argument
+                    .trim()
+                    .strip_prefix("number(")
+                    .and_then(|s| s.strip_suffix(')'))
+            })
+            .and_then(xpath_string_literal)
+            .is_some_and(|literal| {
+                !literal.is_empty() && literal.bytes().all(|b| b.is_ascii_alphabetic())
+            })
+        && matches!(
+            crate::xpath::constant_numeric_experiment::fold_xslt10_nan_composition(expression),
+            Some(crate::xpath::constant_numeric_experiment::Xslt10NonFiniteValue::Lexical("NaN"))
+        )
+}
+
+pub(super) fn first_preceding_attribute(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some((step, attribute)) = expression.trim().split_once("[1]/@") else {
+        return false;
+    };
+    let step = step
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .unwrap_or(step);
+    is_ascii_ncname(attribute)
+        && ["preceding::", "preceding-sibling::"]
+            .iter()
+            .any(|axis| step.strip_prefix(axis).is_some_and(is_ascii_ncname))
+}
+
+pub(super) fn child_arithmetic(expression: &str) -> bool {
+    expression.len() <= 4096
+        && ["+", "*", " - "].iter().any(|operator| {
+            expression
+                .split_once(operator)
+                .is_some_and(|(left, right)| {
+                    is_ascii_ncname(left.trim()) && is_ascii_ncname(right.trim())
+                })
+        })
+}
+
+pub(super) fn bounded_arithmetic(expression: &str) -> bool {
+    child_multiplication_chain(expression)
+        || negative_attribute_subtraction(expression)
+        || negative_child_arithmetic(expression)
+        || nested_numeric_equality(expression)
+        || attribute_arithmetic(expression)
+        || finite_integer_arithmetic(expression)
+        || child_arithmetic(expression)
+        || nan_arithmetic(expression)
+        || nan_integral(expression)
+}
+
+fn attribute_arithmetic(expression: &str) -> bool {
+    fn operand(value: &str) -> bool {
+        let value = value.trim();
+        let value = value
+            .strip_prefix('(')
+            .and_then(|v| v.strip_suffix(')'))
+            .unwrap_or(value)
+            .trim();
+        value
+            .split_once("/@")
+            .is_some_and(|(child, attribute)| is_ascii_ncname(child) && is_ascii_ncname(attribute))
+    }
+    expression.len() <= 4096
+        && ['+', '*'].iter().any(|operator| {
+            expression
+                .split_once(*operator)
+                .is_some_and(|(left, right)| operand(left) && operand(right))
+        })
+}
+
+fn nested_numeric_equality(expression: &str) -> bool {
+    fn literal(value: &str) -> bool {
+        crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(value.trim())
+            .is_some_and(f64::is_finite)
+    }
+    fn nested(value: &str) -> bool {
+        value
+            .trim()
+            .strip_prefix("number(string(")
+            .and_then(|v| v.strip_suffix("))"))
+            .is_some_and(literal)
+    }
+    expression.len() <= 4096
+        && expression.split_once('=').is_some_and(|(left, right)| {
+            ((nested(left) && literal(right)) || (literal(left) && nested(right)))
+            && crate::xpath::constant_numeric_experiment::fold_xslt10_nested_string_number_equality(
+                expression,
+            )
+            .is_some()
+        })
+}
+
+fn negative_child_arithmetic(expression: &str) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator, split_paths};
+    if expression.len() > 4096 || expression.contains(['(', ')']) {
+        return false;
+    }
+    let Some((left, operator, right)) = split_paths(expression) else {
+        return false;
+    };
+    matches!(
+        operator,
+        BinaryNumericOperator::Add
+            | BinaryNumericOperator::Subtract
+            | BinaryNumericOperator::Multiply
+    ) && (left.starts_with('-') || right.starts_with('-'))
+        && [left, right]
+            .iter()
+            .all(|value| is_ascii_ncname(value.strip_prefix('-').unwrap_or(value).trim()))
+}
+
+fn negative_attribute_subtraction(expression: &str) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator, split_paths};
+    fn operand(value: &str) -> bool {
+        let Some(value) = value.strip_prefix('-') else {
+            return false;
+        };
+        let value = value.trim();
+        let value = value
+            .strip_prefix('(')
+            .and_then(|v| v.strip_suffix(')'))
+            .unwrap_or(value)
+            .trim();
+        value
+            .split_once("/@")
+            .is_some_and(|(child, attribute)| is_ascii_ncname(child) && is_ascii_ncname(attribute))
+    }
+    expression.len() <= 4096
+        && !expression.trim().starts_with('(')
+        && split_paths(expression).is_some_and(|(left, operator, right)| {
+            operator == BinaryNumericOperator::Subtract && operand(left) && operand(right)
+        })
+}
+
+fn child_multiplication_chain(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let mut count = 0;
+    for operand in expression.split('*') {
+        count += 1;
+        if count > 16 || !is_ascii_ncname(operand.trim()) {
+            return false;
+        }
+    }
+    count >= 3
+}

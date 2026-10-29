@@ -1,0 +1,29 @@
+    Blocking waiting for file lock on artifact directory
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnkzv0hya7-1tql6cz-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 42.18s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 2 tests
+B17 temporary attribute: @*=true, node()=true
+
+thread 'runtime::golden_runtime_experiment::temporary_tree_executor::b17_pattern_preflight::b17_node_pattern_excludes_temporary_attributes' (49200) panicked at crates\fastxslt\src\runtime\temporary_tree_executor.rs:1737:9:
+node() must not match an attribute
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::temporary_tree_executor::b17_pattern_preflight::b17_node_pattern_excludes_temporary_attributes ... FAILED
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pattern_tests::b17_node_pattern_source_temporary_parity' (53616) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_pattern_tests.rs:35:82:
+called `Result::unwrap()` on an `Err` value: CompileFailure { code: "FXXP1003", category: Unsupported, detail: "unsupported temporary-tree path step: @a", location: SourceLocation { resource: "urn:b17:style", span: 263..302 } }
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pattern_tests::b17_node_pattern_source_temporary_parity ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pattern_tests::b17_node_pattern_source_temporary_parity
+    runtime::golden_runtime_experiment::temporary_tree_executor::b17_pattern_preflight::b17_node_pattern_excludes_temporary_attributes
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 2500 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

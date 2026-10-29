@@ -1,0 +1,28 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnl2e00ji3-0nrrof8-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.72s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+B17 C02 version=1.0 expression="false() and 1 d iv 0" result=Ok("false")
+B17 C02 version=1.0 expression="true() o r 1 div 0" result=Ok("true")
+B17 C02 version=1.0 expression="f alse() and 1 div 0" result=Ok("false")
+B17 C02 version=3.0 expression="false() and 1 d iv 0" result=Ok("false")
+B17 C02 version=3.0 expression="true() o r 1 div 0" result=Ok("true")
+B17 C02 version=3.0 expression="f alse() and 1 div 0" result=Ok("false")
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::nonfinite_numbers::b17_short_circuit_lexical_preflight' (37032) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\nonfinite_number_tests.rs:194:5:
+malformed expressions compiled: [("1.0", "false() and 1 d iv 0"), ("1.0", "true() o r 1 div 0"), ("1.0", "f alse() and 1 div 0"), ("3.0", "false() and 1 d iv 0"), ("3.0", "true() o r 1 div 0"), ("3.0", "f alse() and 1 div 0")]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::nonfinite_numbers::b17_short_circuit_lexical_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::nonfinite_numbers::b17_short_circuit_lexical_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2505 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

@@ -1,0 +1,26 @@
+    Blocking waiting for file lock on artifact directory
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hno3as57ev-15g56bu-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 42.14s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::b19_source_arithmetic_preflight' (52040) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_arithmetic_tests.rs:48:5:
+<r><a>&#xA0;2&#xA0;</a><b>3</b></r>: expected NaN, actual Ok("5")
+<r><a>+2</a><b>3</b></r>: expected NaN, actual Ok("5")
+<r><a>word</a><b>3</b></r>: expected NaN, actual Err("ExecutionFailure { code: \"FXRT1022\", category: Unsupported, request_id: Some(\"arithmetic-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b19:style\", span: 155..183 }), detail: \"binary numeric operands are outside the admitted exact-decimal lexical slice\" }")
+<r><b>3</b></r>: expected NaN, actual Err("ExecutionFailure { code: \"FXRT1022\", category: Unsupported, request_id: Some(\"arithmetic-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"urn:b19:style\", span: 155..183 }), detail: \"empty binary numeric operands are outside the admitted exact-rational slice\" }")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::b19_source_arithmetic_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::b19_source_arithmetic_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2527 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

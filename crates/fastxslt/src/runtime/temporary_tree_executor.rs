@@ -863,10 +863,7 @@ fn temporary_matches(
         (TemporaryNodeKind::Element { name, .. }, MatchPattern::ElementLocal(local)) => {
             name.local == *local
         }
-        (
-            TemporaryNodeKind::Attribute { .. },
-            MatchPattern::AnyAttribute | MatchPattern::AnyNode,
-        )
+        (TemporaryNodeKind::Attribute { .. }, MatchPattern::AnyAttribute)
         | (TemporaryNodeKind::Element { .. }, MatchPattern::AnyElement | MatchPattern::AnyNode)
         | (TemporaryNodeKind::Text(_), MatchPattern::Text | MatchPattern::AnyNode)
         | (TemporaryNodeKind::Comment(_), MatchPattern::Comment | MatchPattern::AnyNode)
@@ -1693,5 +1690,94 @@ mod chained_match_tests {
         assert_eq!(failure.category, FailureCategory::Unsupported);
         assert_eq!(failure.code, "FXRT1007");
         assert_eq!(failure.location, Some(location));
+    }
+}
+
+#[cfg(test)]
+mod b17_pattern_preflight {
+    use super::*;
+
+    #[test]
+    fn b17_node_pattern_positive_kinds() {
+        for kind in [
+            TemporaryNodeKind::Element {
+                name: ExpandedName {
+                    namespace: None,
+                    local: "r".into(),
+                },
+                namespaces: vec![],
+                attributes: vec![],
+            },
+            TemporaryNodeKind::Text("text".into()),
+            TemporaryNodeKind::Comment("comment".into()),
+            TemporaryNodeKind::ProcessingInstruction {
+                target: "pi".into(),
+                value: "value".into(),
+            },
+        ] {
+            let mut control = InvocationControl::unbounded();
+            let tree = super::super::runtime_context::materialize_parentless_temporary_node(
+                kind,
+                "b17-kind",
+                &mut control,
+            )
+            .unwrap();
+            assert!(
+                temporary_matches(
+                    &tree,
+                    tree.roots[0],
+                    &MatchPattern::AnyNode,
+                    "b17-kind",
+                    &mut control
+                )
+                .unwrap()
+            );
+            assert!(
+                !temporary_matches(
+                    &tree,
+                    tree.roots[0],
+                    &MatchPattern::AnyAttribute,
+                    "b17-kind",
+                    &mut control
+                )
+                .unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn b17_node_pattern_excludes_temporary_attributes() {
+        let mut control = InvocationControl::unbounded();
+        let tree = super::super::runtime_context::materialize_parentless_temporary_node(
+            TemporaryNodeKind::Attribute {
+                name: ExpandedName {
+                    namespace: None,
+                    local: "a".to_owned(),
+                },
+                value: "v".to_owned(),
+            },
+            "b17-kind",
+            &mut control,
+        )
+        .unwrap();
+        let attribute = temporary_matches(
+            &tree,
+            tree.roots[0],
+            &MatchPattern::AnyAttribute,
+            "b17-kind",
+            &mut control,
+        )
+        .unwrap();
+        let node = temporary_matches(
+            &tree,
+            tree.roots[0],
+            &MatchPattern::AnyNode,
+            "b17-kind",
+            &mut control,
+        )
+        .unwrap();
+        eprintln!("B17 temporary attribute: @*={attribute}, node()={node}");
+        assert!(attribute);
+        assert!(!node, "node() must not match an attribute");
     }
 }

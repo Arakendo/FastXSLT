@@ -3019,6 +3019,7 @@ fn execute_apply_instruction(
             select: select.as_ref(),
             sorts,
             mode: requested_mode,
+            location,
         },
         execution,
         &parameters,
@@ -3029,6 +3030,7 @@ fn execute_apply_instruction(
 
 #[derive(Clone, Copy)]
 struct ApplyExecutionPlan<'a> {
+    location: &'a SourceLocation,
     select: Option<&'a ApplySelection>,
     sorts: &'a [SortKey],
     mode: Option<&'a str>,
@@ -3043,6 +3045,7 @@ fn execute_apply_templates(
     control: &mut InvocationControl,
 ) -> Result<Vec<ResultNode>, ExecutionFailure> {
     let ApplyExecutionPlan {
+        location,
         select,
         sorts,
         mode,
@@ -3090,6 +3093,17 @@ fn execute_apply_templates(
         )?
     {
         return Ok(result);
+    }
+    // Remaining selectors require ordinary source navigation. A temporary focus
+    // exists, but this selector cannot consume it; it is not an absent context.
+    if execution.temporary_focus.is_some() {
+        return Err(failure_at(
+            "FXRT0007",
+            FailureCategory::Unsupported,
+            Some(inputs.request_id),
+            location.clone(),
+            "this xsl:apply-templates selection or sort is unsupported on temporary-tree focus",
+        ));
     }
     let (_, context) = required_source_context(inputs, execution.node)?;
     let selected = select_apply_nodes(inputs, select, context, variables, control)?;

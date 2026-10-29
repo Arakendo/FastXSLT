@@ -1177,7 +1177,7 @@ fn processor_policy_path_deferral_does_not_reclassify_unsupported_expressions() 
         ".5e2",
         "12 + item",
         "1 + 2 + 3",
-        "sum(item)",
+        "sum(item/@*)",
         "item///name",
         "$missing",
     ] {

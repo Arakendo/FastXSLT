@@ -163,15 +163,33 @@ pub(crate) fn parse_literal_comparison(expression: &str) -> Option<BooleanExpres
 }
 
 pub(crate) fn fold_exact_short_circuit(expression: &str) -> Option<bool> {
-    let compact = expression
-        .bytes()
-        .filter(|byte| !byte.is_ascii_whitespace())
-        .collect::<Vec<_>>();
-    match compact.as_slice() {
-        b"false()and1div0" | b"fn:false()and1div0" => Some(false),
-        b"true()or1div0" | b"fn:true()or1div0" => Some(true),
-        _ => None,
-    }
+    // Recognize the existing bounded form without joining fragments of names
+    // or operators. A skipped operand still has to have valid token boundaries.
+    let space = |ch: char| matches!(ch, ' ' | '\t' | '\r' | '\n');
+    let expression = expression.trim_matches(space);
+    let (rest, value, operator) = if let Some(rest) = expression
+        .strip_prefix("fn:false")
+        .or_else(|| expression.strip_prefix("false"))
+    {
+        (rest, false, "and")
+    } else {
+        (
+            expression
+                .strip_prefix("fn:true")
+                .or_else(|| expression.strip_prefix("true"))?,
+            true,
+            "or",
+        )
+    };
+    let rest = rest.trim_start_matches(space).strip_prefix('(')?;
+    let rest = rest.trim_start_matches(space).strip_prefix(')')?;
+    let mut tokens = rest.split(space).filter(|token| !token.is_empty());
+    (tokens.next()? == operator
+        && tokens.next()? == "1"
+        && tokens.next()? == "div"
+        && tokens.next()? == "0"
+        && tokens.next().is_none())
+    .then_some(value)
 }
 
 pub(crate) fn fold_xpath10_mixed_equality(expression: &str) -> Option<bool> {
@@ -660,6 +678,21 @@ mod tests {
         assert_eq!(fold_exact_short_circuit("true() and 1 div 0"), None);
         assert_eq!(fold_exact_short_circuit("false() or 1 div 0"), None);
         assert_eq!(fold_exact_short_circuit("false() and invalid("), None);
+        for expression in [" false ( ) and 1 div 0 ", "false()and 1\tdiv\n0"] {
+            assert_eq!(fold_exact_short_circuit(expression), Some(false));
+        }
+        for expression in [
+            "f alse() and 1 div 0",
+            "true() o r 1 div 0",
+            "false() and 1 d iv 0",
+            "false() and1 div 0",
+            "false() and 1 div0",
+            "false() and 1 div 0 trailing",
+            "fn: false() and 1 div 0",
+            "false() and invalid(",
+        ] {
+            assert_eq!(fold_exact_short_circuit(expression), None, "{expression}");
+        }
     }
 
     #[test]

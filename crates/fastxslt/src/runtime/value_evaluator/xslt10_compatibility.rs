@@ -1002,7 +1002,7 @@ pub(super) fn sum_nodes_lexical(
             .charge(WorkDomain::XPathOperation, 1)
             .map_err(|failure| control_failure(failure, inputs.request_id))?;
         let Some(value) =
-            crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(&value)
+            crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(&value)
         else {
             return Ok("NaN".to_owned());
         };

@@ -7,12 +7,11 @@ standards scope are decided.
 ## Current critical path
 
 Current operation: [bounded breadth campaign](../Campaigns/processor-edition-profile/breadth-workflow.md),
-**B16 complete at10/10; stopped for maintainer batch review**.
-[Completion evidence](../Campaigns/processor-edition-profile/evidence/b16-completion-review-2026-10-26.md)
-records **724→780 / 3,173 selected (+56)** and **2,504 / 3,173 ordinary unchanged**.
-C01-C06 are closed; repository gates and WASM pass, no provisional blockers remain.
-R0 stays9/9. After disposition, re-rank value and template/iteration frontiers;
-do not begin S11 or automatically widen the recently changed numeric families.
+**B19 complete 10/10; stopped for maintainer review**.
+Selected **854 / 3,173 (+14)**; ordinary **2,504 / 3,173** unchanged.
+C01/C02 closed; no open blocker; all repository/WASM gates pass. R0 stays 9/9.
+[Completion review](../Campaigns/processor-edition-profile/evidence/b19-completion-review-2026-10-29.md)
+recommends a fresh frontier ranking before another approved batch. No S11.
 Record each named
 blocker, scope, exclusions and stop condition before
 coding; eligible routine slices need no individual approval. Carry the live

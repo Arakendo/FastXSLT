@@ -400,12 +400,14 @@ fn selected_pattern_admitted(
     if !matches!(edition, Edition::Legacy) {
         return false;
     }
-    lexical == "*"
-        || lexical
-            .strip_prefix('/')
-            .unwrap_or(lexical)
-            .split('/')
-            .all(is_ascii_ncname)
+    matches!(
+        lexical,
+        "*" | "node()" | "comment()" | "processing-instruction()"
+    ) || lexical
+        .strip_prefix('/')
+        .unwrap_or(lexical)
+        .split('/')
+        .all(is_ascii_ncname)
         || lexical
             .strip_prefix('/')
             .and_then(|path| path.strip_suffix("/*"))
@@ -936,16 +938,35 @@ fn selected_child_iteration(
     let select = required_attribute(document, element, None, "select")?;
     // Relative/rooted named child paths with optional final wildcard, or one root-descendant name. No variable/atomic/
     // secondary-document/namespace selection or sorting is implied.
-    if select != "*"
-        && !select
-            .strip_prefix('/')
-            .unwrap_or(select)
-            .strip_suffix("/*")
-            .unwrap_or(select.strip_prefix('/').unwrap_or(select))
-            .split('/')
-            .all(is_ascii_ncname)
+    if !matches!(
+        select,
+        "*" | "node()"
+            | "text()"
+            | "comment()"
+            | "processing-instruction()"
+            | "//comment()"
+            | "//processing-instruction()"
+            | "/descendant::*"
+    ) && !select
+        .strip_prefix('/')
+        .unwrap_or(select)
+        .strip_suffix("/*")
+        .unwrap_or(select.strip_prefix('/').unwrap_or(select))
+        .split('/')
+        .all(is_ascii_ncname)
         && !select.strip_prefix("//").is_some_and(is_ascii_ncname)
         && !select.strip_prefix(".//").is_some_and(is_ascii_ncname)
+        && !select
+            .strip_prefix("//")
+            .and_then(|path| path.split_once("/@"))
+            .is_some_and(|(child, attribute)| is_ascii_ncname(child) && is_ascii_ncname(attribute))
+        && !["preceding-sibling::", "following-sibling::"]
+            .iter()
+            .any(|axis| {
+                select
+                    .strip_prefix(axis)
+                    .is_some_and(|test| test == "*" || is_ascii_ncname(test))
+            })
     {
         return Err(refusal(document, element));
     }
@@ -1740,13 +1761,20 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::nonfinite_division(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::finite_integer_arithmetic(path)
+            && value_admission::bounded_arithmetic(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::literal_integral_equality(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::boolean_number_equality(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::nonfinite_comparison(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::short_circuit(path)
+        || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::source_sum(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::child_attribute_name(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::child_attribute_count(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::qualified_attribute(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::language(path)
@@ -1793,10 +1821,10 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
                     .all(|step| step == "text()" || is_ascii_ncname(step))
             })
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && matches!(
-                path.trim(),
-                "name()" | "name(.)" | "self::node()" | "." | "position()" | "last()" | "count(*)"
-            )
+            && (value_admission::context_leaf(path)
+                || value_admission::first_preceding_attribute(path))
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::nan_number_equality(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && path
                 .strip_prefix("./@")

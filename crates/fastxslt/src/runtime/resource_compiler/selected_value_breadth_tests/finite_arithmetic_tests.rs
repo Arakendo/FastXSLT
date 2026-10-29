@@ -782,7 +782,7 @@ fn selected_b16_integer_subtraction() {
         for expression in [
             "1-2-3",
             "--1-2",
-            "r - n",
+            "r/n - n",
             "1.5-1",
             "(1-2)",
             "1 - +2",

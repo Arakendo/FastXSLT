@@ -1,0 +1,23 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnoa95y21c-1pj0p13-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.68s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::b19_nested_conversion_preflight' (12300) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_arithmetic_tests.rs:301:5:
+number(string(1.00000000000000001))=1: expected true, actual false
+number(string(9007199254740993))=9007199254740992: expected true, actual false
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::b19_nested_conversion_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::b19_nested_conversion_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2532 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p fastxslt --lib`
