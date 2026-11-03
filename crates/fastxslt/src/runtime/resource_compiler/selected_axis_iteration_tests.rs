@@ -376,3 +376,41 @@ fn selected_b19_absolute_descendant_elements() {
         }
     }
 }
+
+#[test]
+fn selected_b20_root_named_descendants() {
+    let source = Document::from_parsed(parse_document("urn:named-descendants", b"<r><xx><a/><xx><b/></xx><c/></xx><xx xmlns='urn:other'><wrong/></xx><m>text<!--c--><?p x?></m></r>", super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/m"><xsl:for-each select="//xx/descendant::*"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name(.)"/>;</xsl:for-each>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+        );
+        iteration_controls(
+            &selected(&[(PRINCIPAL, &xml)]).unwrap(),
+            &source,
+            "1/4:a;2/4:xx;3/4:b;4/4:c;|m",
+        );
+        iteration_controls(
+            &selected(&[(
+                PRINCIPAL,
+                &xml.replace("//xx/descendant::*", "//absent/descendant::*"),
+            )])
+            .unwrap(),
+            &source,
+            "|m",
+        );
+        for excluded in [
+            "xx/descendant::*",
+            "//p:xx/descendant::*",
+            "//xx/descendant::node()",
+            "//xx/descendant::*[1]",
+            "//xx/descendant::*/*",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &xml.replace("//xx/descendant::*", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}

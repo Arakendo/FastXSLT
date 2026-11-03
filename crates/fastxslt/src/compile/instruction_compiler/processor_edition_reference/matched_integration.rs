@@ -954,6 +954,10 @@ fn selected_child_iteration(
         .unwrap_or(select.strip_prefix('/').unwrap_or(select))
         .split('/')
         .all(is_ascii_ncname)
+        && !select
+            .strip_prefix("//")
+            .and_then(|path| path.strip_suffix("/descendant::*"))
+            .is_some_and(is_ascii_ncname)
         && !select.strip_prefix("//").is_some_and(is_ascii_ncname)
         && !select.strip_prefix(".//").is_some_and(is_ascii_ncname)
         && !select
@@ -1779,7 +1783,9 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
             && value_admission::qualified_attribute(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::language(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::child_position(path)
+            && (value_admission::child_position(path)
+                || value_admission::filtered_child_position(path)
+                || value_admission::child_attribute_and_position(path))
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::focus_equality(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_value(path)

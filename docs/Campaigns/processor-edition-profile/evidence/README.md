@@ -1,5 +1,7 @@
 # Evidence: evidence
 
+- [B21 completion review: 10/10, +28 selected, ordinary unchanged](b21-completion-review-2026-11-03.md)
+
 - [B18 completion review: 10/10, selected +26, ordinary unchanged](b18-completion-review-2026-10-27.md)
 
 - [B18 completed progress: 10/10, selected +26, ordinary unchanged](b18-progress-2026-10-27.md)
@@ -175,3 +177,9 @@ Historical observations, not new approvals or current conformance claims.
 
 
 - [B19 completion review](b19-completion-review-2026-10-29.md): 10/10, selected 854 (+14), ordinary 2,504 unchanged; [progress](b19-progress-2026-10-29.md), [C01 closure](b19-c01-repair-2026-10-29.md), [C02 closure](b19-c02-repair-2026-10-29.md). All gates/WASM pass; awaiting maintainer review.
+
+- [B20 progress](b20-progress-2026-10-29.md): authorized ten-slice batch after B19 acceptance; selected start 854, ordinary 2,504.
+
+- [B20 completion review](b20-completion-review-2026-10-29.md): 10/10, selected 887 (+33), ordinary 2,504 unchanged; all gates/WASM pass, no blockers; awaiting review.
+
+- [B21 progress](b21-progress-2026-10-29.md): authorized ten-slice continuation from 887 selected / 2,504 ordinary.

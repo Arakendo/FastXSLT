@@ -1612,3 +1612,75 @@ fn selected_b14_string_predicate_conditions() {
         }
     }
 }
+
+#[test]
+fn selected_b20_context_name_conditions() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    for version in ["1.0", "2.0", "3.0"] {
+        for (xml, lexical) in [("<item/>", "item"), ("<p:item xmlns:p='urn:p'/>", "p:item")] {
+            let source = document("urn:b20-name", xml.as_bytes());
+            let content = format!(
+                r#"<xsl:choose><xsl:when test="name(.)='{lexical}'">yes</xsl:when><xsl:otherwise>bad</xsl:otherwise></xsl:choose><xsl:if test="'{lexical}'=name()">reverse</xsl:if><xsl:if test="name()='absent'">bad</xsl:if>"#
+            );
+            let style = document("urn:b20-sheet", format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="*">{content}</xsl:template></xsl:stylesheet>"#).as_bytes());
+            let program =
+                compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+            let mut measured = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "measure", &mut measured).unwrap(),
+                "yesreverse"
+            );
+            let charged = measured.consumed(WorkDomain::XsltInstruction);
+            assert!(charged > 0);
+            for (limit, succeeds) in [(charged, true), (charged - 1, false)] {
+                let mut limits = WorkLimits::unbounded();
+                limits.xslt_instructions = limit;
+                let result = execute(
+                    &program,
+                    &source,
+                    "budget",
+                    &mut InvocationControl::new(CancellationToken::new(), limits),
+                );
+                if succeeds {
+                    assert_eq!(result.unwrap(), "yesreverse");
+                } else {
+                    assert!(result.unwrap_err().contains("FXCT0002"));
+                }
+            }
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XsltInstruction, 0);
+            assert!(
+                execute(&program, &source, "cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                "yesreverse"
+            );
+        }
+        for expression in [
+            "name(.)!='item'",
+            "local-name()='item'",
+            "name(child)='item'",
+            "name($v)='item'",
+        ] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err(),
+                "{expression}"
+            );
+        }
+    }
+}

@@ -1,6 +1,9 @@
 //! Selected source-axis dispatch, ordering and control tests.
 use super::*;
 
+#[path = "selected_axis_dispatch_tests/composition_tests.rs"]
+mod composition;
+
 #[test]
 fn selected_b17_explicit_child_dispatch() {
     use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
@@ -70,11 +73,11 @@ fn selected_b17_explicit_child_dispatch() {
             );
             if selection == "child::*" {
                 for excluded in [
-                    "child::*[1]",
+                    "child::*[1][1]",
                     "child::node()",
                     "child::p:e",
                     "child::e/f",
-                    "descendant::*[1]",
+                    "descendant::*[1][1]",
                 ] {
                     let refused = xml.replace("child::*", excluded);
                     let error = selected(&[(PRINCIPAL, &refused)]).unwrap_err();
@@ -158,11 +161,11 @@ fn selected_b17_descendant_dispatch() {
             );
             if selection == "descendant::*" {
                 for excluded in [
-                    "descendant::*[1]",
+                    "descendant::*[1][1]",
                     "descendant::node()",
                     "descendant::p:e",
                     "descendant::e/f",
-                    "ancestor::*[1]",
+                    "ancestor::*[1][1]",
                 ] {
                     let error = selected(&[(PRINCIPAL, &xml.replace("descendant::*", excluded))])
                         .unwrap_err();
@@ -253,11 +256,11 @@ fn selected_b17_self_dispatch() {
             );
             if selection == "self::*" && context == "element" {
                 for excluded in [
-                    "self::*[1]",
+                    "self::*[1][1]",
                     "self::node()",
                     "self::p:r",
                     "self::r/e",
-                    "parent::*[1]",
+                    "parent::*[1][1]",
                 ] {
                     let error =
                         selected(&[(PRINCIPAL, &xml.replace("self::*", excluded))]).unwrap_err();
@@ -339,12 +342,12 @@ fn selected_b18_parent_dispatch() {
             );
             if selection == "parent::*" && context == "r/e" {
                 for excluded in [
-                    "parent::*[1]",
+                    "parent::*[1][1]",
                     "parent::node()",
                     "parent::p:r",
                     "parent::r/e",
-                    "..",
-                    "ancestor::*[1]",
+                    "../child",
+                    "ancestor::*[1][1]",
                 ] {
                     let error =
                         selected(&[(PRINCIPAL, &xml.replace("parent::*", excluded))]).unwrap_err();
@@ -428,12 +431,12 @@ fn selected_b18_sibling_dispatch() {
             );
             if selection == "preceding-sibling::*" {
                 for excluded in [
-                    "preceding-sibling::*[1]",
-                    "following-sibling::*[1]",
+                    "preceding-sibling::*[1][1]",
+                    "following-sibling::*[1][1]",
                     "preceding-sibling::node()",
                     "preceding-sibling::p:r",
                     "preceding-sibling::r/e",
-                    "preceding::*[1]",
+                    "preceding::*[1][1]",
                 ] {
                     let error =
                         selected(&[(PRINCIPAL, &xml.replace("preceding-sibling::*", excluded))])
@@ -518,12 +521,12 @@ fn selected_b18_ancestor_dispatch() {
             );
             if selection == "ancestor::*" {
                 for excluded in [
-                    "ancestor::*[1]",
-                    "ancestor-or-self::*[1]",
+                    "ancestor::*[1][1]",
+                    "ancestor-or-self::*[1][1]",
                     "ancestor::node()",
                     "ancestor::p:r",
                     "ancestor::r/e",
-                    "preceding::*[1]",
+                    "preceding::*[1][1]",
                 ] {
                     let error = selected(&[(PRINCIPAL, &xml.replace("ancestor::*", excluded))])
                         .unwrap_err();
@@ -607,8 +610,8 @@ fn selected_b18_document_axis_dispatch() {
             );
             if selection == "preceding::*" {
                 for excluded in [
-                    "preceding::*[1]",
-                    "following::*[1]",
+                    "preceding::*[1][1]",
+                    "following::*[1][1]",
                     "preceding::node()",
                     "preceding::p:r",
                     "preceding::r/e",
@@ -617,6 +620,196 @@ fn selected_b18_document_axis_dispatch() {
                         .unwrap_err();
                     assert_eq!(error.category, FailureCategory::Unsupported);
                     assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b20_two_parent_dispatch() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:parents",
+            b"<r><m><c x='1'/></m></r>",
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (selection, focus, expected) in [
+            ("../..", "//c/@x", "m|x"),
+            ("../..", "r/m/c", "r|c"),
+            ("../..", "r", "|r"),
+            (".", "//c/@x", "1|x"),
+            (".", "r/m/c", "c|c"),
+            (".", "r", "r|r"),
+            ("..", "//c/@x", "c|x"),
+            ("..", "r/m/c", "m|c"),
+            ("..", "r", "DOC|r"),
+        ] {
+            let xml = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="{focus}"><xsl:apply-templates select="{selection}" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="*" mode="visit"><xsl:value-of select="name(.)"/></xsl:template><xsl:template match="/" mode="visit">DOC</xsl:template></xsl:stylesheet>"#
+            );
+            let program = selected(&[(PRINCIPAL, &xml)]).unwrap();
+            let mut measured = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "parents", &mut measured).unwrap(),
+                expected
+            );
+            let used = measured.consumed(WorkDomain::XPathNodeVisit);
+            assert!(used > 0);
+            for limit in [used - 1, used] {
+                let mut limits = WorkLimits::unbounded();
+                limits.xpath_node_visits = limit;
+                let result = execute(
+                    &program,
+                    &source,
+                    "limit",
+                    &mut InvocationControl::new(CancellationToken::new(), limits),
+                );
+                if limit == used {
+                    assert_eq!(result.unwrap(), expected);
+                } else {
+                    assert!(result.unwrap_err().contains("FXCT0002"));
+                }
+            }
+            let token = CancellationToken::new();
+            token.cancel();
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "cancel",
+                    &mut InvocationControl::new(token, WorkLimits::unbounded())
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+            for excluded in ["../../..", "../child", "../..[1]"] {
+                let error = selected(&[(
+                    PRINCIPAL,
+                    &xml.replace(
+                        &format!("select=\"{selection}\" mode"),
+                        &format!("select=\"{excluded}\" mode"),
+                    ),
+                )])
+                .unwrap_err();
+                assert_eq!(error.category, FailureCategory::Unsupported);
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b20_indexed_wildcard_axes() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:indexed-axes",
+            b"<r><a><p/><q/></a><m><x/><y xmlns='urn:y'><z/></y></m><b/><c/></r>",
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (selection, expected) in [
+            ("child::*[2]", "1/1:y;"),
+            ("descendant::*[3]", "1/1:z;"),
+            ("descendant-or-self::*[2]", "1/1:x;"),
+            ("self::*[1]", "1/1:m;"),
+            ("parent::*[1]", "1/1:r;"),
+            ("ancestor::*[1]", "1/1:r;"),
+            ("ancestor-or-self::*[1]", "1/1:m;"),
+            ("ancestor-or-self::*[2]", "1/1:r;"),
+            ("following-sibling::*[2]", "1/1:c;"),
+            ("preceding-sibling::*[1]", "1/1:a;"),
+            ("following::*[2]", "1/1:c;"),
+            ("preceding::*[1]", "1/1:q;"),
+            ("preceding::*[3]", "1/1:a;"),
+            ("child::*[0]", ""),
+            ("ancestor::*[99]", ""),
+        ] {
+            let xml = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/m"><xsl:apply-templates select="{selection}" mode="visit"/></xsl:for-each></xsl:template><xsl:template match="*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name(.)"/>;</xsl:template></xsl:stylesheet>"#
+            );
+            let program = selected(&[(PRINCIPAL, &xml)]).unwrap();
+            let mut measured = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "indexed", &mut measured).unwrap(),
+                expected,
+                "{selection}"
+            );
+            let used = measured.consumed(WorkDomain::XPathNodeVisit);
+            assert!(used > 0);
+            for limit in [used - 1, used] {
+                let mut limits = WorkLimits::unbounded();
+                limits.xpath_node_visits = limit;
+                let result = execute(
+                    &program,
+                    &source,
+                    "limit",
+                    &mut InvocationControl::new(CancellationToken::new(), limits),
+                );
+                if limit == used {
+                    assert_eq!(result.unwrap(), expected);
+                } else {
+                    assert!(result.unwrap_err().contains("FXCT0002"));
+                }
+            }
+            let token = CancellationToken::new();
+            token.cancel();
+            assert!(
+                execute(
+                    &program,
+                    &source,
+                    "cancel",
+                    &mut InvocationControl::new(token, WorkLimits::unbounded())
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+            if selection == "child::*[2]" {
+                for excluded in [
+                    "child::x[1]",
+                    "child::node()[1]",
+                    "(child::*)[1]",
+                    "child::*[1][1]",
+                    "child::*[$p]",
+                    "child::*[1+1]",
+                    "child::*[1]/x",
+                ] {
+                    assert_eq!(
+                        selected(&[(PRINCIPAL, &xml.replace(selection, excluded))])
+                            .unwrap_err()
+                            .category,
+                        FailureCategory::Unsupported
+                    );
                 }
             }
         }

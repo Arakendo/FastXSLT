@@ -121,7 +121,7 @@ fn source_string_condition(
     let (left, right) =
         super::boolean_expression_compiler::split_top_level_symbol(expression, b'=')?;
     let operand = |path: &str, literal: &str| {
-        (path.trim() == "."
+        (matches!(path.trim(), "." | "name()" | "name(.)")
             || path.trim().split('/').all(super::super::is_ascii_ncname)
             || path
                 .trim()

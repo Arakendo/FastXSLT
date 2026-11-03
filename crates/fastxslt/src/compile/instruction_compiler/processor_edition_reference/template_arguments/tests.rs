@@ -30,7 +30,7 @@ fn selected_child_path_terminal_wildcard_preserves_dispatch_and_charges() {
             }
         }
     }
-    for path in ["doc//*", "doc/*/a", "doc/*[1]", "/doc/*", "doc/@*"] {
+    for path in ["doc//*[1]", "doc/*/a", "doc/*[1]", "/doc/*", "doc/@*"] {
         let style = sheet(
             "1.0",
             &format!(

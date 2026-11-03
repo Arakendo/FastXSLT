@@ -358,6 +358,12 @@ pub(super) fn focus_equality(expression: &str) -> bool {
 }
 
 pub(super) fn child_position(expression: &str) -> bool {
+    if matches!(
+        expression.trim(),
+        "*[last()]" | "*[last()=position()]" | "*[position()=last()]"
+    ) {
+        return true;
+    }
     let Some((name, rest)) = expression.trim().split_once('[') else {
         return false;
     };
@@ -778,4 +784,39 @@ fn child_multiplication_chain(expression: &str) -> bool {
         }
     }
     count >= 3
+}
+
+// Ordered filters: attribute existence first, then position, then child selection.
+pub(super) fn filtered_child_position(expression: &str) -> bool {
+    let Some((attribute, rest)) = expression
+        .trim()
+        .strip_prefix("*[@")
+        .and_then(|s| s.split_once("]["))
+    else {
+        return false;
+    };
+    let Some((position, child)) = rest.split_once("]/") else {
+        return false;
+    };
+    let position = position.strip_prefix("position()=").unwrap_or(position);
+    is_ascii_ncname(attribute)
+        && is_ascii_ncname(child)
+        && !position.is_empty()
+        && position.bytes().all(|b| b.is_ascii_digit())
+        && position.parse::<u32>().is_ok()
+}
+
+pub(super) fn child_attribute_and_position(expression: &str) -> bool {
+    let Some((attribute, position)) = expression
+        .trim()
+        .strip_prefix("*[@")
+        .and_then(|s| s.strip_suffix(']'))
+        .and_then(|s| s.split_once(" and position()="))
+    else {
+        return false;
+    };
+    is_ascii_ncname(attribute)
+        && !position.is_empty()
+        && position.bytes().all(|b| b.is_ascii_digit())
+        && position.parse::<u32>().is_ok()
 }

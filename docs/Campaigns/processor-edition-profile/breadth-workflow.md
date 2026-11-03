@@ -123,6 +123,210 @@ not itself create a new promotion decision.
 
 ## Live batch register
 
+- **B21: 10/10 complete; stopped for maintainer review**, authorized by maintainer continuation on 2026-10-29. B20 accepted for continuation; its work remains uncommitted. Start selected **887/3,173**, current **915 (+28)**; ordinary **2,504/3,173** unchanged. No open blocker; streak 0. Ten-slice limit and all early stops persist. [Completion review](evidence/b21-completion-review-2026-11-03.md); [progress](evidence/b21-progress-2026-10-29.md). No eleventh slice or B22 is authorized.
+
+B21-S10 preimplementation scope (2026-11-03): fresh S9 replay retains
+axes94/95/101/102 at `@*/child::*`, `@*/descendant::node()`,
+`@*/preceding-sibling::node()` and `@*/following-sibling::*`. Admit only these
+four exact attribute-origin empty-axis shapes through shared path execution,
+not compile-time empty substitution. Exclude general composition, predicates,
+other kind tests, document-order following/preceding and ownership/construction
+changes. Pin empty results despite owner children/text/siblings, namespaced
+attributes, namespace-only elements, root/attribute focus, modes/restoration,
+charged traversal and cancellation/reuse for versions 1/2/3. Stop after full
+selected/ordinary replays and focused/repository/WASM gates. This closes the
+ten-slice batch; maintainer review is mandatory before another slice.
+
+B21-S9 preimplementation scope (2026-11-03): fresh S8 replay retains
+axes87/96/97 at exact `@*/ancestor::*` or `@*/parent::*`. Admit only those two
+selectors through existing attribute navigation and shared path dispatch.
+Exclude attribute construction, ownership changes, predicates, added steps,
+other axes/kind tests and new grammar. Pin duplicate elimination from multiple
+attributes, ancestor document order, namespaced attributes versus namespace
+bindings, no-attribute/root/attribute focus, modes/context restoration and
+controls/cancellation/reuse in versions 1/2/3. Stop after both conserved replays
+and focused/full/WASM gates or any early trigger.
+
+B21-S8 preimplementation scope (2026-11-03): fresh S7 replay retains axes72/77
+at opposite sibling steps each carrying one unsigned u32 numeric predicate.
+Extend only that two-step shape through the same shared path evaluator. Both
+steps must be indexed; second-only predicates, longer chains, named tests,
+other axes, arithmetic/repeated predicates stay excluded. Pin reverse/forward
+proximity separately at both steps, zero/out-of-range indices, namespace and
+non-element handling, controls/reuse and focus restoration across versions
+1/2/3. Stop after both conserved replays and focused/full/WASM verification or
+an early review trigger; no automatic extension to axes73/78 longer chains.
+
+B21-S7 preimplementation scope (2026-11-03): fresh S6 replay still refuses
+axes71/76, opposite sibling composition with a numeric predicate on the first
+step only. Admit `preceding-sibling::*[N]/following-sibling::*` and the reverse
+pair for unsigned u32 N via existing indexed-axis and shared path semantics.
+Exclude predicates on the second step, longer chains, other axes, named tests,
+arithmetic and repeated predicates. Pin reverse-axis proximity before document
+ordering, N=0/1/2/out-of-range, namespace/non-element behavior, caller focus,
+controls/cancellation/reuse and declared versions 1/2/3. Stop after focused/full
+gates/WASM and both corpus replays or any early trigger.
+
+B21-S6 preimplementation scope (2026-11-03): fresh S5 replay retains
+Lotus/axes_axes47#1 at `apply-templates select="..//foo"`. Admit parent followed
+by descendant abbreviation and one ASCII NCName only, through shared dispatch.
+Exclude wildcards, qualified names, predicates, added steps, new iteration
+selectors and document/resource functions. Pin parent-relative (not document-
+rooted) navigation from element and attribute focus, empty document-parent,
+namespace distinctions, nested matches/order, mode/focus restoration and
+exact/one-less budgets/cancellation/reuse in versions 1/2/3. Stop after both
+full conserved replays and focused/repository/WASM gates or an early trigger.
+
+B21-S5 preimplementation scope (2026-11-03): unchanged Lotus/axes_axes82#1
+refuses `apply-templates select="//*"` from nested `//center` focus. Admit only
+the exact rooted descendant-element wildcard through shared path dispatch.
+Exclude predicates, appended steps, unions, other new selectors and iteration
+admission. Pin document-root selection from root/nested/attribute focus,
+document order, namespace wildcards, non-element exclusion, position/size,
+mode/caller restoration, exact/one-less work limits and cancellation/reuse for
+versions 1/2/3. Stop after focused/full gates, WASM and both conserved replays;
+return immediately for any shared correctness/control/ownership defect.
+
+B21-S4 preimplementation scope: unchanged axes70/75 refuse exact
+`preceding-sibling::*/following-sibling::*` and its opposite-direction pair.
+Admit only those two strings through shared path dispatch. Exclude predicates,
+extra steps, other axis combinations and named/kind tests. Pin overlapping
+results/deduplication, document order, wildcard namespaces, empty/attribute
+focus, mode and context restoration, limits/cancellation/reuse across versions
+1/2/3. Stop after focused/full gates/WASM and both conserved replays, or any
+shared semantic/control/ownership defect.
+
+B21-S3 preimplementation scope: unchanged position03/32/33/34 refuse exact
+`*[@name and position()=N]`. Admit this one combined predicate with one ASCII
+attribute and unsigned u32 position via shared path Boolean evaluation.
+Exclude reversed/composed conditions, other operators, added steps/predicates,
+qualified names and variable/arithmetic positions. Pin original wildcard-child
+position context versus S2 post-filter positions, empty attributes, namespaces,
+empty/out-of-range results, controls/reuse and versions 1/2/3. Stop after focused
+and full repository/WASM/dual replay gates, or any shared defect.
+
+B21-S2 preimplementation scope: unchanged position04/35/36/38/39/40 refuse
+`*[@name][position()=N]/child` or `*[@name][N]/child`. Admit only one ASCII
+attribute existence filter, one unsigned u32 position (including zero) and
+one ASCII terminal child via shared paths/value conversion. Exclude combined
+predicates, comparisons, qualified names, extra steps, last()/variables and
+other grammars. Pin post-filter positional context, empty attributes,
+namespaces, missing/out-of-range results, first-node conversion, shared
+controls/reuse and versions 1/2/3. Extract existing positional tests to a
+private source-string child module before adding this test (recorded ADR-0004
+review). Close after focused/full gates/WASM and dual conserved replays, or
+stop immediately on a shared semantic/control/ownership defect.
+
+B21-S1 preimplementation scope: unchanged axes63/64 refuse `self::*[name]`
+and `self::*[@name]`. Admit one ASCII named child/attribute existence predicate
+on exact self-element wildcard dispatch through shared path predicates.
+Exclude comparisons, Boolean composition, other axes/kinds, qualified names,
+multiple predicates and appended steps. Pin empty attribute existence,
+namespaces, false/true cases, effective focus, modes, position/size/restoration,
+controls/reuse and versions 1/2/3. Close after focused/full gates/WASM and both
+conserved corpus replays, or stop on a shared defect. Fresh ranking: value-of
+219, template 217, dispatch 177; complete fixtures inspected before selection.
+
+- **B20: 10/10 complete; stopped for maintainer review**, authorized by maintainer “commit, continue onto the next batch” on 2026-10-29. B19 accepted; committed with B17/B18 as `0fe1f0eb`. Start selected **854/3,173**, current **887 (+33)**; ordinary **2,504/3,173** unchanged. Streak 0; no open blocker. [Completion review](evidence/b20-completion-review-2026-10-29.md), [progress](evidence/b20-progress-2026-10-29.md). Final gates/WASM pass (2,491 passed, 105 ignored); no S11.
+
+B20-S10 preimplementation scope: unchanged axes65/66/67 refuse exact
+`self::text()`, `self::comment()`, `self::processing-instruction()`. Admit only
+these three selectors through shared path dispatch. Pin actual positive kind
+matches and exclusion of elements, attributes and document nodes, modes,
+position/size and restored focus, budgets, cancellation/reuse, versions 1/2/3.
+Exclude self::node(), named PI targets, predicates and appended steps. Close
+after full focused/repository/WASM/dual-replay gates; then stop at 10/10 for
+maintainer review, with no S11. Any shared defect remains an earlier stop.
+
+B20-S9 preimplementation scope: unchanged axes51/52/53/54/55 refuse one
+relative named child followed by `//child::*`, `//descendant::*`,
+`/descendant::*`, `/child::*` or `//*`. Admit only those suffixes after one
+ASCII NCName, using shared paths. Exclude qualified/multi-step prefixes,
+predicates, named terminal tests and further steps. Pin relative origin,
+namespaces, duplicates/document order under overlapping descendant selection,
+filtered focus/restoration, empty results and shared controls/reuse in versions
+1/2/3. Stop after focused/full gates/WASM and full dual replays, or any defect.
+
+B20-S8 preimplementation scope: unchanged axes48/49/50 refuse respectively
+`child::*/child::*`, `child::*/descendant::*`, `descendant::*/child::*`.
+Admit only those exact dispatch selectors through shared paths; exclude
+additional steps, other axis combinations, named tests and predicates. Pin
+document order, depth distinctions, namespaces, focus position/size/restoration,
+empty results and shared limits/cancellation/reuse across versions 1/2/3.
+Close after focused/full gates/WASM and both full corpus replays; stop on
+shared semantic, ownership or control defects.
+
+B20-S7 preimplementation scope: unchanged `Lotus/axes_axes46#1` refuses
+`../@width`. Admit exactly abbreviated parent plus one ASCII named attribute
+for selected dispatch via shared navigation. Exclude qualified/wildcard
+attributes, more parent steps, predicates, new matching, construction or
+ownership. Pin element/attribute focus, missing attributes, namespace exclusion,
+mode behavior, restored focus, controls/reuse and versions 1/2/3. Stop after
+focused/full repository/WASM/dual-corpus verification, or earlier on a shared
+defect. New composition tests belong in a private axis-dispatch child module
+rather than growing the existing 800-line test unit (ADR-0004 size review).
+
+B20-S6 preimplementation scope: unchanged axes16/17/21/23/25/28/30/32/34/37/41
+refuse explicit wildcard-axis dispatch with one integer predicate. Admit one
+ASCII unsigned u32 position (including zero) after `axis::*`, only on existing
+child/descendant/descendant-or-self/self/parent/following-sibling/preceding-sibling/
+ancestor/ancestor-or-self/following/preceding axes. Shared path evaluator owns
+axis proximity, filtering and order. Exclude named or non-element tests,
+parenthesized forms, multiple predicates, arithmetic, variable positions and
+appended steps. Pin forward/reverse axes, zero/out-of-range, namespaces,
+position/size after filtering, controls/reuse and versions 1/2/3. Stop after
+full focused/repository/WASM/dual-replay gates or immediately on shared defects.
+
+B20-S5 preimplementation scope: unchanged `axes39` and `axes43` refuse
+exact `..` and `.` apply-templates selectors. Admit only these two abbreviated
+selections through shared dispatch. Exclude appended paths/predicates, longer
+parent chains and new matching/construction/ownership. Pin element, attribute
+and document-parent focus, modes, restored caller focus, budgets, cancellation,
+reuse and versions 1/2/3. Close after all gates/WASM and full dual replays;
+stop immediately on shared correctness or authority/ownership defect.
+
+B20-S4 preimplementation scope: unchanged `Lotus/axes_axes56#1` refuses
+`//xx/descendant::*`. Admit only `//` + one ASCII NCName + `/descendant::*`
+for selected iteration using shared path evaluation. Exclude relative forms,
+other node tests, qualified names, predicates and appended steps. Test nested
+overlapping matches, deduplication/document order, namespace-aware child
+matching, global origin from nested focus, empty results, position/size,
+caller focus restoration, controls/reuse and versions 1/2/3. Stop after focused
+controls, all gates/WASM and both full replays or any shared correctness seam.
+
+B20-S3 preimplementation scope: unchanged `Lotus/position_position55#1` and
+`position07#1` refuse wildcard last-child value selections. Admit only exact
+`*[last()]`, `*[last()=position()]`, `*[position()=last()]` (outer whitespace
+permitted), through shared path selection/value conversion. Exclude named/text
+steps, appended paths, other predicates, arithmetic and iteration expansion.
+Pin mixed nodes, namespaces, empty/single/multiple elements, restored focus,
+versions 1/2/3, exact/one-less budgets, cancellation/reuse. Close after focused
+controls, full repository/WASM gates and both conserved corpus replays; stop
+earlier on shared correctness or ownership defects.
+
+B20-S2 preimplementation scope: unchanged Xalan `axes123#1/#2` refuses
+`apply-templates select="../.."` from an attribute selected by the now-admitted
+`//center/@center-attr-1`. Admit exactly two abbreviated parent steps for
+selected dispatch through existing shared path/navigation and template owners.
+Exclude longer/mixed parent chains, predicates, new axis tests, ownership,
+construction and new modes/parameters. Pin attribute versus element parents,
+root exhaustion, caller focus restoration, versions 1/2/3, exact/one-less
+node-visit budgets and cancellation/reuse. Stop after focused tests, all gates,
+WASM and both conserved full replays, or immediately on a shared defect.
+
+B20-S1 preimplementation scope: unchanged Xalan `axes121` now refuses
+`xsl:when test="name(.)='center'"` after B19-S10 admitted its selector.
+Fresh ranking retains value-of 221, template 217, apply-templates 205,
+for-each 114; complete fixture inspection identifies this small remaining guard.
+Admit equality between exact `name()`/`name(.)` and an XPath string literal
+(either operand order) in selected conditional leaves, through shared Boolean
+compilation/runtime under ADR-0025. Exclude inequality, other name functions,
+path/variable arguments, new value-expression admissions and construction.
+Pin qualified names, both operand orders, versions 1/2/3, false branches,
+budgets, cancellation/reuse and adjacent refusals. Stop on shared correctness
+defect; otherwise close after focused tests, repository/WASM gates and both
+full conserved corpus replays. No baseline or default change intended.
+
 - **B19: 10/10 complete; stopped for maintainer review**. Selected **854/3,173 (+14)**; ordinary **2,504/3,173**, all reports unchanged. C01/C02 closed; no open blocker. Final gates/WASM pass (2,482 passed, 105 ignored). [Completion review](evidence/b19-completion-review-2026-10-29.md), [progress](evidence/b19-progress-2026-10-29.md). Streak 0. No S11.
 
 - **B18: 10/10 complete; accepted for continuation 2026-10-29**. Selected **840/3,173 (+26)**; ordinary **2,504/3,173** unchanged. No open blocker; all repository/WASM gates pass. [Completion review](evidence/b18-completion-review-2026-10-27.md). No-gain streak 0. No S11.
