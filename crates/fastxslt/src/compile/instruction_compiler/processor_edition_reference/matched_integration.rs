@@ -39,9 +39,8 @@ mod selected_introspection;
 #[path = "value_admission/mod.rs"]
 mod value_admission;
 use value_admission::{
-    boolean_comparison_value, finite_numeric_value, literal_boolean_pair_value,
-    literal_boolean_value, literal_comparison_value, literal_delimiter_value, literal_number_value,
-    literal_string_boolean_value, mixed_boolean_equality_value,
+    finite_numeric_value, literal_boolean_pair_value, literal_boolean_value,
+    literal_delimiter_value, literal_number_value, literal_string_boolean_value,
 };
 
 #[path = "keys/mod.rs"]
@@ -1783,16 +1782,13 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
             && value_admission::qualified_attribute(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::language(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && (value_admission::child_position(path)
-                || value_admission::filtered_child_position(path)
-                || value_admission::child_attribute_and_position(path))
+            && value_admission::child_selection_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::focus_equality(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && finite_numeric_value(path)
-        || !matches!(version, LocalVersion::ModernWitness(_)) && literal_comparison_value(path)
-        || !matches!(version, LocalVersion::ModernWitness(_)) && boolean_comparison_value(path)
-        || !matches!(version, LocalVersion::ModernWitness(_)) && mixed_boolean_equality_value(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::comparison_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_pair_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_number_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_string_boolean_value(path)

@@ -4,6 +4,9 @@ use super::*;
 #[path = "source_string_tests/position_tests.rs"]
 mod positions;
 
+#[path = "source_string_tests/language_tests.rs"]
+mod languages;
+
 fn values(cases: &[(&str, &str)]) {
     for version in ["1.0", "2.0", "3.0"] {
         for &(expression, expected) in cases {
@@ -631,57 +634,6 @@ fn selected_b15_focus_equality_value() {
         "position()=1 or true()",
     ]);
     controls("position()=1");
-}
-
-#[test]
-fn selected_b15_language_value() {
-    let input = Document::from_parsed(
-        parse_document(
-            "urn:b15-lang",
-            b"<r xml:lang='EN-us'><a/><b xml:lang='fr'/><c xml:lang=''/><d lang='fr'/></r>",
-            super::super::super::super::XML_LIMITS,
-        )
-        .unwrap(),
-    )
-    .unwrap();
-    for version in ["1.0", "2.0", "3.0"] {
-        for (expression, expected) in [
-            ("lang('en')", "truefalsefalsetrue"),
-            ("lang('en-US')", "truefalsefalsetrue"),
-            ("lang('e')", "falsefalsefalsefalse"),
-            ("lang('fr')", "falsetruefalsefalse"),
-        ] {
-            let compiled = selected(&[(PRINCIPAL, &format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:value-of select="{expression}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#))]).unwrap();
-            assert_eq!(
-                execute(
-                    &compiled,
-                    &input,
-                    "lang",
-                    &mut InvocationControl::unbounded()
-                )
-                .unwrap(),
-                expected
-            );
-        }
-        assert_eq!(
-            execute(
-                &program(version, "lang('en')").unwrap(),
-                &input,
-                "document",
-                &mut InvocationControl::unbounded()
-            )
-            .unwrap(),
-            "false"
-        );
-    }
-    excluded(&[
-        "fn:lang('en')",
-        "lang(@a)",
-        "lang('en',.)",
-        "lang('en') or true()",
-        "lang()",
-    ]);
-    source_controls_in("lang('en')", "false", &[WorkDomain::XPathNodeVisit]);
 }
 
 #[test]

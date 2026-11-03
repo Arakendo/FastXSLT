@@ -123,6 +123,118 @@ not itself create a new promotion decision.
 
 ## Live batch register
 
+
+- **B22: 10/10 complete; stopped for maintainer review**, authorized by maintainer continuation
+  on 2026-11-03. B21 accepted; B20/B21 committed as `b8cf2952`. Start selected
+  **915/3,173**, current **935 (+20)**; ordinary **2,504/3,173** unchanged. No provisional blocker; streak 0.
+  Ten-slice limit and all early stops persist. Review due now; no B23 or eleventh slice is authorized.
+  [Completion review](evidence/b22-completion-review-2026-11-03.md); [progress](evidence/b22-progress-2026-11-03.md).
+
+B22-S10 preimplementation scope (2026-11-03): fresh S9 replay retains axes80
+at `preceding::*[2]/../following::*`. Admit only that composition with unsigned
+u32 first-step position through shared path navigation/dispatch. Exclude named
+or kind tests, other axes, changed parent syntax, extra steps/predicates and
+construction/ownership changes. Pin reverse proximity and ancestor exclusion,
+following result order including original focus where selected, namespace
+wildcards, root/attribute focus, zero/out-of-range indices and controls/reuse
+for versions 1/2/3. Stop after both conserved replays and focused/full/WASM
+gates; this completes ten slices and requires maintainer review before B23.
+
+B22-S9 preimplementation scope (2026-11-03): fresh S8 replay retains axes79
+at `following::*[4]/../*[2]`. Admit only `following::*[N]/../*[M]` with unsigned
+u32 positions, through shared path navigation. Exclude other axes, parent
+spellings, unindexed/named/kind tests, extra steps and arithmetic predicates.
+Pin following versus child proximity, zero/out-of-range indices, namespace
+wildcards, document-parent emptiness, modes/focus restoration and exact/one-less
+controls/cancellation/reuse across versions 1/2/3. Stop after focused/full/WASM
+verification and both conserved replays or any early trigger.
+
+B22-S8 preimplementation scope (2026-11-03): fresh S7 replay retains axes73/78
+at five-step indexed sibling chains. Admit three through eight steps, each an
+existing following/preceding-sibling element wildcard with one unsigned u32
+position. Preserve the existing one/two-step admissions; this private grammar
+ceiling is not a new runtime resource policy. Exclude other axes, unindexed
+steps, nine-step chains, named tests, arithmetic/repeated predicates and unions.
+Pin direction changes/repeated directions, zero/out-of-range positions, namespace
+wildcards, focus restoration, budgets/cancellation/reuse and versions 1/2/3.
+Use shared path execution; put longer indexed-path tests in a private child.
+Stop after both replays and focused/full/WASM gates or an early trigger.
+
+B22-S7 preimplementation scope (2026-11-03): fresh S6 replay retains axes100
+at exact `@*/ancestor-or-self::*`. Admit this string only through shared axis
+selection, retaining the element principal-kind filter on self attributes.
+Extend the existing parent/ancestor test matrix: namespaced/multiple attributes,
+dedup/order, self-attribute exclusion, root/attribute/namespace-only empty cases,
+mode/focus, limits/cancellation/reuse for versions 1/2/3. Exclude node() variants,
+predicates, added steps and ownership/construction changes. Stop after focused/
+full/WASM gates and both conserved replays or an early trigger.
+
+B22-S6 preimplementation scope (2026-11-03): fresh S5 replay retains axes83
+at exact `//ancestor::*`. Admit only that rooted abbreviation/ancestor selector
+through shared navigation and dispatch. Exclude predicates, appended steps,
+other axes/kind tests and any general descendant grammar. Pin root selection
+from nested/attribute focus, document order/deduplication, element versus text/
+comment child ownership, empty elements and strip-space visibility, modes and
+caller restoration, controls/cancellation/reuse across versions 1/2/3. Stop after
+focused/full/WASM gates and both conserved replays or any correctness/ownership
+or control issue; no view representation change is authorized.
+
+B22-S5 preimplementation scope (2026-11-03): fresh S4 frontier retains
+axes90 at `preceding-sibling::*|following-sibling::*`. Admit exactly two
+unpredicated sibling-element wildcard axes joined by union (either direction,
+including repeated operands), using shared union compilation and execution.
+Exclude other axes, named/kind tests, predicates, grouping, third alternatives
+and appended steps. Pin document order independent of operand order, duplicate
+removal, namespaces/non-elements, empty/root/attribute focus, modes/restoration,
+limits/cancellation/reuse for versions 1/2/3. Stop after focused/full gates,
+WASM and both conserved replays or any early trigger.
+
+B22-S4 preimplementation scope (2026-11-03): fresh S3 replay retains axes88/89
+at exact `@*/following::*` and `@*/preceding::*`. Admit only those forms through
+shared source attribute/document-order navigation and dispatch. Exclude named
+or kind tests, predicates, extra steps, construction/ownership changes and
+other axes. Pin following inclusion of owner descendants, preceding exclusion
+of ancestors, document order and dedup across multiple/namespaced attributes,
+empty/root/attribute focus, modes/caller restoration and exact/one-less controls,
+cancellation/reuse for versions 1/2/3. Stop after focused/full/WASM gates and
+both conserved replays or any shared correctness/security/ownership defect.
+
+B22-S3 preimplementation scope (2026-11-03): fresh S2 replay retains
+expression04 at `div/para[lang('en')]`. Admit exactly two relative ASCII named
+child steps, with one literal lang predicate on the second, within 4,096 bytes.
+Reuse shared path selection and first-node string conversion. Exclude one or
+three steps, descendants, qualified/wildcard names, other predicates, variables
+and iteration admission. Pin inherited/overridden language, first result across
+multiple parents, namespace exclusion, empty selection, caller focus, controls
+and versions 1/2/3. Move existing language tests into their private child module
+under ADR-0004 before adding more source-string test volume. Stop after focused/
+full/WASM gates and both conserved replays or an early trigger.
+
+B22-S2 preimplementation scope (2026-11-03): fresh S1 replay retains
+expression01/03/05 on `child[@attribute='literal' and lang('literal')]` value
+selection. Existing shared path parsing/evaluation already handles this exact
+conjunct shape. Admit one ASCII child and attribute name and two ordinary XPath
+string literals within 4,096 bytes. Exclude reversed/OR predicates, other steps,
+standalone language-filter paths, variable/scalar operands and construction.
+Pin language inheritance/override, case/subtag matching, empty/no-language,
+attribute/name namespaces, first selected string value and caller restoration,
+work budgets/cancellation/reuse for versions 1/2/3. Stop after both conserved
+replays and focused/full/WASM gates or an early trigger.
+
+B22-S1 preimplementation scope (2026-11-03): unchanged boolean70-76 refuse
+value-of comparisons between `name[@attribute='literal']` operands. Admit only
+`=` and `!=` between two such relative ASCII named-child paths, each with one
+ASCII named-attribute string-literal equality filter, bounded to 4,096 bytes.
+Reuse shared source-path comparison parsing/evaluation. Exclude variables,
+relational operators, scalar conversions, other predicates/path steps, new
+functions and construction/ownership changes. Pin existential equality and
+inequality (not complements), empty sets, repeated nodes, Unicode/namespace
+filters, versions 1/2/3, work limits/cancellation/reuse and adjacent refusals.
+Stop after focused/full gates, WASM and both conserved corpus replays or any
+shared correctness/control/ownership issue. No broader comparison admission.
+
+## Preserved B21 register
+
 - **B21: 10/10 complete; stopped for maintainer review**, authorized by maintainer continuation on 2026-10-29. B20 accepted for continuation; its work remains uncommitted. Start selected **887/3,173**, current **915 (+28)**; ordinary **2,504/3,173** unchanged. No open blocker; streak 0. Ten-slice limit and all early stops persist. [Completion review](evidence/b21-completion-review-2026-11-03.md); [progress](evidence/b21-progress-2026-10-29.md). No eleventh slice or B22 is authorized.
 
 B21-S10 preimplementation scope (2026-11-03): fresh S9 replay retains

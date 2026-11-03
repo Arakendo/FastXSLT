@@ -7,10 +7,10 @@ standards scope are decided.
 ## Current critical path
 
 Current operation: [bounded breadth campaign](../Campaigns/processor-edition-profile/breadth-workflow.md),
-**B21 complete: 10/10; review due**.
-Selected **915 / 3,173 (+28)**; ordinary **2,504 / 3,173** unchanged.
-B19 accepted and committed as `0fe1f0eb`; no open blocker. R0 stays 9/9.
-[B21 review](../Campaigns/processor-edition-profile/evidence/b21-completion-review-2026-11-03.md)
+**B22 complete: 10/10; review due**.
+Selected **935 / 3,173 (+20)**; ordinary **2,504 / 3,173** unchanged.
+B21 accepted; B20/B21 committed as `b8cf2952`; no open blocker. R0 stays 9/9.
+[B22 review](../Campaigns/processor-edition-profile/evidence/b22-completion-review-2026-11-03.md)
 records fresh frontier selection, bounded scopes and full dual-profile replays.
 Record each named
 blocker, scope, exclusions and stop condition before

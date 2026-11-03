@@ -462,3 +462,111 @@ fn selected_b21_both_indexed_sibling_composition() {
 
 #[path = "attribute_composition_tests.rs"]
 mod attributes;
+
+#[test]
+fn selected_b22_sibling_union() {
+    let source = input("<r><a/><b/>text<!--c--><m k='v'/><c/><d xmlns='urn:d'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (selection, expected) in [
+            (
+                "preceding-sibling::*|following-sibling::*",
+                "1/4:a;2/4:b;3/4:c;4/4:d;|m",
+            ),
+            (
+                "following-sibling::* | preceding-sibling::*",
+                "1/4:a;2/4:b;3/4:c;4/4:d;|m",
+            ),
+            (
+                "preceding-sibling::*|preceding-sibling::*",
+                "1/2:a;2/2:b;|m",
+            ),
+            (
+                "following-sibling::*|following-sibling::*",
+                "1/2:c;2/2:d;|m",
+            ),
+        ] {
+            let xml = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/m"><xsl:apply-templates select="{selection}" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name(.)"/>;</xsl:template></xsl:stylesheet>"#
+            );
+            controls(&selected(&[(PRINCIPAL, &xml)]).unwrap(), &source, expected);
+            controls(
+                &selected(&[(PRINCIPAL, &xml.replace("r/m", "//m/@k"))]).unwrap(),
+                &source,
+                "|k",
+            );
+            controls(
+                &selected(&[(PRINCIPAL, &xml.replace("r/m", "r"))]).unwrap(),
+                &source,
+                "|r",
+            );
+            let root = xml
+                .replace("<xsl:for-each select=\"r/m\">", "")
+                .replace("</xsl:for-each>", "");
+            controls(&selected(&[(PRINCIPAL, &root)]).unwrap(), &source, "|");
+            for excluded in [
+                "preceding-sibling::*|child::*",
+                "preceding-sibling::*[1]|following-sibling::*",
+                "(preceding-sibling::*|following-sibling::*)",
+                "preceding-sibling::*|following-sibling::*|self::*",
+                "preceding-sibling::a|following-sibling::*",
+            ] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &xml.replace(selection, excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b22_rooted_ancestor_wildcard() {
+    let source = input("<r k='v'><a><leaf/></a><b>text</b><c><!--c--></c><d/><w> </w></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (strip, expected) in [
+            ("", "1/5:r;2/5:a;3/5:b;4/5:c;5/5:w;"),
+            (
+                "<xsl:strip-space elements=\"*\"/>",
+                "1/4:r;2/4:a;3/4:b;4/4:c;",
+            ),
+        ] {
+            for (focus, suffix) in [("r/a/leaf", "leaf"), ("//r/@k", "k")] {
+                let xml = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="{focus}"><xsl:apply-templates select="//ancestor::*" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name(.)"/>;</xsl:template></xsl:stylesheet>"#
+                );
+                controls(
+                    &selected(&[(PRINCIPAL, &xml)]).unwrap(),
+                    &source,
+                    &format!("{expected}|{suffix}"),
+                );
+                let root = xml
+                    .replace(&format!("<xsl:for-each select=\"{focus}\">"), "")
+                    .replace("</xsl:for-each>", "");
+                controls(
+                    &selected(&[(PRINCIPAL, &root)]).unwrap(),
+                    &source,
+                    &format!("{expected}|"),
+                );
+                for excluded in [
+                    "//ancestor::*[1]",
+                    "//ancestor::node()",
+                    "//ancestor::r",
+                    "//ancestor::*/child::*",
+                    ".//ancestor::*",
+                ] {
+                    assert_eq!(
+                        selected(&[(PRINCIPAL, &xml.replace("//ancestor::*", excluded))])
+                            .unwrap_err()
+                            .category,
+                        FailureCategory::Unsupported
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[path = "indexed_composition_tests.rs"]
+mod indexed;

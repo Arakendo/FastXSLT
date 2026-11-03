@@ -5,6 +5,9 @@ use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_contr
 #[path = "selected_literal_string_tests.rs"]
 mod literal_strings;
 
+#[path = "selected_value_breadth_tests/node_set_comparison_tests.rs"]
+mod node_set_comparisons;
+
 #[path = "selected_value_breadth_tests/context_string_tests.rs"]
 mod context_strings;
 #[path = "selected_value_breadth_tests/finite_arithmetic_tests.rs"]

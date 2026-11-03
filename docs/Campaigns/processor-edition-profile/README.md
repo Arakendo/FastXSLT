@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete (9/9); B21 complete 10/10; review due; selected 915**.
+Status: **R0 complete (9/9); B22 complete 10/10; review due; selected 935 (+20)**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -9,7 +9,13 @@ accounting. No public selector, default change or conformance claim is authorize
 
 ## Current work
 
-- **B21 complete 10/10; review due:** selected 915 (+28), ordinary 2,504 unchanged; all gates/WASM pass, no blocker. B20 accepted for continuation. [Review](evidence/b21-completion-review-2026-11-03.md); [progress](evidence/b21-progress-2026-10-29.md); current count and scope in [workflow](breadth-workflow.md). Ten-slice boundary and early stops persist.
+- **B22 complete 10/10; review due:** maintainer approved B21 and continuation
+  on 2026-11-03. B20/B21 committed as `b8cf2952`. Selected 935 (+20), ordinary
+  2,504. [Review](evidence/b22-completion-review-2026-11-03.md); [progress](evidence/b22-progress-2026-11-03.md); persistent scope/count
+  in [workflow](breadth-workflow.md). No blocker.
+
+
+- **B21 complete 10/10; accepted for continuation:** selected 915 (+28), ordinary 2,504 unchanged; all gates/WASM pass, no blocker. B20 accepted for continuation. [Review](evidence/b21-completion-review-2026-11-03.md); [progress](evidence/b21-progress-2026-10-29.md); current count and scope in [workflow](breadth-workflow.md). Ten-slice boundary and early stops persist.
 
 - **B20 complete 10/10:** selected 887 (+33), ordinary 2,504 unchanged; all gates/WASM pass, no blocker. [Completion review](evidence/b20-completion-review-2026-10-29.md). Accepted for continuation 2026-10-29; no S11. [progress](evidence/b20-progress-2026-10-29.md), persistent count and scopes in [workflow](breadth-workflow.md). B19 accepted and committed as `0fe1f0eb`; B20 authority is exhausted at ten completed slices.
 

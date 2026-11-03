@@ -820,3 +820,75 @@ pub(super) fn child_attribute_and_position(expression: &str) -> bool {
         && position.bytes().all(|b| b.is_ascii_digit())
         && position.parse::<u32>().is_ok()
 }
+
+// Admission only; shared XPath retains filter and existential comparison semantics.
+fn filtered_node_set_comparison(expression: &str) -> bool {
+    fn operand(path: &str) -> bool {
+        let Some((name, predicate)) = path.strip_suffix(']').and_then(|p| p.split_once("[@"))
+        else {
+            return false;
+        };
+        let Some((attribute, literal)) = predicate.split_once('=') else {
+            return false;
+        };
+        is_ascii_ncname(name)
+            && is_ascii_ncname(attribute)
+            && xpath_string_literal(literal).is_some()
+            && literal.len() >= 2
+            && !literal[1..literal.len() - 1].contains(char::from(literal.as_bytes()[0]))
+    }
+    expression.len() <= 4096
+        && super::boolean_expression_compiler::parse_xslt10_source_path_comparison(expression)
+            .is_some_and(|(left, right, _)| operand(left) && operand(right))
+}
+
+pub(super) fn comparison_value(expression: &str) -> bool {
+    filtered_node_set_comparison(expression)
+        || literal_comparison_value(expression)
+        || boolean_comparison_value(expression)
+        || mixed_boolean_equality_value(expression)
+}
+
+fn child_attribute_language(expression: &str) -> bool {
+    let Some((child, predicate)) = expression
+        .strip_suffix(']')
+        .and_then(|p| p.split_once("[@"))
+    else {
+        return false;
+    };
+    let Some((attribute_filter, language_call)) = predicate.split_once(" and ") else {
+        return false;
+    };
+    let Some((attribute, literal)) = attribute_filter.split_once('=') else {
+        return false;
+    };
+    expression.len() <= 4096
+        && is_ascii_ncname(child)
+        && is_ascii_ncname(attribute)
+        && xpath_string_literal(literal).is_some()
+        && literal.len() >= 2
+        && !literal[1..literal.len() - 1].contains(char::from(literal.as_bytes()[0]))
+        && language(language_call)
+}
+
+pub(super) fn child_selection_value(expression: &str) -> bool {
+    child_position(expression)
+        || filtered_child_position(expression)
+        || child_attribute_and_position(expression)
+        || child_attribute_language(expression)
+        || two_child_language(expression)
+}
+
+fn two_child_language(expression: &str) -> bool {
+    let Some((path, predicate)) = expression.strip_suffix(']').and_then(|p| p.split_once('['))
+    else {
+        return false;
+    };
+    let Some((parent, child)) = path.split_once('/') else {
+        return false;
+    };
+    expression.len() <= 4096
+        && is_ascii_ncname(parent)
+        && is_ascii_ncname(child)
+        && language(predicate)
+}
