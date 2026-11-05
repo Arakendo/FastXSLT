@@ -29,7 +29,7 @@ fn selected_b13_static_atomic_concat() {
             "concat('x',1.5)",
             "concat('x',+1)",
             "concat('x',1e0)",
-            "concat(r,1)",
+            // Source + i32 concatenation is covered by B25-S26.
             "concat(r,true())",
             "concat(r,string(1))",
             "concat('x',string(string(1)))",

@@ -7,11 +7,14 @@ standards scope are decided.
 ## Current critical path
 
 Current operation: [bounded breadth campaign](../Campaigns/processor-edition-profile/breadth-workflow.md),
-**B25 active: 17/30; C01 closed after approved repair**.
-[Selection-policy witness](../Campaigns/processor-edition-profile/evidence/b25-c01-selection-policy-2026-11-04.md); repair and S1 pass all gates/WASM.
-Selected1018/3173 (+32 in B25); ordinary2504 byte-identical.
-S14-S17 added5 exact cases through bounded existence/position/Boolean predicates;
-all gates/WASM pass.
+**B25 complete: 30/30; awaiting maintainer batch review**.
+Selected1039/3173 (+53 in B25); ordinary2504 byte-identical.
+Approved C03 control repair passed without corpus movement; S30 adds predicate11.
+C01/C02/C03 closed; no unresolved provisional blocker. Full repository gates,
+both conserved replays and WASM pass. Next batch not started.
+[Completion review](../Campaigns/processor-edition-profile/evidence/b25-completion-review-2026-11-05.md)
+recommends fresh value/iteration ranking before another bounded batch.
+[C03/S30 evidence](../Campaigns/processor-edition-profile/evidence/b25-s30-progress-2026-11-05.md).
 Literal/source-path ID iteration is complete; copy54 now stops at xsl:copy.
 [Progress](../Campaigns/processor-edition-profile/evidence/b25-progress-2026-11-04.md).
 B24 historical result: **986 / 3,173 (+33)**; ordinary **2,504 / 3,173** unchanged.

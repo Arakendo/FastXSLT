@@ -1,0 +1,23 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnw1hzs7hk-0csvndo-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.82s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+a[following-sibling::*=descendant::*]: selected=1, string-work=0, zero-budget=Ok([NodeId(2)]), cancel-at-first-string-charge=Ok([NodeId(2)])
+
+thread 'xpath::path_experiment::evaluation_tests::b25_c03_sibling_descendant_string_control_witness' (30028) panicked at crates\fastxslt\src\xpath\path_experiment_tests.rs:3108:9:
+numeric repair must not conceal this separate string-consumer control gap
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test xpath::path_experiment::evaluation_tests::b25_c03_sibling_descendant_string_control_witness ... FAILED
+
+failures:
+
+failures:
+    xpath::path_experiment::evaluation_tests::b25_c03_sibling_descendant_string_control_witness
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2653 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

@@ -3062,3 +3062,9 @@ fn each_path_step_normalizes_convergent_nodes_in_document_order() {
 
     assert_eq!(selected, [root]);
 }
+
+#[path = "path_numeric_conversion_tests.rs"]
+mod numeric_conversion;
+
+#[path = "path_sibling_string_control_tests.rs"]
+mod sibling_string_control;

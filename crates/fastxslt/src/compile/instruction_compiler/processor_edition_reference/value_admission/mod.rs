@@ -95,6 +95,21 @@ pub(super) fn substring(expression: &str) -> bool {
     let Some(arguments) = crate::xpath::static_string_experiment::split_arguments(body, 3) else {
         return false;
     };
+    if (2..=3).contains(&arguments.len())
+        && xpath_string_literal(arguments[0]).is_some()
+        && arguments[1..].iter().all(|argument| {
+            crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(argument)
+                .is_some_and(f64::is_finite)
+                || argument.split_once(" div ").is_some_and(|(left, right)| {
+                    let left = left.trim();
+                    !left.starts_with('+')
+                        && left.parse::<i32>().is_ok()
+                        && matches!(right.trim(), "0" | "-0")
+                })
+        })
+    {
+        return true;
+    }
     (2..=3).contains(&arguments.len())
         && (xpath_string_literal(arguments[0]).is_some() || source_string_operand(arguments[0]))
         && arguments[1..].iter().all(|argument| {
@@ -155,6 +170,7 @@ pub(super) fn concatenation(expression: &str) -> bool {
                     arguments.len() >= 2
                         && arguments.iter().all(|argument| {
                             xpath_string_literal(argument).is_some()
+                                || template_arguments::selected_integer_argument(argument.trim())
                                 || argument.trim().split('/').all(is_ascii_ncname)
                         })
                 })
@@ -405,7 +421,16 @@ pub(super) fn language(expression: &str) -> bool {
     quoted_arguments(expression, "lang", 1, 1).is_some()
 }
 
-pub(super) fn qualified_attribute(expression: &str) -> bool {
+pub(super) fn attribute_read(expression: &str) -> bool {
+    if expression.len() <= 4096
+        && expression.split_once("::").is_some_and(|(axis, test)| {
+            let axis = axis.trim_matches([' ', '\t', '\r', '\n']);
+            let test = test.trim_matches([' ', '\t', '\r', '\n']);
+            axis == "attribute" && (test == "*" || is_ascii_ncname(test))
+        })
+    {
+        return true;
+    }
     expression
         .trim()
         .strip_prefix('@')
@@ -928,12 +953,21 @@ pub(super) fn child_selection_value(expression: &str) -> bool {
         return true;
     }
     child_boolean_literal_equality(expression)
+        || child_following_boolean(expression)
+        || child_descendant_string_comparison(expression)
+        || child_following_numeric_comparison(expression)
+        || child_sibling_descendant_equality(expression)
+        || child_numeric_string_equality(expression)
         || literal_number_position(expression)
+        || literal_floor_position(expression)
+        || bounded_constant_position(expression)
         || descendant_axis_exists(expression)
         || explicit_child_exists(expression)
         || ancestor_self_union_attribute_last(expression)
         || axis_attribute_last(expression)
         || ancestor_attribute_first(expression)
+        || ancestor_position_text(expression)
+        || missing_attribute_last(expression)
         || child_position(expression)
         || named_child_terminal_last(expression)
         || filtered_child_position(expression)
@@ -1127,7 +1161,10 @@ fn child_product_divisions(expression: &str) -> bool {
     !operand && count > initial
 }
 
-pub(super) fn forward_path_name(expression: &str) -> bool {
+pub(super) fn bounded_path_name(expression: &str) -> bool {
+    if expression == "name(preceding::*[last()])" {
+        return true;
+    }
     if expression.len() > 4096 {
         return false;
     }
@@ -1378,5 +1415,185 @@ fn child_boolean_literal_equality(expression: &str) -> bool {
             .and_then(|s| s.split_once('['))
             .is_some_and(|(name, predicate)| {
                 is_ascii_ncname(name) && mixed_boolean_equality_value(predicate)
+            })
+}
+
+fn ancestor_position_text(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("ancestor-or-self::*[")
+            .and_then(|s| s.strip_suffix("]/text()"))
+            .is_some_and(|number| {
+                number.bytes().all(|b| b.is_ascii_digit())
+                    && number.parse::<u16>().is_ok_and(|n| (1..=1024).contains(&n))
+            })
+}
+
+fn child_numeric_string_equality(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix(']')
+            .and_then(|s| s.split_once('['))
+            .is_some_and(|(name, predicate)| {
+                is_ascii_ncname(name)
+                    && ["!=", "="].iter().any(|operator| {
+                        predicate.split_once(operator).is_some_and(|(left, right)| {
+                        let (left, right) = (left.trim(), right.trim());
+                        let number = |s| {
+                            crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(s)
+                                .is_some_and(f64::is_finite)
+                        };
+                        (number(left) && plain_comparison_string(right))
+                            || (plain_comparison_string(left) && number(right))
+                    })
+                    })
+            })
+}
+
+fn missing_attribute_last(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("*[not(@")
+            .and_then(|body| {
+                body.strip_suffix(")][last()]")
+                    .or_else(|| body.strip_suffix(")][last()=position()]"))
+            })
+            .is_some_and(is_ascii_ncname)
+}
+
+fn literal_floor_position(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix(")]")
+            .and_then(|body| body.split_once("[floor("))
+            .is_some_and(|(name, number)| {
+                is_ascii_ncname(name)
+                    && number.bytes().all(|b| b.is_ascii_digit())
+                    && number.parse::<u16>().is_ok_and(|n| (1..=1024).contains(&n))
+            })
+}
+
+fn child_following_boolean(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix(']')
+            .and_then(|s| s.split_once('['))
+            .is_some_and(|(name, predicate)| {
+                is_ascii_ncname(name)
+                    && matches!(
+                        predicate,
+                        "true()=following-sibling::*"
+                            | "following-sibling::*=true()"
+                            | "false()!=following-sibling::*"
+                            | "following-sibling::*!=false()"
+                    )
+            })
+}
+
+fn bounded_constant_position(expression: &str) -> bool {
+    if expression.len() > 256 {
+        return false;
+    }
+    let Some((name, predicate)) = expression.strip_suffix(']').and_then(|s| s.split_once('['))
+    else {
+        return false;
+    };
+    if !is_ascii_ncname(name)
+        || !predicate
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b.is_ascii_whitespace() || b"()+-*".contains(&b))
+    {
+        return false;
+    }
+    let mut depth = 0_u8;
+    for byte in predicate.bytes() {
+        if byte == b'(' {
+            depth += 1;
+            if depth > 8 {
+                return false;
+            }
+        }
+        if byte == b')' {
+            let Some(next) = depth.checked_sub(1) else {
+                return false;
+            };
+            depth = next;
+        }
+    }
+    if depth != 0 {
+        return false;
+    }
+    let mut numbers = 0;
+    for number in predicate
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|s| !s.is_empty())
+    {
+        numbers += 1;
+        if numbers > 6 || !number.parse::<u16>().is_ok_and(|n| n <= 100) {
+            return false;
+        }
+    }
+    if numbers == 0
+        || !predicate
+            .split(|c: char| !c.is_ascii_alphabetic())
+            .filter(|s| !s.is_empty())
+            .all(|word| matches!(word, "floor" | "div" | "mod"))
+    {
+        return false;
+    }
+    crate::xpath::constant_integer_experiment::evaluate(predicate)
+        .is_ok_and(|n| (1..=1024).contains(&n))
+}
+
+fn child_descendant_string_comparison(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix(']')
+            .and_then(|s| s.split_once('['))
+            .is_some_and(|(name, predicate)| {
+                is_ascii_ncname(name)
+                    && ["!=", "="].iter().any(|op| {
+                        predicate.split_once(op).is_some_and(|(left, right)| {
+                            let (left, right) = (left.trim(), right.trim());
+                            (left == "descendant::*" && plain_comparison_string(right))
+                                || (right == "descendant::*" && plain_comparison_string(left))
+                        })
+                    })
+            })
+}
+
+fn child_following_numeric_comparison(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix(']')
+            .and_then(|s| s.split_once('['))
+            .is_some_and(|(name, predicate)| {
+                is_ascii_ncname(name)
+                    && ["!=", "="].iter().any(|op| {
+                        predicate.split_once(op).is_some_and(|(left, right)| {
+                            let (left, right) = (left.trim(), right.trim());
+                            (left == "following-sibling::*"
+                                && template_arguments::selected_integer_argument(right))
+                                || (right == "following-sibling::*"
+                                    && template_arguments::selected_integer_argument(left))
+                        })
+                    })
+            })
+}
+
+fn child_sibling_descendant_equality(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix(']')
+            .and_then(|s| s.split_once('['))
+            .is_some_and(|(name, predicate)| {
+                is_ascii_ncname(name)
+                    && predicate.split_once('=').is_some_and(|(left, right)| {
+                        matches!(
+                            (left.trim(), right.trim()),
+                            ("following-sibling::*", "descendant::*")
+                                | ("descendant::*", "following-sibling::*")
+                        )
+                    })
             })
 }

@@ -1,0 +1,30 @@
+--- a/crates/fastxslt/src/xpath/path_experiment_tests.rs
++++ b/crates/fastxslt/src/xpath/path_experiment_tests.rs
+@@ -3065,3 +3065,27 @@
+ 
+ #[path = "path_numeric_conversion_tests.rs"]
+ mod numeric_conversion;
++
++#[test]
++fn b25_c03_sibling_descendant_string_control_witness() {
++    use crate::execution_control_experiment::{CancellationToken, ControlFailure, WorkLimits};
++    let doc = Document::from_parsed(parse_document("memory:c03.xml",
++        b"<r><a><d>target</d></a><b>target</b></r>",
++        ParseLimits { max_events: 30, max_depth: 5 }).unwrap()).unwrap();
++    let root = doc.children(doc.document_node())[0];
++    for expression in ["a[following-sibling::*=descendant::*]", "a[descendant::*=following-sibling::*]"] {
++        let path = parse_location_path(expression, location()).unwrap();
++        let mut measured = InvocationControl::unbounded();
++        let selected = evaluate_location_path_controlled(&doc, root, &path, &mut measured).unwrap();
++        let mut limited = InvocationControl::new(CancellationToken::new(), WorkLimits {
++            xdm_string_value_nodes: 0, ..WorkLimits::unbounded()
++        });
++        let budget = evaluate_location_path_controlled(&doc, root, &path, &mut limited);
++        let mut cancelled = InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XdmStringValueNode, 0);
++        let cancel = evaluate_location_path_controlled(&doc, root, &path, &mut cancelled);
++        println!("{expression}: selected={}, string-work={}, zero-budget={budget:?}, cancel-at-first-string-charge={cancel:?}",
++            selected.len(), measured.consumed(WorkDomain::XdmStringValueNode));
++        assert!(matches!(budget, Err(ControlFailure::BudgetExhausted { domain: WorkDomain::XdmStringValueNode, .. })),
++            "numeric repair must not conceal this separate string-consumer control gap");
++    }
++}

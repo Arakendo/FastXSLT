@@ -445,6 +445,8 @@ fn values(cases: &[(&str, &str)]) {
 #[test]
 fn selected_b12_substring_literals() {
     values(&[
+        // B25-S22 admits bounded non-finite literal arguments.
+        ("substring('abc',1 div 0)", ""),
         ("substring('abcdefghi',2,4)", "bcde"),
         ("substring('12345',1.5,2.6)", "234"),
         ("substring('12345',0.49999999999999994,1)", ""),
@@ -469,7 +471,6 @@ fn selected_b12_substring_literals() {
         "substring('abc',+1)",
         "substring('abc',NaN)",
         "substring('abc',INF)",
-        "substring('abc',1 div 0)",
         "substring('abc',1+1)",
         "substring('abc',number('1'))",
         "substring('abc',1,2,3)",

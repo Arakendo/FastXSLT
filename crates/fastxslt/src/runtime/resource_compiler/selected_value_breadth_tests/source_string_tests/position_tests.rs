@@ -8,6 +8,7 @@ fn selected_b15_named_child_position() {
         for (expression, expected) in [
             ("a[1]", "one"),
             ("a[2]", "two"),
+            ("a[1+1]", "two"),
             ("a[position()=3]", "three"),
             ("a[0]", ""),
             ("a[4294967295]", ""),
@@ -29,7 +30,6 @@ fn selected_b15_named_child_position() {
         "a[-1]",
         "a[1.0]",
         "a[4294967296]",
-        "a[1+1]",
         "a[1][1]",
         "a[last()]",
         "a[1=position()]",
@@ -761,29 +761,113 @@ fn selected_b24_ancestor_self_union_attribute_last() {
 }
 
 #[test]
-fn selected_b25_number_literal_position() {
+fn selected_b25_ancestor_position_text() {
     let input = super::super::source_numbers::input(
-        "<r xmlns:p='urn:p'> <a>one</a><p:a>wrong</p:a><a>t<b>w</b>o</a><a>three</a></r>",
+        "<r>root<g>parent<f>first<b>nested</b>last</f></g></r>",
     );
     for version in ["1.0", "2.0", "3.0"] {
         for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
             let sheet = |expr: &str| {
                 format!(
-                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{expr}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/g/f"><xsl:value-of select="{expr}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
                 )
             };
-            for (expr, expected) in [
-                ("a[number('1')]", "one"),
-                ("a[number('2')]", "two"),
-                ("a[number(&quot;3&quot;)]", "three"),
-                ("a[number('1024')]", ""),
+            for (position, expected) in [
+                (1, "first"),
+                (2, "parent"),
+                (3, "root"),
+                (4, ""),
+                (1024, ""),
             ] {
-                let compiled = selected(&[(PRINCIPAL, &sheet(expr))]).unwrap();
+                let expr = format!("ancestor-or-self::*[{position}]/text()");
+                let compiled = selected(&[(PRINCIPAL, &sheet(&expr))]).unwrap();
                 assert_eq!(
                     execute(
                         &compiled,
                         &input,
-                        "number-position",
+                        "ancestor-position",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+                if !expected.is_empty() {
+                    super::super::source_arithmetic::measured_controls(
+                        &compiled,
+                        &input,
+                        expected,
+                        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                    );
+                }
+            }
+            let whitespace = super::super::source_numbers::input("<r><g><f> <b/>last</f></g></r>");
+            let compiled =
+                selected(&[(PRINCIPAL, &sheet("ancestor-or-self::*[1]/text()"))]).unwrap();
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &whitespace,
+                    "view",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                if strip.is_empty() { " " } else { "last" }
+            );
+            for excluded in [
+                "ancestor-or-self::*[0]/text()",
+                "ancestor-or-self::*[1025]/text()",
+                "ancestor-or-self::*[-1]/text()",
+                "ancestor-or-self::*[1.5]/text()",
+                "ancestor-or-self::*[$n]/text()",
+                "ancestor-or-self::*[1]/node()",
+                "ancestor-or-self::g[1]/text()",
+                "ancestor::*[1]/text()",
+                "(ancestor-or-self::*)[1]/text()",
+                "ancestor-or-self::*[1][1]/text()",
+            ] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &sheet(excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b25_preceding_last_name() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let sheet = |expr: &str| {
+                format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="//center"><xsl:value-of select="{expr}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                )
+            };
+            let compiled = selected(&[(PRINCIPAL, &sheet("name(preceding::*[last()])"))]).unwrap();
+            for (xml, expected) in [
+                (
+                    "<r> <first><nested/></first><near/><parent><center/></parent></r>",
+                    "first",
+                ),
+                ("<r><parent><center/></parent></r>", ""),
+                (
+                    "<r xmlns:p='urn:p'><p:first/><near/><center/></r>",
+                    "p:first",
+                ),
+                (
+                    "<r><!--comment--><?pi data?><center><child/></center></r>",
+                    "",
+                ),
+            ] {
+                let input = super::super::source_numbers::input(xml);
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "preceding-name",
                         &mut InvocationControl::unbounded()
                     )
                     .unwrap(),
@@ -799,15 +883,13 @@ fn selected_b25_number_literal_position() {
                 }
             }
             for excluded in [
-                "a[number('0')]",
-                "a[number('-1')]",
-                "a[number('1.5')]",
-                "a[number('NaN')]",
-                "a[number('1025')]",
-                "a[number($v)]",
-                "a[number('1')]/b",
-                "a[number('1')][1]",
-                "*[number('1')]",
+                "name(preceding::*[1])",
+                "name(preceding-sibling::*[last()])",
+                "name(preceding::node()[last()])",
+                "name(preceding::a[last()])",
+                "name((preceding::*)[last()])",
+                "local-name(preceding::*[last()])",
+                "name(preceding::*[last()]/a)",
             ] {
                 assert_eq!(
                     selected(&[(PRINCIPAL, &sheet(excluded))])

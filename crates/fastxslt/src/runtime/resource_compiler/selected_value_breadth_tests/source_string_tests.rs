@@ -384,6 +384,7 @@ fn selected_b13_attribute_string_operands() {
 fn selected_b13_source_concatenation() {
     values(&[
         ("concat(r/group/a,r/group/a)", "oneone"),
+        ("concat(r/group/a,1)", "one1"),
         ("concat('雪😀',r/group/a,'/',r/missing,'!')", "雪😀one/!"),
         ("concat(r/missing,r/missing)", ""),
         ("concat(r/group/a,'first')", "onefirst"),
@@ -398,7 +399,6 @@ fn selected_b13_source_concatenation() {
         "concat(.,'x')",
         "concat(r/*,'x')",
         "concat(r/a[1],'x')",
-        "concat(r,1)",
         "concat(r,true())",
         "concat(r,string(1))",
         "concat(r,concat('a','b'))",
@@ -697,3 +697,214 @@ fn selected_b15_qualified_attribute() {
 
 #[path = "source_string_tests/predicate_tests.rs"]
 mod predicates;
+
+#[test]
+fn selected_b25_nonfinite_literal_substring() {
+    let input = super::source_numbers::input("<r/>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = |expr: &str| {
+            format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:text>|</xsl:text><xsl:value-of select="{expr}"/><xsl:text>|</xsl:text></xsl:template></xsl:stylesheet>"#
+            )
+        };
+        for (expr, expected) in [
+            ("substring('12345',0 div 0,3)", "||"),
+            ("substring('12345',1,0 div 0)", "||"),
+            ("substring('12345',-42,1 div 0)", "|12345|"),
+            ("substring('12345',-1 div 0,1 div 0)", "||"),
+            ("substring('12345',1 div 0)", "||"),
+            ("substring('12345',-1 div 0)", "|12345|"),
+            ("substring('12345',1,1 div -0)", "||"),
+            ("substring('12345',1,-1 div -0)", "|12345|"),
+            ("substring('雪😀x',2,1 div 0)", "|😀x|"),
+        ] {
+            let compiled = selected(&[(PRINCIPAL, &sheet(expr))]).unwrap();
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input,
+                    "nonfinite-substring",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{expr}"
+            );
+            super::source_arithmetic::measured_controls(
+                &compiled,
+                &input,
+                expected,
+                &[WorkDomain::ResultNode],
+            );
+        }
+        for expr in [
+            "substring(r,1 div 0)",
+            "substring($s,1 div 0)",
+            "substring('abc',2 div 1)",
+            "substring('abc',1+1)",
+            "substring('abc',NaN)",
+            "substring('abc',Infinity)",
+            "substring('abc',+1 div 0)",
+            "substring('abc',2147483648 div 0)",
+            "substring('abc',1 div 0,2,3)",
+            "substring('abc',number('1'))",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &sheet(expr))]).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expr}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b25_explicit_attribute_axis() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let sheet = |expr: &str| {
+                format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{expr}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                )
+            };
+            for (expr, xml, expected) in [
+                (
+                    "attribute :: div",
+                    "<r div='20'> <div>wrong</div></r>",
+                    "20",
+                ),
+                ("attribute::div", "<r div='20'/>", "20"),
+                ("attribute &#x9;::&#xA; div", "<r div='20'/>", "20"),
+                ("attribute :: mod", "<r mod='7'/>", "7"),
+                ("attribute :: div", "<r xmlns:p='urn:p' p:div='wrong'/>", ""),
+                (
+                    "attribute :: *",
+                    "<r xmlns:p='urn:p' p:div='qualified'/>",
+                    "qualified",
+                ),
+                ("attribute :: *", "<r/>", ""),
+                ("attribute :: missing", "<r div='20'/>", ""),
+            ] {
+                let compiled = selected(&[(PRINCIPAL, &sheet(expr))]).unwrap();
+                let input = super::source_numbers::input(xml);
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "attribute-axis",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+                if !expected.is_empty() {
+                    super::source_arithmetic::measured_controls(
+                        &compiled,
+                        &input,
+                        expected,
+                        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                    );
+                }
+            }
+            for expr in [
+                "attribute :: p:a",
+                "attribute :: *[1]",
+                "attribute :: div/a",
+                "attribute : : div",
+                "attribute :: node()",
+            ] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &sheet(expr))]).unwrap_err().category,
+                    FailureCategory::Unsupported,
+                    "{expr}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b25_source_integer_concat() {
+    let input = super::source_numbers::input("<r> <a>雪😀</a><a>later</a></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let sheet = |expr: &str| {
+                format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="{expr}"/></xsl:template></xsl:stylesheet>"#
+                )
+            };
+            for (expr, expected) in [
+                ("concat(r/a,34)", "雪😀34"),
+                ("concat(34,r/a)", "34雪😀"),
+                ("concat(r/a,-34)", "雪😀-34"),
+                ("concat(r/a,-0)", "雪😀0"),
+                ("concat(r/missing,34)", "34"),
+                (
+                    "concat(r/a,'/',2147483647,-2147483648)",
+                    "雪😀/2147483647-2147483648",
+                ),
+            ] {
+                let compiled = selected(&[(PRINCIPAL, &sheet(expr))]).unwrap();
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "integer-concat",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+                super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &input,
+                    expected,
+                    &[
+                        WorkDomain::XPathNodeVisit,
+                        WorkDomain::XPathOperation,
+                        WorkDomain::ResultNode,
+                    ],
+                );
+            }
+            for expr in [
+                "concat(r/a,true())",
+                "concat(r/a,1.5)",
+                "concat(r/a,+1)",
+                "concat(r/a,1e1)",
+                "concat(r/a,2147483648)",
+                "concat(r/a,-2147483649)",
+                "concat(r/@a,1)",
+                "concat(r/a,string(1))",
+                "concat(r/a,$n)",
+            ] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &sheet(expr))]).unwrap_err().category,
+                    FailureCategory::Unsupported,
+                    "{expr}"
+                );
+            }
+            let at_limit = format!("concat(r/a,{})", vec!["1"; 63].join(","));
+            let compiled = selected(&[(PRINCIPAL, &sheet(&at_limit))]).unwrap();
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input,
+                    "limit",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                format!("雪😀{}", "1".repeat(63))
+            );
+            let over_limit = format!("concat(r/a,{})", vec!["1"; 64].join(","));
+            assert_eq!(
+                selected(&[(PRINCIPAL, &sheet(&over_limit))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[path = "source_string_tests/constant_position_tests.rs"]
+mod constant_positions;

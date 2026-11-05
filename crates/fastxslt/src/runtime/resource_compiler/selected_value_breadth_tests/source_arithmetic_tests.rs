@@ -77,6 +77,7 @@ pub(super) fn measured_controls(
                 WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
                 WorkDomain::XPathOperation => limits.xpath_operations = limit,
                 WorkDomain::ResultNode => limits.result_nodes = limit,
+                WorkDomain::XdmStringValueNode => limits.xdm_string_value_nodes = limit,
                 _ => unreachable!(),
             }
             let result = execute(

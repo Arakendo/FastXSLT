@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete (9/9); B25 active 17/30; C01 closed; selected 1018; ordinary 2504**.
+Status: **R0 complete (9/9); B25 complete 30/30; awaiting batch review; selected 1039; ordinary 2504**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -9,20 +9,21 @@ accounting. No public selector, default change or conformance claim is authorize
 
 ## Current work
 
-- **B25 active17/30:** selected1018 (+32 from batch start), ordinary2504 byte-identical.
-  S14-S17 added5 exact cases through bounded existence, position and Boolean
-  predicates. All gates and WASM pass; no open blocker. Thirteen slices remain
-  authorized with early-stop rules. No next scope or active process.
-  [C01 review](evidence/b25-c01-selection-policy-2026-11-04.md),
-  [live register](breadth-workflow.md#live-b25-register),
-  [progress](evidence/b25-progress-2026-11-04.md).
+- **B25 complete30/30; awaiting review:** selected1039 (+53 from batch start),
+  ordinary2504 byte-identical. Approved C03 repair passed without corpus movement;
+  S30 adds predicate11. C01/C02/C03 closed; no provisional blocker. All repository,
+  dual-corpus and WASM gates pass. Next batch not started; changes uncommitted.
+  [Completion review](evidence/b25-completion-review-2026-11-05.md),
+  [C03/S30 evidence](evidence/b25-s30-progress-2026-11-05.md),
+  [live register](breadth-workflow.md#b25-completion-3030-2026-11-05).
 
 - **B24 complete30/30; accepted for continuation:** selected986 (+33), ordinary2504 unchanged.
   C01/C02/C03 closed. All repository gates, both full replays and WASM passed.
   [Completion review](evidence/b24-completion-review-2026-11-04.md),
   [live register](breadth-workflow.md#live-b24-register),
   [progress](evidence/b24-progress-2026-11-04.md).
-  B25 started under the same interval; R0 unchanged; B23/B24 uncommitted.
+  B25 started under the same interval; R0 unchanged. B23/B24 and B25 through S17
+  were committed as `58d695ba`.
 
 - **B23 complete10/10; accepted2026-11-04:** selected953 (+18), ordinary2504
   byte-identical. [Completion review](evidence/b23-completion-review-2026-11-03.md).
@@ -170,7 +171,7 @@ accounting. No public selector, default change or conformance claim is authorize
 
 - [Breadth workflow and live register](breadth-workflow.md) govern current work:
   declare each narrow slice, proceed without individual approval when eligible,
-  and return after at most ten completed semantic slices or an earlier trigger.
+  and return after at most thirty completed semantic slices or an earlier trigger.
   Carry the register across commits, compaction, handoffs and resumed sessions.
 - [Promotion ledger](promotion-ledger.md) remains the authoritative closed R0
   scope and obligation record; it is not the current breadth counter.

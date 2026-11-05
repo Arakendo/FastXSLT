@@ -792,10 +792,13 @@ fn following_sibling_element_number_compare(
     for sibling in following_siblings(document, node) {
         control.charge(WorkDomain::XPathNodeVisit, 1)?;
         if document.kind(sibling) == NodeKind::Element
-            && crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(
-                &document.string_value(sibling),
+            && crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(
+                &document.string_value_controlled(sibling, control)?,
             )
-            .is_some_and(|actual| operator.evaluate(actual, f64::from(expected)))
+            .map_or_else(
+                || operator.evaluate(f64::NAN, f64::from(expected)),
+                |actual| operator.evaluate(actual, f64::from(expected)),
+            )
         {
             return Ok(true);
         }
@@ -1171,13 +1174,13 @@ fn sibling_descendant_string_equals(
         if document.kind(sibling) != NodeKind::Element {
             continue;
         }
-        let sibling_value = document.string_value(sibling);
+        let sibling_value = document.string_value_controlled(sibling, control)?;
         for descendant in descendants.iter().copied() {
             if document.kind(descendant) != NodeKind::Element {
                 continue;
             }
             control.charge(WorkDomain::XPathOperation, 1)?;
-            if sibling_value == document.string_value(descendant) {
+            if sibling_value == document.string_value_controlled(descendant, control)? {
                 return Ok(true);
             }
         }
@@ -1583,8 +1586,8 @@ fn child_integer_equals(
             continue;
         }
         control.charge(WorkDomain::XPathOperation, 1)?;
-        if crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(
-            &document.string_value(child),
+        if crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(
+            &document.string_value_controlled(child, control)?,
         )
         .is_some_and(|actual| NumberComparison::Equal.evaluate(actual, f64::from(expected)))
         {
@@ -1609,10 +1612,15 @@ fn attribute_number_compare(
         }
         control.charge(WorkDomain::XPathOperation, 1)?;
         return Ok(
-            crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(
-                document.value(attribute).unwrap_or_default(),
+            crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(
+                document
+                    .attribute_string_value_controlled(attribute, control)?
+                    .unwrap_or_default(),
             )
-            .is_some_and(|actual| operator.evaluate(actual, f64::from(expected))),
+            .map_or_else(
+                || operator.evaluate(f64::NAN, f64::from(expected)),
+                |actual| operator.evaluate(actual, f64::from(expected)),
+            ),
         );
     }
     Ok(false)

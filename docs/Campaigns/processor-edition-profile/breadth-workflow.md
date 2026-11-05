@@ -2119,3 +2119,350 @@ scope before proceeding. No S18 scope declared and no active processes. Thirteen
 slices remain authorized with all early-stop rules; no review is required merely
 for this checkpoint. Changes remain uncommitted with prior work; no commit/push
 requested. R0 remains9/9, selected profile remains incomplete and crate-private.
+
+## B25 continuation 2026-11-05
+
+Prior checkpoint committed as 58d695ba; clean start,17/30 complete.
+B25-S18 preimplementation: unchanged position72 refuses
+ancestor-or-self::*[N]/text() for N1..7. Admit only that exact axis/test/tail
+shape with decimal integer N1..1024 and expression length<=4096, through shared
+legacy path lowering. Pin reverse-axis position, self/ancestor/missing, first
+text rather than full element value, whitespace views, declared1/2/3, cancellation
+and exact/one-less work controls. Exclude grouped axes, other axes/tests/tails,
+variables, zero/negative/fractional positions and compound predicates. Stop after
+focused/full gates, both3173 replays and WASM. Start1018/2504;17/30 complete.
+
+B25-S18 complete18/30: selected1018->1019 (+1), position72 exact. Initialized1067->1068,
+success1056->1057, initfail2103->2102; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused260/1ignored; full gates, dual replay and WASM pass.
+
+B25-S19 preimplementation: unchanged predicate04 refuses a[3.0='3.0']. Admit
+only A[number-literal = or != plain-string-literal], either operand order,
+unqualified ASCII A, finite XPath numeric literal, <=4096 bytes. Shared legacy
+mixed-equality predicate lowering remains authoritative. Pin numeric conversion,
+non-numeric/empty strings, signed zero, fractions, both orders, first-node value,
+selected1/2/3, views and controls. Exclude source/variable operands, relational
+operators, compounds, path tails and wider node tests. Stop after focused/full
+gates, both3173 replays and WASM. Start1019/2504;18/30 complete.
+
+B25-S19 complete19/30: selected1019->1020 (+1), predicate04 exact. Initialized1068->1069,
+success1057->1058, initfail2102->2101; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused261/1ignored; full gates, dual replay and WASM pass.
+
+B25-S20 preimplementation: unchanged position58/59 refuse
+*[not(@A)][last()=position()] and *[not(@A)][last()]. Admit only these two
+spellings with unqualified ASCII attribute A and <=4096 bytes. Existing shared
+missing-attribute filter followed by last-position selection owns semantics.
+Pin filtering before position, empty and namespaced attribute cases, wildcard
+element selection, views, selected1/2/3, controls and reuse. Exclude other
+position expressions, attribute values/wildcards, named element tests, additional
+predicates or tails. Stop after focused/full gates, both3173 replays and WASM.
+Start1020/2504;19/30 complete.
+
+B25-S20 complete20/30: selected1020->1022 (+2), position58/59 exact. Initialized1069->1071,
+success1058->1060, initfail2101->2099; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused262/1ignored; workspace2584 passed/105ignored; full
+fmt/Clippy/test/doc/link/conformance/unsafe gates, both replays and WASM pass.
+
+## B25 checkpoint after S20 (2026-11-05)
+
+S18-S20 complete: selected1018->1022 (+4), ordinary2504 byte-identical in all
+three conserved3173 replays. Batch cumulative986->1022 (+36),20/30 complete.
+No regressions, new mismatch dispositions or provisional blockers; C01 closed.
+Only selected admission widened; shared XPath semantics/accounting unchanged.
+Next fresh ranking: .workbench/b25-s20-ranking.txt. Position109's
+name(preceding::*[last()]) is a concrete candidate to inspect; source-dependent
+predicate03 requires a separate complete scope/control review. No S21 scope
+is declared. Ten slices remain authorized; this is a continuation checkpoint,
+not a maintainer approval boundary. Changes since58d695ba remain uncommitted.
+No running processes. R0, defaults, public surfaces and conformance claims unchanged.
+
+B25-S21 preimplementation (2026-11-05): unchanged position109 refuses
+name(preceding::*[last()]). Admit only this exact function/axis/test/position
+shape through shared name/path lowering. Pin reverse-axis last (earliest
+preceding element), ancestor exclusion, empty selection, qualified name,
+selected1/2/3, whitespace views and exact/one-less controls with cancellation
+and reuse. Exclude other axes, tests, positions, grouping, functions and tails.
+Stop after focused/full gates, both3173 replays and WASM. Start1022/2504;20/30.
+
+B25-S21 complete21/30: selected1022->1023 (+1), position109 exact. Initialized1071->1072,
+success1060->1061, initfail2099->2098; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused263/1ignored; all gates, dual replay and WASM pass.
+
+B25-S22 preimplementation: unchanged string18/19/20/21 refuse literal substring
+with NaN/infinite argument from integer div zero. Admit only literal-string
+substring with2/3 arguments, numeric arguments finite XPath literals or signed
+i32 div 0/-0, length<=4096. Reuse shared legacy constant folding; no arithmetic
+evaluator or source-path expansion. Pin NaN, positive/negative infinity, signed
+zero, Unicode and independent start/length, selected1/2/3, result-budget exact/
+one-less, cancellation/reuse. Exclude dynamic/source input, nonzero divisors,
+compound arithmetic, other functions/arity and raw NaN/Infinity identifiers.
+Stop after focused/full gates, both3173 replays and WASM. Start1023/2504;21/30.
+
+ADR-0004 review: value_admission remains one private eligibility-only owner
+(~1450 lines), without lowering/evaluation. Retain for this narrow addition.
+Position tests965 lines; no further position-test growth in S22. Source-string
+tests699 lines remain cohesive for the added substring behavior.
+
+S22 focused compatibility bookkeeping: B12 expected literal1 div0 to remain
+unsupported. Moved that exact assertion into its success table (empty output),
+consistent with declared S22 scope; adjacent source/expression guards retained.
+New controlled S22 tests already passed. No runtime defect or scope expansion.
+
+B25-S22 complete22/30: selected1023->1028 (+5), string18/19/20/21/113 exact.
+Initialized1072->1077, success1061->1066, initfail2098->2093; other counters/refusals
+unchanged. Ordinary byte-identical2504. Focused264/1ignored; full gates, dual
+replay and WASM pass. No new blocker.
+
+B25-S23 preimplementation: unchanged select27/28 refuse attribute :: div and
+attribute :: *. Admit only explicit attribute axis with unqualified ASCII name
+or wildcard, optional XML S around separator, <=4096 bytes. Shared path parser
+normalizes syntax and owns selection. Pin keyword-like names, whitespace, absent
+attributes, qualified-name nonmatch, wildcard attribute values, selected1/2/3,
+views, controls/reuse. Exclude qualified tests, predicates, tails, other axes,
+functions and whitespace inside ::. Stop after focused/full gates, both3173
+replays and WASM. Start1028/2504;22/30 complete.
+
+B25-S23 complete23/30: selected1028->1030 (+2), select27/28 exact. Initialized1077->1079,
+success1066->1068, initfail2093->2091; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused265/1ignored; full gates, dual replay and WASM pass.
+
+B25-S24 preimplementation: unchanged predicate47 refuses element1[floor(2)].
+Admit only A[floor(N)], unqualified ASCII A, decimal integer N1..1024, <=4096
+bytes. Existing constant-integer positional parser owns evaluation. Pin first/
+middle/out-of-range, namespaced nonmatches, views, selected1/2/3, controls/reuse.
+Exclude fractional/signed/zero operands, other numeric functions, arithmetic,
+variables/source operands, extra predicates/tails and wildcard node tests. Stop
+after focused/full gates, both3173 replays and WASM. Start1030/2504;23/30 complete.
+ADR-0004: position tests may cross1000 lines with this addition; reviewed as
+cohesive positional selection/first-node conversion tests, same private helpers,
+no mixed ownership. Retain this unit for this slice; review before further growth.
+
+B25-S24 complete24/30: selected1030->1031 (+1), predicate47 exact. Initialized1079->1080,
+success1068->1069, initfail2091->2090; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused266/1ignored; workspace2588 passed/105ignored; full
+fmt/Clippy/test/doc/link/conformance/unsafe gates, both replays and WASM pass.
+
+## B25 checkpoint after S24 (2026-11-05)
+
+This continuation completed S21-S24: selected1022->1031 (+9), ordinary2504
+byte-identical after every slice. B25 cumulative986->1031 (+45),24/30 complete.
+No regressions or new mismatch dispositions; C01 stays closed; no open blocker.
+Shared evaluation, authority, accounting, defaults, public surfaces and R0 unchanged.
+The B12 literal1 div0 exclusion was moved to a success assertion under S22's
+explicit scope; source-dependent and compound arithmetic exclusions remain.
+Two admission helpers were renamed to reflect their bounded scopes; no ownership
+change. Source/report identities captured independently for each slice.
+
+Fresh ranking: .workbench/b25-s24-ranking.txt. Remaining candidates include
+predicate03 (Boolean/node-set predicate), predicate45/46 (constant arithmetic
+positions), predicate57/58 (count selections). Inspect full unchanged fixtures,
+shared semantics/control evidence and declare a narrow scope before choosing S25.
+Position tests now just over1000 lines; retain recorded cohesion review and
+revisit before further growth. Six slices remain authorized, all early-stop
+rules retained. No S25 scope or active process. Changes remain uncommitted since
+58d695ba, including the prior S18-S20 run. No maintainer approval is required
+merely to resume this incomplete batch.
+
+B25-S25 preimplementation: unchanged predicate03 refuses
+A[true()=following-sibling::*]. Admit only unqualified ASCII A and the existing
+shared positive-existence spellings: true()=axis, axis=true(), false()!=axis,
+axis!=false(), axis exactly following-sibling::*, <=4096 bytes. No new XPath
+normalization/evaluation. Pin node-set Boolean conversion independent of string
+value, element-only sibling existence, scoped parent, first-node conversion,
+views, selected1/2/3, cancellation/exact-one-less budgets/reuse. Exclude negative
+existence variants, other axes/tests, source comparisons, compounds and tails.
+Stop after focused/full gates, both3173 replays and WASM. Start1031/2504;24/30.
+
+B25-S25 complete25/30: selected1031->1032 (+1), predicate03 exact. Initialized1080->1081,
+success1069->1070, initfail2090->2089; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused267/1ignored; full gates, both replays and WASM pass.
+
+B25-S26 preimplementation: unchanged string103 refuses concat(a,34). Extend
+existing selected concat source-path/string branch with signed i32 literals
+(no leading plus), maintaining2..64 arguments and <=4096 bytes. Shared typed
+concat owns first-node conversion, numeric spelling and controls. Pin both
+argument orders, negative/zero/limits, missing/multiple source nodes, Unicode,
+selected1/2/3, views and exact/one-less work controls/cancellation/reuse. Exclude
+Boolean/nested calls, decimals/exponents, attributes, wildcard/rooted paths,
+variables and wider integers. Stop after focused/full gates, both3173 replays
+and WASM. Start1032/2504;25/30 complete. Move B13 concat(r,1) old exclusion
+into named success evidence consistent with this scope, retaining adjacent guards.
+
+S26 focused audit found the same old concat(r,1) exclusion in numeric-string
+tests; retired that duplicate expectation, retaining all adjacent guards.
+New controlled source/integer cases cover the admitted behavior; no scope expansion.
+
+B25-S26 complete26/30: selected1032->1033 (+1), string103 exact. Initialized1081->1082,
+success1070->1071, initfail2089->2088; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused268/1ignored; full gates, both replays and WASM pass.
+
+B25-S27 preimplementation: unchanged predicate45/46 refuse constant arithmetic
+positions, optionally using floor. Admit A[constant integer expression] only
+with ASCII A, total expression<=256 bytes, at most6 integer tokens each0..100,
+parenthesis depth<=8, operators +,-,*,div,mod and floor, and existing checked
+constant-integer parser success yielding position1..1024. Its div must be exact;
+mod retains the parser's nonnegative-domain restriction. At most6 small operands
+keep intermediates below binary64's exact-integer boundary; no float/integer
+semantic substitution outside that domain. Shared XPath still lowers/evaluates.
+Pin precedence, grouping, floor, exact division/modulo, finite domain, empty
+selection, selected1/2/3, views and controls. Exclude decimal/exponent/source/
+variable arithmetic, nonintegral/zero division, excess depth/tokens, large
+literals/results, wider node tests and tails. Stop after focused/full gates,
+both3173 replays and WASM. Start1033/2504;26/30 complete.
+ADR-0004: extract existing S16 number and S24 floor constant-position tests
+unchanged from positions into private constant_position_tests before adding
+this third related test. Same lexical depth/helpers; no production coupling.
+This behavior-preserving extraction is not an additional semantic slice.
+
+S27 old a[1+1] and a[floor(1+1)] exclusions moved to success tables under
+this declared scope; adjacent out-of-scope controls remain. Focused new test
+passed before full verification. Shared integer evaluator itself unchanged.
+
+B25-S27 complete27/30: selected1033->1035 (+2), predicate45/46 exact. Initialized1082->1084,
+success1071->1073, initfail2088->2086; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused269/1ignored; workspace2591 passed/105ignored; full
+fmt/Clippy/test/doc/link/conformance/unsafe gates, both replays and WASM pass.
+S27 verification first stopped on Clippy's doc-markdown rule in the extracted
+test module, then newline formatting after its repair; corrected and reran all
+gates. No semantic failure or scope expansion.
+
+## B25 checkpoint after S27 (2026-11-05)
+
+This continuation completed S25-S27: selected1031->1035 (+4), ordinary2504
+byte-identical after each slice. Batch cumulative986->1035 (+49),27/30 complete.
+No regressions or new mismatch dispositions; C01 closed; no provisional blocker.
+Existing evaluation and resource accounting are unchanged. New admission only;
+old exclusions were changed solely where the recorded slice explicitly admits
+that behavior. Constant-position tests moved privately at the same lexical depth;
+main position tests904 lines and constant-position tests200 lines.
+
+Fresh ranking: .workbench/b25-s27-ranking.txt. idkey13's first refusal is count(div),
+but its whole fixture also requires literal-key iteration. Predicate57 needs
+counted descendant selection plus filtered iteration; predicate58 has several
+attribute-comparison forms. Do not assume these are one-guard exact gains.
+Inspect the strongest bounded witness and shared lowering before declaring S28.
+Three slices remain authorized; no S28 scope or active process. All early-stop
+rules remain; this checkpoint is not a maintainer-review boundary. Changes since
+58d695ba remain uncommitted, including S18-S24. Public/default/profile-promotion
+behavior and R0 remain unchanged.
+
+B25-S28 preimplementation: unchanged predicate06/20 refuse named child predicates
+comparing descendant::* to a string literal. Admit A[descendant::* =/!= plain
+string] in either operand order, unqualified ASCII A, <=4096 bytes. Shared
+XPath existential string comparison owns evaluation. Pin later-descendant
+matches, self exclusion, empty sets, equality/inequality both possible, qualified
+wildcard descendants, views, selected1/2/3, budgets/cancellation/reuse. Exclude
+other axes/tests, variables/numeric operands, relational/compound predicates
+and tails. Stop after focused/full gates, both3173 replays and WASM.
+Start1035/2504;27/30 complete.
+
+B25-S28 complete28/30: selected1035->1037 (+2), predicate06/20 exact. Initialized1084->1086,
+success1073->1075, initfail2086->2084; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused270/1ignored; full gates, both replays and WASM pass.
+
+B25-S29 preimplementation: unchanged predicate05 refuses A[3=following-sibling::*].
+Admit A[signed i32 =/!= following-sibling::*], either operand order, unqualified
+ASCII A, <=4096 bytes. Shared numeric node-set existential comparison owns
+conversion/evaluation. Pin later sibling matches, NaN-producing strings, signed
+zero, empty sets, namespace wildcard, selected1/2/3, views and controls/reuse.
+Exclude other axes/tests, decimal/exponent/plus/wide integers, variables,
+relational/compound comparisons and tails. Stop after focused/full gates, both
+3173 replays and WASM. Start1037/2504;28/30 complete.
+
+## B25 early stop: C02 (2026-11-05)
+
+S28 complete28/30: selected1035->1037 (+2), predicate06/20 exact; ordinary2504
+byte-identical. Focused270/1ignored; workspace2592 passed/105ignored; full gates,
+both corpus replays and WASM pass. Batch cumulative986->1037 (+51).
+
+S29 blocked/incomplete: controlled numeric following-sibling inequality treats
+invalid numeric text as false instead of comparing NaN. Candidate and failing
+test withdrawn; patch/witness preserved. All473 source/script hashes match S28,
+and restored focused270/1ignored passes. No new full replay or WASM claim for
+S29. S30 not started. Provisional C02 requires maintainer disposition before
+any further breadth; C01 remains closed and R0 stays9/9.
+[C02 review and proposed bounded repair](evidence/b25-c02-numeric-predicate-review-2026-11-05.md).
+No active process. Changes since58d695ba remain uncommitted.
+
+## B25 C02 approved repair and S29 resumption (2026-11-05)
+
+Maintainer approved the bounded repair. Three existing numeric predicate
+consumers now use XPath numeric-string whitespace rules; invalid sibling/attribute
+strings reach IEEE comparison as NaN. Missing nodes remain empty sets. These
+consumers use caller-controlled string-value access. Focused NaN/whitespace,
+operand-order, budget/cancellation/reuse tests pass. Full repository gates,
+both conserved replays and WASM pass: selected1037 and ordinary2504 unchanged;
+ordinary report byte-identical. C02 closed. Resume S29 exactly as declared above;
+28/30 complete until its own replay. No new semantic scope or promotion.
+
+S29 complete29/30: selected1038 (+1, predicate05); ordinary2504 byte-identical.
+All repository gates, both conserved replays and WASM pass. Next unchanged
+frontier predicate11 requires sibling/descendant node-set string equality.
+Before declaring/admitting S30, run a shared-helper control-only witness: zero
+string-value budget and cancellation at its first string-value charge. No
+selected admission or broader string semantics are authorized by this probe.
+Stop for review if the consumer bypasses invocation string-work control.
+
+## B25 early stop: C03 (2026-11-05)
+
+Completed29/30; selected1038 (+52 from986), ordinary2504 byte-identical. C02
+approved repair closed; S29 complete with predicate05 exact. Focused271/1ignored,
+workspace2595/105ignored, full repository/dual-corpus/WASM gates pass.
+Next candidate predicate11's shared string equality returns a node with zero
+string-value budget and never reaches cancellation armed at that string charge.
+Control-only witness withdrawn; all474 source/script/catalog hashes match S29.
+S30 not started/admitted. Provisional C03 triggers early maintainer review.
+[C03 bounded repair proposal](evidence/b25-c03-string-predicate-control-review-2026-11-05.md);
+[S29 and C02 closure](evidence/b25-s29-progress-2026-11-05.md).
+R0 remains9/9; no promotion/default/public/architecture change.
+Changes since58d695ba remain uncommitted.
+
+C03 restoration verification: selected271 passed/1ignored, formatting and patch
+context check pass; local Markdown links pass2207 files. No active process.
+
+## B25 C03 approved repair (2026-11-05)
+
+Maintainer approved the bounded control-only repair. Route both string-value
+reads in sibling_descendant_string_equals through the caller's control. Keep
+parser/admission, existential string semantics, traversal/operation charges,
+ownership and public/default behavior unchanged. Pin both operand orders,
+nested text, later pairs, empty strings/sets, namespace wildcard, numeric-looking
+unequal strings, budgets and cancellation throughout traversal, then run both
+conserved replays and full repository/WASM gates before separate S30 admission.
+B25 remains29/30 until S30 completes.
+
+## B25 S30 preimplementation scope (2026-11-05)
+
+Approved C03 control repair passed focused tests, full repository gates, both
+3173-case replays and WASM. Selected1038/ordinary2504 unchanged; ordinary report
+byte-identical. Shared runtime diagnostic integration will also be pinned below.
+
+Unchanged Lotus predicate11 first refuses a[following-sibling::*=descendant::*].
+Admit only A[following-sibling::* = descendant::*] and reversed operands, ASCII
+unqualified A, expression length<=4096, through existing shared predicate lowering.
+Pin existential later-pair string equality, empty sets/strings, nested text,
+namespace wildcard, numeric-looking unequal strings, selected declared1/2/3,
+preserve/strip views, controlled traversal/string work/operations/result creation,
+provenance, cancellation and reuse. Exclude inequality/relational/compound
+comparisons, other axes/tests, variables, wildcard/qualified outer names and tails.
+Stop after focused tests, full verification, both conserved replays and WASM;
+then return at30/30 for batch review. Start1038/2504,29/30 complete. No promotion,
+default/API/authority/ownership change or adjacent string-family expansion.
+
+## B25 completion: 30/30 (2026-11-05)
+
+C03 approved control repair closed: both shared string-value reads use invocation
+control; independent full gates/dual replay/WASM pass with no corpus movement.
+S30 completes the declared sibling/descendant equality admission: predicate11
+exact, selected1038->1039. B25 total986->1039 (+53), ordinary2504 byte-identical.
+Focused272 passed/1ignored; workspace2597 passed/105ignored; all verification,
+both conserved replays and WASM pass. C01/C02/C03 closed; no provisional blocker.
+Control diagnostics retain existing request/domain identity and location=None;
+S30 checks exact parity with an existing numeric-predicate control reference.
+
+**Stop at30/30 for maintainer review; next batch not started.**
+[Completion review](evidence/b25-completion-review-2026-11-05.md),
+[C03/S30 evidence](evidence/b25-s30-progress-2026-11-05.md). R0 remains9/9; no
+promotion/default/public/authority change. Changes remain uncommitted since58d695ba.
+No active test process.

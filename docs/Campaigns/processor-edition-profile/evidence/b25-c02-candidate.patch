@@ -1,0 +1,129 @@
+--- a/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/value_admission/mod.rs
++++ b/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/value_admission/mod.rs
+@@ -955,6 +955,7 @@
+     child_boolean_literal_equality(expression)
+         || child_following_boolean(expression)
+         || child_descendant_string_comparison(expression)
++        || child_following_numeric_comparison(expression)
+         || child_numeric_string_equality(expression)
+         || literal_number_position(expression)
+         || literal_floor_position(expression)
+@@ -1559,3 +1560,22 @@
+                     })
+             })
+ }
++
++fn child_following_numeric_comparison(expression: &str) -> bool {
++    expression.len() <= 4096
++        && expression
++            .strip_suffix(']')
++            .and_then(|s| s.split_once('['))
++            .is_some_and(|(name, predicate)| {
++                is_ascii_ncname(name)
++                    && ["!=", "="].iter().any(|op| {
++                        predicate.split_once(op).is_some_and(|(left, right)| {
++                            let (left, right) = (left.trim(), right.trim());
++                            (left == "following-sibling::*"
++                                && template_arguments::selected_integer_argument(right))
++                                || (right == "following-sibling::*"
++                                    && template_arguments::selected_integer_argument(left))
++                        })
++                    })
++            })
++}
+--- a/crates/fastxslt/src/runtime/resource_compiler/selected_value_breadth_tests/source_string_tests/predicate_tests.rs
++++ b/crates/fastxslt/src/runtime/resource_compiler/selected_value_breadth_tests/source_string_tests/predicate_tests.rs
+@@ -625,3 +625,93 @@
+         }
+     }
+ }
++
++#[test]
++fn selected_b25_following_numeric_comparison() {
++    for version in ["1.0", "2.0", "3.0"] {
++        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
++            let sheet = |expr: &str| {
++                format!(
++                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{expr}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
++                )
++            };
++            for (predicate, xml, expected) in [
++                (
++                    "3=following-sibling::*",
++                    "<r><a>first</a><b>invalid</b><c>03</c></r>",
++                    "first",
++                ),
++                (
++                    "following-sibling::*=3",
++                    "<r xmlns:p='urn:p'><a>first</a><p:b> 3 </p:b></r>",
++                    "first",
++                ),
++                (
++                    "3!=following-sibling::*",
++                    "<r><a>first</a><b>invalid</b><c>3</c></r>",
++                    "first",
++                ),
++                ("following-sibling::*!=3", "<r><a>first</a><b>3</b></r>", ""),
++                (
++                    "following-sibling::*=3",
++                    "<r><a>first</a><b>invalid</b></r>",
++                    "",
++                ),
++                (
++                    "0=following-sibling::*",
++                    "<r><a>first</a><b>-0</b></r>",
++                    "first",
++                ),
++                (
++                    "-2=following-sibling::*",
++                    "<r><a>first</a><b>-2</b></r>",
++                    "first",
++                ),
++                (
++                    "3!=following-sibling::*",
++                    "<r><a>first</a>3<!--3--></r>",
++                    "",
++                ),
++            ] {
++                let expr = format!("a[{predicate}]");
++                let compiled = selected(&[(PRINCIPAL, &sheet(&expr))]).unwrap();
++                let input = super::super::source_numbers::input(xml);
++                assert_eq!(
++                    execute(
++                        &compiled,
++                        &input,
++                        "following-number",
++                        &mut InvocationControl::unbounded()
++                    )
++                    .unwrap(),
++                    expected,
++                    "{predicate}"
++                );
++                if !expected.is_empty() {
++                    super::super::source_arithmetic::measured_controls(
++                        &compiled,
++                        &input,
++                        expected,
++                        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
++                    );
++                }
++            }
++            for expr in [
++                "a[3=following-sibling::b]",
++                "a[3=descendant::*]",
++                "a[3.5=following-sibling::*]",
++                "a[+3=following-sibling::*]",
++                "a[2147483648=following-sibling::*]",
++                "a[$v=following-sibling::*]",
++                "a[3&lt;following-sibling::*]",
++                "a[3=following-sibling::*]/b",
++            ] {
++                assert_eq!(
++                    selected(&[(PRINCIPAL, &sheet(expr))]).unwrap_err().category,
++                    FailureCategory::Unsupported,
++                    "{expr}"
++                );
++            }
++        }
++    }
++}
