@@ -422,3 +422,401 @@ fn selected_b21_combined_child_positions() {
         }
     }
 }
+
+#[test]
+fn selected_b24_named_child_terminal_last() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in [false, true] {
+            let whitespace = if strip {
+                r#"<xsl:strip-space elements="*"/>"#
+            } else {
+                ""
+            };
+            for (terminal, expected) in [
+                ("*", "Dtail"),
+                ("child::*", "Dtail"),
+                ("descendant::*", "D"),
+                ("child::node()", if strip { "LAST" } else { " " }),
+                ("child::text()", if strip { "after" } else { " " }),
+                ("child::comment()", "LAST"),
+            ] {
+                let expression = format!("a/{terminal}[last()]");
+                let xml = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{whitespace}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{expression}"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                for (input, value) in [
+                    ("<r/>", ""),
+                    (
+                        "<r xmlns:p='urn:p'><a>first<x>X</x>tail<!--C--><?p P?><last><deep>D</deep>tail</last>after<!--LAST--> </a><a><z>Z</z>second<!--SECOND--></a><p:a><z>wrong</z></p:a></r>",
+                        expected,
+                    ),
+                ] {
+                    let source = Document::from_parsed(
+                        parse_document(
+                            "urn:b24-terminal-last",
+                            input.as_bytes(),
+                            super::super::super::super::super::XML_LIMITS,
+                        )
+                        .unwrap(),
+                    )
+                    .unwrap();
+                    let expected = format!("{value}|r");
+                    let mut measured = InvocationControl::unbounded();
+                    assert_eq!(
+                        execute(&compiled, &source, "last", &mut measured).unwrap(),
+                        expected,
+                        "{expression}, strip={strip}"
+                    );
+                    let used = measured.consumed(WorkDomain::XPathNodeVisit);
+                    assert!(used > 0);
+                    for limit in [used - 1, used] {
+                        let mut limits = WorkLimits::unbounded();
+                        limits.xpath_node_visits = limit;
+                        let result = execute(
+                            &compiled,
+                            &source,
+                            "limit",
+                            &mut InvocationControl::new(CancellationToken::new(), limits),
+                        );
+                        if limit == used {
+                            assert_eq!(result.unwrap(), expected);
+                        } else {
+                            assert!(result.unwrap_err().contains("FXCT0002"));
+                        }
+                    }
+                    let token = CancellationToken::new();
+                    token.cancel();
+                    assert!(
+                        execute(
+                            &compiled,
+                            &source,
+                            "cancel",
+                            &mut InvocationControl::new(token, WorkLimits::unbounded())
+                        )
+                        .unwrap_err()
+                        .contains("FXCT0001")
+                    );
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            &source,
+                            "reuse",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                }
+            }
+        }
+    }
+    excluded(&[
+        "a/x[last()]",
+        "a/*[last()-1]",
+        "a/*[last()]/x",
+        "a/child::processing-instruction()[last()]",
+        "a/@*[last()]",
+        "p:a/*[last()]",
+        "a/b/*[last()]",
+    ]);
+}
+
+#[test]
+fn selected_b24_ancestor_attribute_first() {
+    let input=Document::from_parsed(parse_document("urn:b24-ancestor-attribute",b"<r v='root' empty=''><a v='near' empty='near'><b v='self'/><c xmlns:p='urn:p' p:v='wrong'/></a></r>",super::super::super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (focus, attribute, nearest, outermost) in [
+                ("r/a/b", "v", "self", "root"),
+                ("r/a/c", "v", "near", "root"),
+                ("r/a/b", "empty", "near", ""),
+                ("r/a/b", "missing", "", ""),
+            ] {
+                for (axis, value) in [
+                    ("ancestor-or-self::*", nearest),
+                    ("(ancestor-or-self::*)", outermost),
+                ] {
+                    let expression = format!("{axis}[@{attribute}][1]/@{attribute}");
+                    let xml = format!(
+                        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="{focus}"><xsl:value-of select="{expression}"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                    );
+                    let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                    let expected = format!("{value}|{}", focus.rsplit('/').next().unwrap());
+                    let mut measured = InvocationControl::unbounded();
+                    assert_eq!(
+                        execute(&compiled, &input, "first", &mut measured).unwrap(),
+                        expected,
+                        "{expression} {focus}"
+                    );
+                    let used = measured.consumed(WorkDomain::XPathNodeVisit);
+                    assert!(used > 0);
+                    for limit in [used - 1, used] {
+                        let mut limits = WorkLimits::unbounded();
+                        limits.xpath_node_visits = limit;
+                        let result = execute(
+                            &compiled,
+                            &input,
+                            "limit",
+                            &mut InvocationControl::new(CancellationToken::new(), limits),
+                        );
+                        if limit == used {
+                            assert_eq!(result.unwrap(), expected);
+                        } else {
+                            assert!(result.unwrap_err().contains("FXCT0002"));
+                        }
+                    }
+                    let mut cancelled = InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+                    assert!(
+                        execute(&compiled, &input, "cancel", &mut cancelled)
+                            .unwrap_err()
+                            .contains("FXCT0001")
+                    );
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            &input,
+                            "reuse",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                }
+            }
+        }
+    }
+    excluded(&[
+        "ancestor-or-self::*[@v][2]/@v",
+        "ancestor::*[@v][1]/@v",
+        "ancestor-or-self::*[@v][1]/@other",
+        "ancestor-or-self::*[@p:v][1]/@p:v",
+        "(ancestor-or-self::*)[@v][1]/@v/x",
+    ]);
+}
+
+#[test]
+fn selected_b24_axis_attribute_last() {
+    let input=Document::from_parsed(parse_document("urn:b24-axis-last",b"<r v='root' xmlns:p='urn:p'> <a v='near'><b v='self'><p:c v='last'/><d p:v='wrong'/></b></a><z v='outside'/></r>",super::super::super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (axis, step, axis_last, whole) in [
+                ("descendant-or-self::*", "self", "", "last"),
+                ("ancestor-or-self::*", "root", "root", "self"),
+            ] {
+                for attribute in ["v", "missing"] {
+                    for (expression, value) in [
+                        (format!("{axis}/@{attribute}[last()]"), step),
+                        (format!("{axis}[last()]/@{attribute}"), axis_last),
+                        (format!("({axis}/@{attribute})[last()]"), whole),
+                        (format!("({axis})/@{attribute}[last()]"), step),
+                    ] {
+                        let xml = format!(
+                            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/a/b"><xsl:value-of select="{expression}"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                        );
+                        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                        let expected =
+                            format!("{}|b", if attribute == "missing" { "" } else { value });
+                        let mut measured = InvocationControl::unbounded();
+                        assert_eq!(
+                            execute(&compiled, &input, "last", &mut measured).unwrap(),
+                            expected,
+                            "{expression}"
+                        );
+                        let used = measured.consumed(WorkDomain::XPathNodeVisit);
+                        assert!(used > 0);
+                        for limit in [used - 1, used] {
+                            let mut limits = WorkLimits::unbounded();
+                            limits.xpath_node_visits = limit;
+                            let result = execute(
+                                &compiled,
+                                &input,
+                                "limit",
+                                &mut InvocationControl::new(CancellationToken::new(), limits),
+                            );
+                            if limit == used {
+                                assert_eq!(result.unwrap(), expected);
+                            } else {
+                                assert!(result.unwrap_err().contains("FXCT0002"));
+                            }
+                        }
+                        let mut cancelled = InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+                        assert!(
+                            execute(&compiled, &input, "cancel", &mut cancelled)
+                                .unwrap_err()
+                                .contains("FXCT0001")
+                        );
+                        assert_eq!(
+                            execute(
+                                &compiled,
+                                &input,
+                                "reuse",
+                                &mut InvocationControl::unbounded()
+                            )
+                            .unwrap(),
+                            expected
+                        );
+                    }
+                }
+            }
+        }
+    }
+    excluded(&[
+        "(ancestor::*|self::*|child::*)/@v[last()]",
+        "descendant-or-self::*/@v[1]",
+        "descendant-or-self::*/@p:v[last()]",
+        "descendant-or-self::*/@*[last()]",
+        "(descendant-or-self::*/@v)[last()]/x",
+    ]);
+}
+
+#[test]
+fn selected_b24_ancestor_self_union_attribute_last() {
+    let input = Document::from_parsed(
+        parse_document(
+            "urn:b24-union-attribute",
+            b"<r v='root'><a v='near'><b v='self'/><c xmlns:p='urn:p' p:v='wrong'/></a></r>",
+            super::super::super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (focus, last) in [("r/a/b", "self"), ("r/a/c", "near")] {
+                for attribute in ["v", "missing"] {
+                    for (expression, value) in [
+                        (
+                            format!("(ancestor::*|self::*)/@{attribute}[last()]"),
+                            "root",
+                        ),
+                        (
+                            format!("((ancestor::*|self::*)/@{attribute})[last()]"),
+                            last,
+                        ),
+                    ] {
+                        let xml = format!(
+                            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="{focus}"><xsl:value-of select="{expression}"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                        );
+                        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                        let expected = format!(
+                            "{}|{}",
+                            if attribute == "missing" { "" } else { value },
+                            focus.rsplit('/').next().unwrap()
+                        );
+                        let mut measured = InvocationControl::unbounded();
+                        assert_eq!(
+                            execute(&compiled, &input, "union", &mut measured).unwrap(),
+                            expected,
+                            "{expression}"
+                        );
+                        let used = measured.consumed(WorkDomain::XPathNodeVisit);
+                        assert!(used > 0);
+                        for limit in [used - 1, used] {
+                            let mut limits = WorkLimits::unbounded();
+                            limits.xpath_node_visits = limit;
+                            let result = execute(
+                                &compiled,
+                                &input,
+                                "limit",
+                                &mut InvocationControl::new(CancellationToken::new(), limits),
+                            );
+                            if limit == used {
+                                assert_eq!(result.unwrap(), expected);
+                            } else {
+                                assert!(result.unwrap_err().contains("FXCT0002"));
+                            }
+                        }
+                        let mut cancelled = InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+                        assert!(
+                            execute(&compiled, &input, "cancel", &mut cancelled)
+                                .unwrap_err()
+                                .contains("FXCT0001")
+                        );
+                        assert_eq!(
+                            execute(
+                                &compiled,
+                                &input,
+                                "reuse",
+                                &mut InvocationControl::unbounded()
+                            )
+                            .unwrap(),
+                            expected
+                        );
+                    }
+                }
+            }
+        }
+    }
+    excluded(&[
+        "(self::*|ancestor::*)/@v[last()]",
+        "(ancestor::*|self::*|child::*)/@v[last()]",
+        "(ancestor::*|self::*)/@v[1]",
+        "(ancestor::*|self::*)/@p:v[last()]",
+        "((ancestor::*|self::*)/@v)[last()]/x",
+    ]);
+}
+
+#[test]
+fn selected_b25_number_literal_position() {
+    let input = super::super::source_numbers::input(
+        "<r xmlns:p='urn:p'> <a>one</a><p:a>wrong</p:a><a>t<b>w</b>o</a><a>three</a></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let sheet = |expr: &str| {
+                format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{expr}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                )
+            };
+            for (expr, expected) in [
+                ("a[number('1')]", "one"),
+                ("a[number('2')]", "two"),
+                ("a[number(&quot;3&quot;)]", "three"),
+                ("a[number('1024')]", ""),
+            ] {
+                let compiled = selected(&[(PRINCIPAL, &sheet(expr))]).unwrap();
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "number-position",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+                if !expected.is_empty() {
+                    super::super::source_arithmetic::measured_controls(
+                        &compiled,
+                        &input,
+                        expected,
+                        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                    );
+                }
+            }
+            for excluded in [
+                "a[number('0')]",
+                "a[number('-1')]",
+                "a[number('1.5')]",
+                "a[number('NaN')]",
+                "a[number('1025')]",
+                "a[number($v)]",
+                "a[number('1')]/b",
+                "a[number('1')][1]",
+                "*[number('1')]",
+            ] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &sheet(excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}

@@ -175,7 +175,7 @@ fn selected_b19_document_kind_iteration() {
             if selection == "//comment()" {
                 for excluded in [
                     "//comment()[1]",
-                    "//processing-instruction('b')",
+                    "//processing-instruction('b')[1]",
                     ".//comment()",
                     "//text()",
                     "//node()",

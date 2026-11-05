@@ -810,3 +810,207 @@ fn selected_b16_integer_subtraction() {
         "kept"
     );
 }
+
+#[test]
+fn selected_b23_decimal_number_argument() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("number(1.75)", "1.75"),
+            ("number(-1.25)", "-1.25"),
+            ("number(-0.0)", "0"),
+            ("number(0001.250)", "1.25"),
+            ("number(9007199254740993.0)", "9007199254740992"),
+            ("number( 0.125 )", "0.125"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "decimal-number",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{version}: {expression}"
+            );
+            controls(expression);
+        }
+        for excluded in [
+            "number(.5)",
+            "number(1.)",
+            "number(+1.25)",
+            "number(1.25e0)",
+            "number(2147483648)",
+            "number(1.25+1)",
+            "number(number(1.25))",
+            "number(r/*)",
+        ] {
+            assert_eq!(
+                program(version, excluded).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+        let overflow = format!("number({}.0)", "9".repeat(400));
+        assert_eq!(
+            program(version, &overflow).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn selected_b24_number_literal_product_quotient() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("number(7 div 4)", "1.75"),
+            ("number(0.109375 * 16)", "1.75"),
+            ("number(4 div 10000)", "0.0004"),
+            ("number(0.0001 * 4)", "0.0004"),
+            ("number(-7 div 4)", "-1.75"),
+            ("number(7 div -4)", "-1.75"),
+            ("number(-0 * 7)", "0"),
+            ("number(9007199254740993 * 1)", "9007199254740992"),
+            ("number(0.5 * 2)", "1"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression)
+                        .unwrap_or_else(|error| panic!("{expression}: {error:?}")),
+                    &source(),
+                    "literal-number-arithmetic",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+            controls(expression);
+        }
+        for expression in [
+            "number(.5 * 2)",
+            "number(1 div 0)",
+            "number(1 div 3)",
+            "number(1+2)",
+            "number(5 mod 2)",
+            "number(2 * 3 * 4)",
+            "number((2 * 3))",
+            "number(r * 2)",
+            "number($v * 2)",
+            "number(number(2) * 3)",
+            "number(1e2 * 2)",
+            "number('2' * 3)",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b24_constant_number_arithmetic_equality() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("(number(1.75) = (7 div 4))", "true"),
+            ("(number(1.75) = (0.109375 * 16))", "true"),
+            ("(number(2) = (7 div 4))", "false"),
+            ("(number(-1.75) = (-7 div 4))", "true"),
+            ("(number(-0) = (0 * 4))", "true"),
+            (
+                "(number(9007199254740993) = (9007199254740992 * 1))",
+                "true",
+            ),
+            ("(number(0.0004) = (4 div 10000))", "true"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "constant-number-equality",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+            controls(expression);
+        }
+        for expression in [
+            "(number(r/k) = (7 div 4))",
+            "(number($v) = (7 div 4))",
+            "(number(1) != (7 div 4))",
+            "(number(1) = (r div 4))",
+            "(number(1) = (7 div 0))",
+            "(number(1) = (1 div 3))",
+            "(number(1) = (2 + 3))",
+            "(number(1) = (2 * 3 * 4))",
+            "((number(1) = (2 * 3)))",
+            "((2 * 3) = number(6))",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b24_constant_modulo_conjunction() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            (
+                "(5 mod 2 = 1) and (5 mod -2 = 1) and (-5 mod 2 = -1) and (-5 mod -2 = -1)",
+                "true",
+            ),
+            ("(5 mod 2 = 0) and (5 mod -2 = 1)", "false"),
+            ("(5 mod 2 = 1) and (-5 mod 2 = 1)", "false"),
+            (
+                "(-2147483648 mod -1 = 0) and (2147483647 mod 2 = 1)",
+                "true",
+            ),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "modulo-conjunction",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+            controls(expression);
+        }
+        let boundary = vec!["(5 mod 2 = 1)"; 16].join(" and ");
+        assert_eq!(
+            execute(
+                &program(version, &boundary).unwrap(),
+                &source(),
+                "boundary",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            "true"
+        );
+        for excluded in [
+            vec!["(5 mod 2 = 1)"; 17].join(" and "),
+            "(5 mod 0 = 0) and (5 mod 2 = 1)".to_owned(),
+            "(5.5 mod 2 = 1) and (5 mod 2 = 1)".to_owned(),
+            "(2147483648 mod 2 = 0) and (5 mod 2 = 1)".to_owned(),
+            "(r mod 2 = 1) and (5 mod 2 = 1)".to_owned(),
+            "(5 mod 2 = 1) or (5 mod 2 = 1)".to_owned(),
+            "(5 mod 2 != 1) and (5 mod 2 = 1)".to_owned(),
+            "((5 mod 2 = 1)) and (5 mod 2 = 1)".to_owned(),
+            "(5 div 2 = 1) and (5 mod 2 = 1)".to_owned(),
+        ] {
+            assert_eq!(
+                program(version, &excluded).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}

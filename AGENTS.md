@@ -208,7 +208,8 @@ reported outside the approved denominator until maintainer disposition; do not
 proceed through known defects or promote with unresolved provisional blockers.
 Review after three semantic tranches by default (not chat turns/commits), or
 at the ADR's earlier triggers. The processor-edition-profile post-promotion
-campaign has a maintainer-approved ten-slice interval from B12; carry its live
+campaign has a maintainer-approved thirty-slice interval from B24 (2026-11-04),
+replacing the ten-slice interval used from B12 through B23; carry its live
 register across sessions and retain all early-stop rules. Unsupported features
 can remain explicit; existing accepted
 gates cannot be waived. Do not retrofit historical campaigns during this pilot.

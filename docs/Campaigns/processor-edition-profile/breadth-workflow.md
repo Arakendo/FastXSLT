@@ -27,6 +27,12 @@ after every three slices. ADR-0026 section 6 expressly permits a different
 finite interval with maintainer approval and a recorded reason; the ADR is
 unchanged. All early-stop, per-slice verification and promotion rules remain.
 
+On 2026-11-04 the maintainer accepted B23 and authorized **thirty semantic
+slices per batch**, starting with B24, to allow longer autonomous ordinary
+breadth work. ADR-0026 section6 permits this explicit finite interval; no ADR
+change is needed. All per-slice gates and earlier review triggers remain.
+Historical ten-slice batches retain their original denominators.
+
 Proceed autonomously with a routine slice only when all conditions hold:
 
 - It stays within accepted ADRs and existing semantic ownership.
@@ -76,7 +82,7 @@ avoid a blocker. An exclusion or unknown result earns no exact-output credit.
 
 ## Batch persistence and early stops
 
-Work in batches of **at most ten completed semantic breadth slices**. A slice
+Work in batches of **at most thirty completed semantic breadth slices**. A slice
 is one semantic objective with its verification and replay—not a chat turn,
 commit, test, process invocation or agent session. The register below is the
 single authoritative post-promotion counter. Read it on resume; update it before
@@ -95,7 +101,7 @@ Stop and return to the maintainer immediately if:
 - public/default/supported-profile/promotion behavior would change;
 - two consecutive slices gain no corpus cases and close no named risk or blocker;
   carry this streak across batches and handoffs rather than resetting it silently;
-- ten semantic slices have completed in the current batch.
+- thirty semantic slices have completed in the current batch.
 
 An interrupted or blocked slice remains visible and does not count as completed.
 Record provisional blockers with witnesses, affected owner and why work must
@@ -105,7 +111,7 @@ worked around by quietly choosing a new case.
 
 ## Review report
 
-At the ten-slice boundary (or earlier trigger), stop before starting another
+At the thirty-slice boundary (or earlier trigger), stop before starting another
 slice and request maintainer review. Report:
 
 - selected-profile exact movement from batch start to end, per-slice and net;
@@ -121,7 +127,577 @@ defer or abandon may govern further breadth; a promotion or public change still
 requires its separate accepted gates and explicit decision. Routine breadth does
 not itself create a new promotion decision.
 
-## Live batch register
+## Live B24 register
+
+Maintainer approved B23 and the30-slice interval on2026-11-04. B23 remains
+uncommitted; last commit5b73d4a1. Completed **30/30**; C01/C02/C03 closed; awaiting batch review.
+Start selected **953/3173**; current **986/3173**, ordinary **2504/3173**. C01/C02/C03 closed; no open blocker.
+B23's final no-gain slice closed a named blocker; no unproductive-slice streak.
+[Progress](evidence/b24-progress-2026-11-04.md).
+
+B24-S1 scope before implementation: latest full replay refuses axes15 at
+for-each descendant-or-self::*, position73 at ancestor-or-self::* and position74
+at following::*. Admit exactly these three element-wildcard axis selectors for
+iteration through shared selection/body execution. Pin document order versus
+axis proximity, self/descendant/ancestor exclusions, namespaced elements, focus
+restoration, whitespace views, limits/cancellation/reuse and declared versions.
+Exclude predicates, named tests, compound paths, attributes/namespaces, sorting
+and other instructions. Stop after focused and repository/WASM gates and both
+conserved3173 replays; reassess the next unchanged frontier.
+
+B24-S1 complete: no exact/counter movement; axes15 advances to variable ename,
+position73/74 to count(./*)=0 condition. Named axis blockers closed; no new
+refusal identities. Ordinary byte-identical. Focused205, full gates/WASM pass.
+
+B24-S2 preimplementation scope: latest namespace29 refuses namespace-uri(),
+and its unchanged body also needs local-name(). Admit exactly those zero-argument
+context functions through shared value semantics. Pin document/element/text/
+comment/PI/attribute results, namespace versus local name, declared versions,
+focus restoration, budgets/cancellation/reuse. Exclude new path arguments,
+namespace-node selectors, context ownership changes and other value grammar.
+Stop after focused, repository/WASM and both3173 replays. Start953/2504.
+
+B24-S2 complete: namespace29 exact (+1); selected954, ordinary2504 byte-identical.
+Focused206, full gates/WASM pass. No new/changed remaining refusal witnesses.
+
+Preimplementation capability check: S2 replay retains four direct modulo
+refusals math79-82. Before any admission, probe ordinary legacy source modulo
+with integral signs/first-node controls, fractional operands, zero divisor and
+binary64 rounding at2^53. Compare dynamic source behavior with the already
+supported constant remainder reference. This is diagnosis only: no admission,
+runtime change, artifact policy change or grammar expansion. Preserve a red
+manual probe if the reference fails; return for maintainer review on a shared
+correctness/capability boundary. It does not count as a completed breadth slice.
+
+B24-C01 confirmed: ordinary legacy source modulo returns1 instead of0 for
+9007199254740993 modulo2; the constant lane returns0. Fractional/zero-divisor
+modulo remains Unsupported. No admission/runtime change. Manual red oracle
+preserved. [Review](evidence/b24-c01-modulo-review-2026-11-04.md).
+Stop at2/30 under correctness trigger;30-slice interval and R0 remain unchanged.
+Final checkpoint: normal2525 tests/106ignored and gates/WASM pass; both reports
+unchanged from S2. Manual oracle remains deliberately red; see linked review.
+
+Maintainer approved the bounded B24-C01 repair on2026-11-04. Repair scope:
+select the existing private binary64 payload for legacy expressions containing
+division or modulo, preserving one charged traversal and whole-expression mode.
+Retain modern exact behavior, variable admission, existing ownership and all
+controls. Convert the red oracle to a passing regression; add attribute,
+extreme-value, composition and modern tests. No selected modulo admission in
+this repair. Close only after all gates/WASM and both full conserved replays.
+Counter remains2/30; ordinary breadth resumes after verified closure.
+
+B24-C01 repair closed:2528 tests/105ignored, all gates/WASM, both reports
+byte-identical954/2504. [Closure](evidence/b24-c01-repair-2026-11-04.md).
+No slice count reset; ordinary breadth resumes.
+
+B24-S3 preimplementation scope: unchanged math79/80 refuse n1 mod n2 / div mod
+mod. Admit exactly two ASCII named-child operands with mod through repaired
+shared arithmetic. Pin first-node numeric conversion, signs, fractional/zero/
+NaN and large rounding, versions1/2/3, limits/cancel/reuse. Exclude attribute,
+mixed, literal, variable, qualified operands, parentheses, unary and chained
+arithmetic. Stop after focused/full gates/WASM and both3173 replays. Start954/2504.
+
+B24-S3 complete: math79/80 exact (+2), selected956; ordinary2504 byte-identical.
+Focused209, all gates/WASM pass; no new/changed remaining refusal witnesses.
+
+B24-S4 preimplementation scope: S3 retains math81/82 at child/@attribute mod
+child/@attribute. Admit exactly those two unqualified ASCII child/attribute
+operands using shared selection and repaired arithmetic. Pin first existing
+attribute, qualified-name isolation, signs, decimals, zero/NaN, large rounding,
+versions1/2/3, budget/cancel/reuse. Exclude mixed operands, wildcards, qualified
+names, variables, literals, parentheses and chained operators. Stop after full
+focused/repository/WASM and both3173 replays. Start956/2504.
+
+B24-S4 complete: math81/82 exact (+2), selected958; ordinary2504 byte-identical.
+Focused210, all gates/WASM pass; no new/changed remaining refusal witnesses.
+
+Preimplementation preservation audit: C01 deliberately retained exact arithmetic
+for legacy expressions without division/modulo. Inspect already-admitted child
+addition/subtraction/multiplication at2^53 and decimal rounding against the
+existing constant lane, through ordinary and selected entries. This tests a
+concrete numerical-domain risk, not new grammar or a new breadth slice. Keep
+all admission/runtime code unchanged; preserve a manual red oracle and stop
+if successful wrong results occur. Counter remains4/30, no S5 implementation.
+
+B24-C02 confirmed: four precision witnesses fail through ordinary and selected
+entries (eight wrong successful results). Existing legacy constant controls pass.
+No +,-,* admission or runtime changes made; source exact branch retained by C01
+needs one coherent legacy numeric-domain repair. [Review](evidence/b24-c02-legacy-arithmetic-review-2026-11-04.md).
+Stop at4/30; no S5, no counter reset, no new AR/ADR or promotion.
+Final normal2530 tests/106ignored, full gates/WASM and both conserved reports
+pass unchanged958/2504. Explicit C02 oracle remains red; normal gates do not
+resolve it. No active verification; maintainer disposition required.
+
+Maintainer approved C02 on2026-11-04. Before implementation: use one legacy
+binary64 mode throughout the already-admitted shared numeric AST; modern exact
+mode remains. Remove the now-unnecessary operator-presence scan, preserving
+charges for actual traversal/operand/operation work. Keep variable lexical
+bounds, grammar, admission, authority and ownership unchanged. Turn the red
+precision oracle into normal regressions, add attribute/extreme/composition/
+modern/control coverage; run all gates/WASM and both full replays. Counter4/30;
+no ordinary breadth until verified closure, no separate repair-slice credit.
+
+C02 repair closed:2534 tests/105ignored, full gates/WASM and both reports
+byte-identical958/2504. [Closure](evidence/b24-c02-repair-2026-11-04.md).
+
+B24-S5 preimplementation scope: fresh repair replay retains position73/74 at
+when test=count(./*)=0. Admit an equality leaf count(./*)=unsigned u32 through
+existing conditional Boolean compilation, with existing combinators unchanged.
+Pin zero/nonzero child-element counts, non-element exclusion, namespaces,
+if/choose, short-circuit/untaken branches, declared versions, controls/reuse.
+Exclude other count paths, reversed/relational/negative/fractional comparisons,
+variables, new combinators or body grammar. Stop after focused, repository/WASM
+and both3173 replays. Start958/2504; no new arithmetic scope.
+
+B24-S5 complete:958->961 (+3), position37/73/74 exact. No other counter
+movement beyond +3 initialization/success and -3 initialization failures.
+Ordinary byte-identical; no new/changed remaining refusal. All gates/WASM pass.
+
+B24-S6 preimplementation scope: unchanged position80 and position83#1/#2
+refuse //section/title. Admit exactly root-descendant ASCII named element
+followed by one named child for for-each, using shared selector execution.
+Pin root-relative behavior from nested focus, direct children versus deeper
+nodes, namespaces, document order, focus size/restoration, empty selection,
+whitespace views, versions and controls/reuse. Exclude extra steps, predicates,
+qualified names, wildcard composition, other axes and body widening. Stop at
+focused/full gates/WASM and both3173 replays. Later fixture union/ancestor
+expressions stay guarded; no exact gain presumed. Start961/2504.
+
+S6 complete:961->962 (+1), Microsoft ConflictResolution77784 exact.
+Four newly initialized/executed cases: one exact, Import84615 existing baseline
+whitespace mismatch, ConflictResolution77782/77783 existing host-parser-policy
+exclusions. Include77513 advances to semantic invalid unknown instruction and
+adds one expected-error credit, separately from exact. position80/83 and
+Import84614 advance to later guarded bodies. No lost exact cases/new refusal
+identities. Import84615 comparison trace is identical to ordinary, not a path
+regression; original expectations unchanged. All gates/WASM pass; ordinary
+report byte-identical2504. Focused214, one manual probe ignored.
+
+B24-S7 preimplementation scope: unchanged position75 refuses a/*[last()].
+Its six value selectors form one terminal-last family: ASCII named child plus
+*, child::*, descendant::*, child::node(), child::text(), or child::comment(),
+with exactly [last()]. Admit only these forms through shared XPath. Pin per-parent
+predicate context versus whole sequence, first-node conversion, descendant versus
+child, mixed nodes, namespace isolation, whitespace visibility, empty selection,
+versions, focus restoration and controls/reuse. Exclude named terminal tests,
+PI/attribute/namespace axes, other predicates, extra steps and instruction
+admissions. Stop after focused/full gates/WASM and both3173 replays. Start962/2504.
+
+B24-S7 complete:962->963 (+1), position75 exact; initialized/success +1,
+initialization failure -1, all other counters unchanged. No new/changed remaining
+refusals; ordinary byte-identical. Focused215, full gates/WASM pass.
+
+B24-S8 preimplementation scope: S7 still refuses position81 at
+count(/doc/alpha[last()]/h). Admit count over exactly three absolute ASCII named
+child steps with [last()] on the middle step. Shared path/count owns evaluation.
+Pin filtered last among namespaced siblings, root-relative nested focus, direct
+final children, empty paths, whitespace views, versions, limits/cancel/reuse.
+Exclude other step counts, relative paths, other predicates, qualified/wildcard
+names and variable/other expression admission. Stop after focused/full gates,
+WASM and both3173 replays. Start963/2504.
+
+B24-S8 complete:963->964 (+1), position81 exact. Initialized/success +1,
+initialization failure -1, no other counter/refusal changes. Ordinary byte-identical.
+Focused216, all gates/WASM pass.
+
+B24-S9 preimplementation scope: S8 retains axes125/126/128 at
+//inner/preceding::node() and axes127 at //inner/following::node(). Admit only
+root-descendant ASCII named element followed by either mixed-node axis for
+for-each. Shared selector retains ordering/dedup and effective relationships.
+Pin overlapping selections, document order/context size, ancestor/descendant
+exclusions, attribute/namespace exclusion, text/comment/PI/element values,
+root-relative nested focus, empty selection, whitespace views, versions and
+controls/reuse. Exclude predicates, named/wildcard final tests, other axes,
+qualified initial names, extra steps and body expansion. Stop after focused/
+repository/WASM gates and both3173 replays. Start964/2504.
+
+B24-S9 complete:964->968 (+4), axes125/126/127/128 exact. Initialized/
+success +4, initialization failure -4, all other counters unchanged. No new or
+changed remaining refusals. Ordinary byte-identical2504. Focused217/1ignored,
+workspace2539/105ignored, all repository/WASM gates pass. C01/C02 closed.
+
+Checkpoint at9/30, not a maintainer review boundary. No active slice or process;
+continuation remains authorized to30/30 or an earlier trigger. Fresh frontier
+includes copy52 //processing-instruction('b-pi') and expression06
+//para[lang('en')]; rank and declare the next narrow scope before editing.
+Do not extend construction, namespace ownership, keys or variables merely
+because other axis cases now expose them. No new architecture/default/public
+behavior or profile claim. B23/B24 remain uncommitted.
+
+B24-S10 preimplementation scope: unchanged copy52 refuses iteration over
+//processing-instruction('b-pi'). Admit exactly root-descendant PI tests with
+one quoted ASCII NCName target (either quote style) for for-each. Shared XPath
+owns selection. Pin document-level/nested PIs, case sensitivity, order/focus size,
+root-relative nested focus, empty result, views, versions and controls/reuse.
+Exclude other instructions, composed paths, predicates, variables and expanded
+name grammar. Stop after focused/full gates/WASM and both3173 replays. Start968/2504.
+
+B24-S10 complete: no counter movement; copy52 advances past named PI
+iteration to guarded copy. No new refusal identities; ordinary byte-identical.
+Focused218 and repository/WASM pass. Named blocker closed, no unproductive streak.
+
+B24-S11 preimplementation scope: S10 retains copy24 and copy53 at
+./processing-instruction('a-pi') and //processing-instruction('b-pi') copy-of.
+Admit exactly named PI copy for these relative-child/root-descendant origins,
+with quoted ASCII NCName target. Reuse shared copying/result ownership and
+selected legacy recovery. Pin origin/order, target case, nested PIs, empty
+selection, quote styles, views, versions, node/text budgets, cancellation/reuse.
+Exclude untargeted PI, composed paths, predicates, other node kinds and any
+ownership/construction changes. Stop after full gates/WASM and both3173 replays.
+Start968/2504; copy24's later untargeted PI stays guarded.
+
+B24-S11 complete:968->969 (+1), copy53 exact; copy24 advances to untargeted
+child PI copy. Initialized/success +1, initialization failures -1; no other
+counter changes/new refusals. Ordinary byte-identical. Focused219, all gates/WASM pass.
+
+B24-S12 preimplementation scope: S11 advances unchanged copy24 to
+./processing-instruction() copy-of. Admit exactly this direct-child all-target
+PI selector via shared copy semantics. Extend the existing controlled PI-copy
+matrix with differently cased targets, no nested/document-level leakage, views,
+versions and exact/one-less traversal/result-node/copied-byte budgets and reuse.
+Exclude root-descendant untargeted PI, predicates, composed paths, bare syntax,
+other node kinds and ownership changes. Stop after full gates/WASM and both
+3173 replays. Start969/2504.
+
+B24-S12 complete:969->970 (+1), copy24 exact. Initialized/success +1,
+initialization failure -1; no other counter/refusal changes. Ordinary byte-identical.
+Focused219, all gates/WASM pass.
+
+B24-S13 preimplementation scope: latest expression06 refuses for-each
+//para[lang('en')]. Admit root-descendant ASCII named element with exactly one
+existing literal lang() predicate via shared selection. Pin inherited language,
+case/subtag matching, overrides/empty reset, namespaced element exclusion,
+root-relative nested focus, selected positions/size, empty results, views,
+versions and controls/reuse. Exclude variable/dynamic lang arguments, combined
+predicates, qualified/wildcard names, extra steps and body/value expansion.
+Stop after full gates/WASM and both3173 replays. Start970/2504; later fixture
+ancestor-language value and comparison remain independently guarded.
+
+B24-S13 complete: no counter movement; expression06 advances from language
+iteration to ancestor-language value. No new refusal identities; ordinary
+byte-identical. Focused220, all gates/WASM pass. Named blocker closed.
+
+B24-S14 preimplementation scope: S13 advances expression06 to
+ancestor-or-self::*[@xml:lang]/@xml:lang value-of. Admit this canonical XML
+language-metadata path through shared XPath/legacy first-node conversion.
+Pin document-order first ancestor versus nearest/self, empty declaration versus
+absence, namespace identity, focus restoration, views, versions and traversal/
+string-value budgets, cancellation/reuse. Exclude general attribute predicates,
+other names/axes, nearest-node predicates, construction and owner changes.
+Stop after full gates/WASM and both3173 replays. Start970/2504; later conditional
+remains guarded. Existing shared XPath test pins both ancestor attribute nodes.
+
+
+S14 inspection correction: the fixture's position()!=last() condition is already
+admitted by focus_equality. Earlier scope notes overstated its guarded status;
+no conditional change is needed or authorized in S14. This does not widen S14.
+
+B24-S14 complete:970->971 (+1), expression06 exact. Initialized/success +1,
+initialization failure -1; no other counter changes or new/changed remaining
+refusals. Ordinary byte-identical2504. Focused221/1ignored, workspace2543/
+105ignored; all repository/WASM gates pass.
+
+Checkpoint14/30, no active slice/process or open blocker. This is not a review
+boundary: continuation remains authorized to30/30 or an earlier trigger.
+S10-S14 moved selected968->971 (+3), closing named PI iteration/copy and
+language-filter integration blockers. Current fresh frontier includes copy52
+at shallow copy and copy54 at composed PI iteration. Re-rank before S15; do not
+infer permission for construction/ownership changes from the copying family.
+Matched integration1959 lines warrants decomposition review before substantial
+further growth under ADR-0004; no runtime ownership moved in these slices.
+R0/default/public behavior unchanged. B23/B24 remain uncommitted.
+
+B24-S15 preimplementation scope: fresh S14 ranking retains math87 at
+n0 div n1 div n2 div n3, with unchanged later chains of five/six operands.
+Admit 3-16 ASCII named-child operands joined only by div under shared legacy
+binary64 arithmetic. Pin left associativity, first-node conversion, operator-like
+names, rounding, zero/sign/NaN, versions and exact/one-less controls/reuse.
+Exclude literals, attributes, unary/parentheses, mixed operators and >16 operands.
+No runtime/domain change. Stop after focused/full gates/WASM and both3173
+replays. Start971/2504. C01/C02 repairs remain closed.
+
+B24-S15 complete:971->973 (+2), math87 and Microsoft RepeatedUseOfDivOperator
+exact. Initialized/success +2, initialization failure -2; no other counters or
+remaining refusals changed. Ordinary byte-identical. Focused222, all gates/WASM pass.
+
+B24-S16 preimplementation scope: S15 retains math88 at a parenthesized
+six-child product followed by four child divisions. Admit one parenthesized
+product of >=3 ASCII child names followed by >=1 div child, <=16 total operands
+and4096 expression bytes. Shared parser/evaluator preserves grouping, associativity,
+binary64 conversion and controls. Pin signs/zero/NaN/rounding, operator-like
+names, maximal count, versions and budgets/cancel/reuse. Exclude other nesting,
+operators, unary, literals, attributes and variable operands. No evaluator/domain
+change. Stop after focused/full gates/WASM and both3173 replays. Start973/2504.
+
+B24-S16 complete:973->974 (+1), math88 exact. Initialized/success +1,
+initialization failure -1; no other counter/refusal changes. Ordinary byte-identical.
+Focused223, all gates/WASM pass.
+
+B24-S17 preimplementation scope: S16 retains both axes116 records at
+name(/descendant-or-self::north). The unchanged body covers the same bounded
+family: name() over1-3 explicit forward steps (self, child, descendant,
+descendant-or-self), ASCII NCName or node() tests, relative or single-rooted.
+Admit only that family using shared path/name semantics. Pin root/context origins,
+self inclusion, composed/convergent paths, mixed-node first result in document
+order, effective whitespace, empty/name-namespace exclusion, versions and
+controls/reuse. Exclude // abbreviation, predicates, reverse axes, attributes,
+namespace nodes, wildcards/qualified names, >3 steps and other name functions.
+Stop after full gates/WASM and both3173 replays. Start974/2504.
+
+B24-S17 complete: both axes116 records now execute, with zero exact gain.
+Selected974/3173; initialized/success +2, initialization failure -2, mismatches
+3->5. Both traces prove all46 selector rows agree; the only element-content
+difference is the initial comment-separated whitespace removed by strict-1.0
+preprocessing (ADR-0023). Ordinary element content matches the archive and the
+full ordinary report remains byte-identical2504. No comparator/expectation change
+or credit for diagnostic normalization. Named admission blocker closed, no new
+unexplained regression or provisional blocker. Focused225/1ignored, workspace
+2547/105ignored, all repository/WASM gates pass.
+
+Checkpoint17/30, no active slice/process. Continuation remains authorized to30/30
+or an earlier trigger; this is not a maintainer review boundary. S15-S17 moved
+selected971->974 (+3), ordinary2504 unchanged. Re-rank before S18; axes122's
+axis/attribute count is a possible bounded read-only candidate, not declared
+scope. Do not open its neighboring predicate/union grammar by implication.
+R0/default/public behavior unchanged. B23/B24 remain uncommitted.
+
+B24-S18 preimplementation scope: fresh S17 ranking retains axes14 at
+ancestor-or-self::*[@att1][1]/@att1; the unchanged second value groups the axis
+before the same predicates. Admit exactly these two forms with matching ASCII
+NCName attribute filter/result: ancestor-or-self::*[@name][1]/@name and
+(ancestor-or-self::*)[@name][1]/@name. Shared XPath owns proximity versus
+document-order filtering. Pin self/nearest/outermost, absent/empty attributes,
+namespace exclusion, focus preservation, whitespace views, versions and controls.
+Exclude other axes, indices, attribute names differing between filter/result,
+qualified names, unions, extra steps and ownership/construction changes.
+Stop after focused/full gates/WASM and both3173 replays. Start974/2504.
+
+B24-S18 complete:974->975 (+1), axes14 exact. Initialized/success +1,
+initialization failure -1; other counters/refusals unchanged. Ordinary byte-identical.
+Focused226 and all gates/WASM pass.
+
+B24-S19 preimplementation scope: S18 still refuses axes122 at
+count(descendant-or-self::*/@att1); its unchanged body also uses ancestor-or-self.
+Admit count over exactly either wildcard element axis then one unqualified ASCII
+named attribute. Shared count/path execution owns cardinality and navigation.
+Pin document/element contexts, self inclusion, ancestors versus descendants,
+missing attributes, qualified-attribute exclusion, views, versions and controls.
+Exclude predicates, grouping/unions, other axes, qualified/wildcard attributes,
+additional steps and other value expressions. Stop after full gates/WASM and
+both3173 replays. Start975/2504; later positional paths remain guarded.
+
+B24-S19 complete: no counter movement; axes122 advances from axis count
+to attribute-step last predicate. No new refusals; ordinary byte-identical.
+Focused227, all gates/WASM pass. Named count blocker closed.
+
+B24-S20 preimplementation scope: S19 advances axes122 to
+descendant-or-self::*/@att1[last()]. Admit named ASCII attribute values with
+[last()] on the attribute step, the element axis, or the whole grouped path;
+also permit grouping just the axis before the attribute-step predicate. Axes
+are only descendant-or-self::* and ancestor-or-self::*. Shared path semantics
+retain reverse proximity and document-order first-node conversion. Pin missing
+attribute on last element versus last existing attribute, ancestor direction,
+self, namespace isolation, views, versions and controls/reuse. Exclude unions,
+other indices/axes, qualified/wildcard attributes and extra steps. Stop after
+full gates/WASM and both3173 replays. Start975/2504; union forms stay guarded.
+
+B24-S20 complete: no counters change; axes122 advances to two-branch union.
+No new refusals; ordinary byte-identical. Focused228, all gates/WASM pass.
+Named positional blocker closed; no unproductive-slice streak.
+
+B24-S21 preimplementation scope: S20 advances axes122 to
+(ancestor::*|self::*)/@att1[last()], followed by the whole-path grouped form.
+Admit exactly that two-branch element union with ASCII named attribute and
+[last()] either on the attribute step or the whole grouped sequence. Shared
+union/path/value execution retains identity/order, charging and ownership.
+Pin ancestor/self union, first versus last existing attribute, absent/self-missing
+attributes, namespace exclusion, views, versions and controls/reuse. Exclude
+arbitrary/reordered/extra branches, other axes/tests, indices, qualified names,
+extra steps and ownership changes. Ordinary axes122 trace executes these forms;
+its archived whitespace discrepancy is not permission to change expectations.
+Stop after full gates/WASM and both3173 replays. Start975/2504.
+
+<a id="live-b23-register"></a>
+
+## Preserved B23 register
+
+Accepted for continuation2026-11-04; original10/10 review follows.
+
+
+Maintainer authorized B23 on 2026-11-03 after B22 review and requested commit.
+B22 is committed as `5b73d4a1`; its 10/10 history remains below.
+Completed: **10/10**. Active: **none; stopped for maintainer review**. Current selected **953/3,173 (+18)**;
+starting selected **935/3,173**;
+ordinary **2,504/3,173**. No-gain streak 0; C01/C02/C03 closed; no open blocker.
+
+B23-S1 preimplementation scope: unchanged `Lotus/node_node02#1`, `node09`,
+`node10` and `namespace29` refuse `./comment()` or
+`./processing-instruction()` in apply-templates. Admit precisely those two
+relative child selectors using shared XPath/dispatch. Exclude predicates,
+targeted PI tests, descendant paths, other composed selectors and new matching
+semantics. Pin child-only scope, order, mode/focus restoration, empty root and
+attribute contexts, versions 1/2/3, cancellation, exact/one-less node budget,
+reuse and adjacent refusals. Stop after focused tests, repository/WASM gates,
+and both conserved replays. Fresh ranking: template217, value-of199,
+variable168, apply-templates148, output118, for-each113.
+
+B23-S1 complete: +2 exact (node09/node10); node02/namespace29 advance to
+later guards. Both full replays and all repository/WASM gates pass; baseline
+byte-identical. No unexplained regression. [Progress](evidence/b23-progress-2026-11-03.md).
+
+B23-S2 preimplementation scope: current axes108/110/112 refuse
+`@*/following::comment()`, `@*/following::processing-instruction()` and
+`@*/following::text()`. Admit exactly those selectors through shared XPath and
+dispatch. Pin owner children included for attribute-origin following, ordering,
+dedup across multiple attributes, namespace declarations not attributes,
+empty/root/attribute focus, versions 1/2/3, exact/one-less visits, cancellation
+and reuse. Exclude preceding node kinds, targeted PI tests, predicates, node()
+and further path steps. Stop after all gates/WASM and both conserved replays.
+
+B23-S2 complete: axes108/110/112 exact, +3; selected940, ordinary2504
+byte-identical. No new/changed refusal witnesses; all gates/WASM pass.
+
+B23-S3 preimplementation scope: fresh replay retains position72/73/74/78/79
+and Microsoft Miscellaneous_TestOfPrecedingAxis at `.//f` / `.//center`.
+Admit `.//` followed by one ASCII NCName in apply-templates. Shared XPath owns
+relative descendant selection. Pin exclusion of the context element, locality
+versus rooted selection, namespaces, order/position/size, modes, empty attribute
+focus, controls/reuse and versions1/2/3. Exclude wildcards, qualified tests,
+predicates, additional steps and other instruction guards. Stop after full
+verification/WASM and both conserved replays; classify later guards separately.
+
+B23-S3 complete: zero exact movement; six named cases advance to independent
+value/variable/iteration guards. Counters unchanged at940 selected/2504 ordinary.
+Shared selector blocker closed, all gates/WASM pass. No adjacent widening.
+
+B23-S4 preimplementation scope: unchanged position60-64 refuse named child
+iteration with a single position() comparison against an unsigned u32 literal.
+Admit ASCII-child[position() OP unsigned-u32], OP =, !=, <, <=, >, >=, with
+predicate whitespace, through shared parse/evaluation. Exclude reversed operands,
+last(), arithmetic, negative/fractional/overflow constants, wildcard/qualified
+names, multiple predicates and other instructions. Pin filtered focus size/order,
+outer-focus restoration, namespace exclusion, empty results, versions1/2/3,
+visit limits, cancellation/reuse. Stop after gates/WASM and both full replays.
+
+B23-S4 complete: position60-64 exact, +5; selected945, ordinary2504
+byte-identical. All gates/WASM pass, no new/changed remaining refusal witnesses.
+
+B23-S5 preimplementation scope: fresh replay retains position66 at `a[0]`.
+Admit ASCII named-child iteration with one unsigned u32 numeric predicate using
+existing child_position eligibility and shared XPath. Keep existing position()
+equality admission; exclude wildcard/text/qualified names, arithmetic,
+negative/fractional/overflow values, last(), second predicates and path tails.
+Pin 0/first/middle/last/out-of-range positions, namespace filtering, filtered
+position/size, outer focus, control budgets, cancellation/reuse, versions1/2/3.
+Stop after all gates/WASM and both full replays.
+
+B23-S5 complete: position66 exact, +1; selected946, ordinary2504
+byte-identical. All gates/WASM pass; no new/changed remaining refusal witnesses.
+Checkpoint at5/10, not a maintainer-review boundary. No open blocker, no-gain
+streak0, no unfinished slice. Existing authorization permits S6-S10 after fresh
+scope declarations; no approval request is needed. Latest frontier counts:
+template217, value-of201, variable171, apply-templates135, output118,
+for-each109. Re-rank concrete reusable guards; do not infer capability from counts.
+
+B23-S6 preimplementation scope: latest unchanged position68/69 iteration and
+position77 dispatch refuse `keyword[@tag='ticker']`. Admit one ASCII named
+child filtered by equality of one ASCII unqualified attribute and one complete
+XPath1 quoted literal in for-each/apply-templates. Reuse shared XPath and body
+lowering. Exclude inequality, qualified/wildcard tests, compound predicates,
+variables, extra steps, targeted matching changes and constructors. Pin missing
+versus empty attributes, namespaces, both quote styles/Unicode, filtered
+position/size, dispatch modes, focus restoration, versions1/2/3, exact/one-less
+visits, cancellation/reuse and adjacent guards. Stop after focused/full gates,
+WASM and both conserved3173 replays. Start946/2504.
+
+B23-S6 complete: position68/77 exact (+2); position69 reaches a later guard.
+Selected948, ordinary2504 byte-identical; all gates/WASM pass, no new failures.
+
+B23-S7 preimplementation scope: unchanged math71/72 refuse `n1 div n2` and
+`div div mod`. Admit division between exactly two ASCII named child operands,
+using shared binary path parsing and legacy numeric evaluation. Exclude modulo,
+attribute/mixed operands, variables, constants, unary syntax, parentheses and
+compound arithmetic. Pin first-node conversion, keyword names, missing/invalid
+values, XML whitespace versus NBSP, division by zero, signs and negative zero,
+versions1/2/3, both operation/visit budgets, cancellation/reuse. Replace the old
+child-division refusal test with these positive controls; retain adjacent guards.
+Stop after focused/full gates, WASM and both conserved replays. Start948/2504.
+
+B23-S7 stopped before completion: shared binary arithmetic explicitly rejects
+zero divisors (FXRT1022); selected admission withdrawn and prior refusal restored.
+B23-C01 requires review before shared numeric runtime expansion. Six completed
+slices remain at948/2504; S7 does not count. No S8 started. R0 remains9/9.
+An ignored ordinary-legacy preflight retains the review witness; it is not a
+passing conformance test. See [B23-C01](evidence/b23-c01-division-review-2026-11-03.md).
+
+B23-C01 final checkpoint: S7 withdrawal independently replayed; both reports
+byte-identical to S6 (948/2504), no changed terminal or frontier dispositions.
+Repository gates pass (2516 tests,106 ignored), focused199/2ignored and official
+WASM pass. The explicit ignored review witness fails on four capability gaps;
+it receives no success credit. Changes uncommitted; no running work. Maintainer
+disposition required before further campaign work; six completed slices persist.
+
+Maintainer approved B23-C01 repair on 2026-11-03. Preimplementation repair
+scope: retain the shared binary-numeric traversal/charges; division under legacy
+FirstInDocumentOrder uses existing XPath1 binary64 source conversion/formatting
+inside the current private evaluated-value owner. Preserve modern ZeroOrOne
+exact arithmetic. Pin zero signs, infinities/NaN, nonterminating quotients,
+first-node/source conversion, compositions and modern exclusions. No selected
+division admission until repair gates and both replays pass. Private runtime
+payload changes do not change compiled/public representations or ownership.
+Repair does not count as a slice; six completed slices persist.
+
+B23-C01 repair closed: final selected/ordinary reports byte-identical to the
+pre-repair checkpoint (948/2504), no frontier/counter changes. All gates pass:
+2519 tests,105 ignored; focused200/1ignored; official WASM pass. Original ignored
+witness is now a passing regression. [Repair](evidence/b23-c01-repair-2026-11-03.md).
+S7 resumes under its original two-child-div declaration; repair is not a slice.
+
+B23-S7 complete: math71/72 exact (+2), selected950, ordinary2504 byte-identical;
+all gates/WASM pass. Parenthesized forms remain excluded by explicit admission
+check after the shared splitter normalized them in an initial negative test.
+
+B23-S8 preimplementation scope: latest math73/74 retain `n1/@attrib div n2/@attrib`
+and keyword-named equivalents. Admit division between exactly two ASCII
+child/@attribute operands with shared parsing/evaluation. Exclude mixed operands,
+qualified/wildcard paths, parentheses, compound expressions, unary syntax,
+variables and modulo. Pin first existing attribute (not first element), missing/
+empty/nonnumeric values, namespaces, signed zero/nonterminating output, versions
+1/2/3, operation/visit ceilings, cancellation/reuse and guarded neighbors. Stop
+after full gates/WASM and both conserved replays. Start950/2504.
+
+
+B23-S8 complete: math73/74 exact (+2), selected952; ordinary byte-identical2504.
+All focused, repository, corpus and WASM gates pass; no regressions.
+
+B23-S9 preimplementation scope: unchanged position52 refuses `count(*/z[2])`
+in the S8 replay. Admit count over exactly wildcard-child / ASCII named-child
+with one unsigned u32 positional predicate. Reuse shared count/path evaluation;
+pin per-parent position (not global), zero/out-of-range, namespaces, controls
+and reuse. Exclude last/arithmetic/compound predicates, attributes, qualified
+names, additional steps and other count grammars. Stop after focused tests,
+full repository/WASM gates and both3173 replays. Start952/2504.
+B23-S9 complete: position52 exact (+1), selected953; ordinary byte-identical.
+Focused203 pass, repository/WASM gates pass. Count control test uses the
+shared path's node-visit and result-node charges, not an arithmetic-operation
+charge that this path does not consume. No runtime accounting change.
+
+B23-S10 preimplementation scope: S9 still refuses math110 at `number(1.75)`.
+Admit a finite decimal numeric literal argument to number(), with digits on
+both sides of the decimal point and optional leading minus, through existing
+shared constant numeric conversion. Preserve integer i32 admission boundary.
+Exclude exponent/plus syntax, omitted integer/fraction digits, source arguments,
+nested/arithmetic calls, overflow and broader string-number conversion. Pin
+legacy rounding, negative zero, versions1/2/3, exclusions and controls. Stop
+after full gates/WASM and both conserved replays, then mandatory10/10 review.
+Start953/2504.
+
+B23-S10 complete: no exact gain; math110 advances to number(7 div 4), outside
+scope. Selected953, ordinary2504 byte-identical; focused204, full gates/WASM
+pass. B23 is10/10 complete (+18); no open blocker. [Completion review](evidence/b23-completion-review-2026-11-03.md).
+No eleventh slice or B24 is authorized before maintainer review.
+
+## Preserved B22 register
 
 
 - **B22: 10/10 complete; stopped for maintainer review**, authorized by maintainer continuation
@@ -970,3 +1546,576 @@ rows here or in a linked record when a reviewed next batch is opened.
   ownership, bounded predeclared slices, full selected replay and at most three
   semantic slices per review. B01 starts at 0/3 from 449 selected / 2,504 ordinary.
   R0 and prior slice evidence preserved; ADR-0026 unchanged.
+
+
+B24-S21 complete: selected975->976 (+1), axes122 exact under the unchanged
+comparator. Initialized1024->1025, success1013->1014, initializationfailure
+2146->2145; no other disposition changes or new refusals. Ordinary report
+byte-identical2504. Earlier visual whitespace concern did not establish a
+mismatch; the conserved replay settles it as exact. Focused229/1ignored,
+all repository gates, both3173 replays and WASM pass. Completed21/30.
+Fresh ranking still identifies arithmetic/conversion value guards and ID/key
+composition; select and declare one bounded unchanged-case objective before
+S22. No active process or unresolved blocker; continuation remains authorized.
+
+
+B24-S22 preimplementation scope: unchanged math111 first refuses string(number(.)).
+Admit string(number(.)) and its implicit-context equivalent string(number())
+through existing shared numeric conversion/string serialization. Pin XML numeric
+lexical conversion, NaN, signed zero, binary64 rounding, document/element focus,
+views, declared versions, budgets, cancellation and reuse. Exclude source paths
+inside this composition, multiplication/arithmetic, variables, extra nesting and
+new conversion grammar. Stop after focused/full gates, both3173 replays and
+WASM. Start976/2504; math111's later negative multiplication stays guarded.
+
+
+B24-S22 complete: no counter movement (976/2504); ordinary byte-identical.
+Only math111 refusal advanced to string(-1 * number(.)). Focused230/1ignored,
+all repository gates, both3173 replays and WASM pass. Named context conversion
+blocker closed; no unexplained regression.
+
+B24-S23 preimplementation scope: unchanged math111 now refuses
+string(-1 * number(.)). Admit string of one finite XPath numeric literal times
+number(.) or number(), in either operand order, through shared binary numeric
+lowering. Pin negative/positive/zero factors, binary64 precision, invalid lexical
+NaN, tiny values, views/focus, versions, exact/one-less budgets, cancellation
+and reuse. Exclude other operators, multiple products, source paths, variables,
+qualified functions, nested arithmetic and new ownership. Stop after focused/full
+gates, both3173 replays and WASM. Start976/2504.
+
+S23 scope narrowed after focused preflight: the shared numeric product parser
+explicitly rejects zero-argument number() operands (FXXP1001). Keep those
+products guarded; admit only number(.) products. No evaluator expansion.
+
+
+B24-S23 complete: selected976->977 (+1), math111 exact; initialized/success
++1, initializationfailure-1, no other disposition/refusal changes. Ordinary
+byte-identical2504. Focused231/1ignored; all repository/dual replay/WASM gates pass.
+
+B24-S24 preimplementation scope: unchanged math110 refuses number(7 div 4),
+and later number(0.109375 * 16). Admit number() around exactly one product or
+quotient of finite XPath numeric literals where existing shared finite-arithmetic
+folding succeeds. Pin binary64 rounding, signs/zero, small values, declared
+versions, static folding and result controls. Exclude other operators, nested
+arithmetic, comparisons, variables, source operands and nonfinite/unfoldable
+results. No new evaluator. Stop after focused/full gates, both3173 replays and
+WASM; later comparison guards remain explicit. Start977/2504.
+
+
+B24-S24 complete: selected977/3173 and ordinary2504/3173 unchanged; ordinary
+report byte-identical. Only math110 refusal advanced, to
+(number(1.75) = (7 div 4)). No new refusals or disposition changes. Focused
+232/1ignored; workspace2554/105ignored; all repository, dual replay and WASM
+gates pass. Existing folding refuses leading-dot .5 product spelling, retained
+as an explicit negative test; no parser/evaluator extension.
+
+Checkpoint24/30, C01/C02 closed, no active slice/process or unresolved blocker.
+S22-S24 moved selected976->977 (+1: math111), ordinary2504 unchanged. S22
+closed context-number/string admission and S24 closed math110 literal arithmetic
+conversion; neither is credited as an exact case by itself. Next: re-rank and
+declare a bounded objective before S25. The current math110 comparison guard
+is a candidate, not permission to widen comparison/source arithmetic generally.
+Continuation remains authorized to30/30 or an earlier trigger. B23/B24 remain
+uncommitted. No default, public selector, promotion or conformance change.
+
+
+B24-S25 preimplementation scope: unchanged S24 math110 refuses
+(number(1.75) = (7 div 4)), followed by the same constant product comparison.
+Admit parenthesized equality with number(finite numeric literal) on the left
+and one parenthesized finite literal product/quotient on the right, only when
+the shared finite-comparison folder succeeds. Pin true/false, signs/zero,
+binary64 rounding and selected declared versions, result budgets/cancellation
+and reuse. Exclude source operands, other comparisons/operators, reversed or
+extra nesting, variables and wider Boolean grammar. Stop after focused/full
+gates, dual3173 replays and WASM. Start977/2504.
+
+
+B24-S25 complete: counters unchanged977/2504; ordinary byte-identical. Only
+math110 refusal advances to (number(k) = (4 div 10000)). Focused233/1ignored,
+all repository/dual replay/WASM gates pass; named constant-comparison guard closed.
+
+B24-S26 preimplementation scope: admit the same parenthesized equality with
+number(single ASCII named child) versus one literal product/quotient. Reuse
+shared first-node numeric conversion and comparison. Pin repeated-child first
+selection, empty/malformed/NaN lexical values, binary64 precision, true/false,
+selected versions, whitespace views, exact/one-less charges, cancellation/reuse.
+Exclude child paths, attributes, qualified names, predicates, variables, other
+operators/comparisons and ownership changes. Stop after focused/full gates,
+both3173 replays and WASM. Start977/2504.
+Cohesion inspection: source_number_tests remains one source-number semantic
+family with conversion/control helpers; the added equality tests reuse those
+owners. No new production layer or test directory is introduced.
+
+
+B24-S26 complete: selected977->978 (+1), math110 exact. Initialized1026->1027,
+success1015->1016, initializationfailure2144->2143; no other disposition changes
+or new/changed refusals. Ordinary report byte-identical2504. Focused234/1ignored;
+all repository gates, full conserved dual replay and WASM pass.
+
+Checkpoint26/30; no active slice/process or unresolved provisional blocker.
+S25-S26 gained one exact case through shared static then source numeric
+comparison admission. Re-rank before declaring S27; do not expand arithmetic
+just because that code is warm. Four slices remain in the approved interval,
+with all earlier review triggers intact. No approval needed at this checkpoint.
+Changes remain uncommitted; defaults, APIs, R0 promotion and conformance claims
+unchanged.
+
+
+B24-S27 preimplementation scope: fresh S26 ranking identifies idkey61/62/63
+at count(id(literal)). Admit count of id() with one XPath string literal, using
+shared typed-ID lookup. Pin literal tokenization/dedup, missing IDs, untyped
+attributes versus typed metadata, document isolation, document/element focus,
+views, versions, exact/one-less controls, cancellation and reuse. Exclude dynamic
+arguments, post-lookup navigation, key(), variables, new DTD support or authority.
+Existing bounded internal-subset test preparation supplies metadata; production
+DTD denial remains unchanged. Stop after focused/full gates, both3173 replays
+and WASM. Start978/2504.
+
+
+B24-S27 complete: selected978->981 (+3), idkey61/62/63 exact. Initialized
+1027->1030, success1016->1019, initializationfailure2143->2140; direct-DTD-frontier
+executed cases100->103 through unchanged bounded preparation. Other counters
+and refusals unchanged; ordinary byte-identical2504. Focused235/1ignored, all
+repository/dual replay/WASM gates pass. No DTD authority/default expansion.
+
+B24-S28 preimplementation scope: current idkey04/09/23 refuse literal id()
+followed by /@id. Admit one literal ID lookup then one ASCII named attribute
+value through existing lookup/navigation and first-node string conversion. Pin
+multiple/duplicate/reversed ID tokens, document order, missing IDs/attributes,
+untyped IDs, document isolation, versions/views, budgets/cancellation/reuse.
+Exclude dynamic ID arguments, wildcard/qualified attributes, predicates, further
+steps, unions, key() and ownership/construction changes. Stop after focused/full
+gates, dual3173 replay and WASM. Start981/2504.
+
+
+B24-S28 complete: selected981->984 (+3), idkey04/09/23 exact. Initialized
+1030->1033, success1019->1022, initializationfailure2140->2137; direct-DTD
+executed cases103->104. Other dispositions/refusals unchanged; ordinary
+byte-identical2504. Focused236/1ignored; repository/dual replay/WASM gates pass.
+Empty attribute results need no result text allocation; exact budget checks
+remain on nonempty results and cancellation/reuse on empty results.
+
+B24-S29 preimplementation scope: unchanged idkey06 refuses
+generate-id(a)=generate-id(a). Admit equality of two generate-id(single ASCII
+named child) calls through shared identity comparison. Pin same/different
+nodes, empty selections, repeated children/first node, namespaces, views,
+selected versions, budgets/cancellation/reuse. Exclude other comparisons,
+paths/predicates, current/empty arguments, variables, temporary/cross-document
+selection and identity representation changes. Stop after focused/full gates,
+both3173 replays and WASM. Start984/2504.
+
+
+B24-S29 stopped before completion: focused repeated-child identity comparison
+raises XPTY0004 under selected legacy. Ordinary version1.0 reproduces; modern
+zero-or-one behavior is correct. C03 provisional correctness blocker recorded;
+S29 admission withdrawn, selected Unsupported regression pinned, failing manual
+witness retained separately. No corpus credit and S30 not started.
+See [C03](evidence/b24-c03-generate-id-cardinality-2026-11-04.md).
+Return for maintainer review under the correctness early-stop rule; recommend
+bounded shared compatibility repair, preserving modern cardinality semantics.
+
+
+Post-withdrawal verification complete: C03 replay has no selected counters or
+refusals changed from S28 (984/3173); ordinary byte-identical2504/3173.
+Focused237/2ignored, workspace2559/106ignored; repository gates, both conserved
+replays, WASM and documentation checks pass. The explicit manual C03 witness
+still fails and is not represented by these green gates. C03 remains open.
+
+
+Maintainer approved bounded C03 repair. Preserve modern zero-or-one behavior;
+compile legacy first-node policy explicitly for ordinary source generate-id
+values and equality in value/Boolean consumers. Reuse charged path evaluation
+and existing identity ownership. Test empty/same/different/multiple nodes,
+views, diagnostics, controls and both profiles; no new grammar or authority.
+C03 remains open until executable closure; S29 remains withdrawn meanwhile.
+
+
+C03 repair complete after maintainer approval: compiled ordinary-source identity
+values and value/Boolean equality now carry explicit legacy first-node variants;
+modern variants retain zero-or-one cardinality. Shared charged path evaluation
+and identity ownership remain unchanged. Modern cardinality failures now retain
+path provenance. Legacy concat already had correct first-node behavior.
+The former ignored witness is a normal passing test; direct/equality/Boolean,
+empty/different/multiple nodes, views, modern controls, budgets/cancellation and
+reuse pass. Workspace2562/105ignored; all gates and WASM pass. Repair-only full
+replays unchanged984/2504, ordinary byte-identical. C03 closed; no open blocker.
+S29 resumes its original bounded named-child identity equality scope; no count
+credit for the repair itself.
+
+
+B24-S29 complete: selected984->985 (+1), idkey06 exact. Initialized1033->1034,
+success1022->1023, initializationfailure2137->2136; no other disposition/refusal
+changes. Ordinary byte-identical2504. Focused240/1ignored; full gates/WASM pass.
+Clippy's100-line admission limit triggered a cohesive extraction of the existing
+six numeric admission predicates, preserving order and eligibility; no suppression.
+
+B24-S30 preimplementation scope: unchanged math83 refuses the four signed
+integer-modulo equalities joined by and. Admit2..16 parenthesized clauses of
+the form (i32 mod nonzero-i32 = i32), with and only, length<=4096. All integers
+are exactly representable in binary64; use the shared constant Boolean/parser
+execution path, not a new evaluator. Pin signed operands, true/false composition,
+limits, declared versions, cancellation/result budgets/reuse. Exclude decimals,
+zero divisors, other arithmetic/comparisons/Boolean operators, source operands,
+variables, extra nesting and larger trees. Stop after focused/full gates, both
+3173 replays and WASM, then return the30/30 batch for review. Start985/2504.
+
+
+B24-S30 complete: selected985->986 (+1), math83 exact. Initialized1034->1035,
+success1023->1024, initializationfailure2136->2135; other dispositions/refusals
+unchanged. Ordinary byte-identical2504. Focused241/1ignored, workspace2563/105
+ignored; all repository/dual replay/WASM gates pass. B24 complete30/30,
+selected953->986 (+33), ordinary2504 unchanged. C01/C02/C03 closed; no open
+blocker. Stop for maintainer batch review; no next batch or active process.
+
+[Completion review](evidence/b24-completion-review-2026-11-04.md).
+
+## Live B25 register
+
+Maintainer continuation on 2026-11-04 accepts B24 and authorizes B25 under the
+existing thirty-slice interval and all early-stop rules. Start selected986/3173,
+ordinary2504/3173. Completed0/30. R0 remains9/9; no promotion/default change.
+
+B25-S1 preimplementation scope: unchanged idkey24 and idkey55 refuse literal
+id('d b c') for-each selection. Admit only id(XPath string literal), length<=4096,
+through existing shared ID selection and iteration. Pin typed-ID document order,
+deduplication, missing IDs, position/last, focus, views, cancellation, budgets
+and reuse. Exclude dynamic arguments, predicates/suffixes, sorting, new DTD
+semantics or authority. Stop after focused/full gates, both3173 replays and WASM.
+
+B25-S1 stopped before completion: provisional C01 found selected iteration lowering
+uses local compatibility for ID selection. Candidate withdrawn;0/30 complete.
+No new replay; last verified986/2504 unchanged. See
+[C01 review](evidence/b25-c01-selection-policy-2026-11-04.md).
+Maintainer review required before policy repair or resumed breadth.
+
+Maintainer approved B25-C01 repair on 2026-11-04. Audit and repair only the
+ID-selection compatibility input, preserving ordinary declaration-driven behavior
+and other selection branches. Resume original S1 after focused policy/control proof;
+full gates/dual replay/WASM before counting completion. No broader selection scope.
+
+B25-C01 closed after approved repair: shared selection compiler accepts an explicit
+ID-lookup compatibility input; ordinary callers retain their declaration-derived
+wrapper. Selected legacy iteration supplies legacy policy; other selection families
+are unchanged. Focused selected1/2/3, ordinary controls, exclusions, focus restoration,
+views, budgets/cancellation/reuse pass. No second evaluator or new authority.
+
+B25-S1 complete1/30: selected986->988 (+2), idkey24/idkey55 exact. Initialized1035->1037,
+success1024->1026, initfail2135->2133, directDTDfrontier104->106; no other movement.
+Ordinary report byte-identical2504. Focused243/1ignored; repository gates and WASM pass.
+Reports and source identity: b25-s1 artifacts in evidence. Repair and admission were
+verified together, not reported as separate repair-only corpus measurements.
+
+B25-S2 scope before implementation: unchanged copy54 refuses
+//center//processing-instruction('b-pi'). Admit //ASCII-name//processing-instruction
+with one ASCII-name string literal target, length<=4096. Existing path evaluator,
+document order/dedup and iteration; no copy-policy change. Pin nested matching
+ancestors (duplicate elimination), wrong target/case, empty result, views, focus,
+position/last and controls. Exclude predicates, wildcard/qualified names, dynamic
+PI targets and broader paths. Stop after full gates, dual3173 replay and WASM.
+
+B25-S2 complete2/30: no counter movement, selected988/ordinary2504; ordinary
+byte-identical. copy54 advances from PI iteration refusal to xsl:copy refusal.
+Named selection blocker closed; no construction admission. Focused244/1ignored,
+all repository/dual replay/WASM gates pass.
+
+B25-S3 preimplementation: unchanged idkey26/idkey57 refuse id(main/b) and
+id(main/@list). Admit id(A/B) and id(A/@B), ASCII unqualified names, exactly
+two relative steps, length<=4096; existing shared typed path-argument lookup.
+Pin union of all argument node string-values, document-order/dedup, whitespace
+tokens, missing/untyped IDs, views, declared1/2/3 and resource controls. Exclude
+variables, one/three steps, rooted/descendant/predicate paths, qualified/wildcard
+names and result suffixes. No DTD/acquisition or construction change. Stop at
+focused/full gates, both3173 replays and WASM. Start988/2504.
+
+B25-S3 complete3/30: selected988->990 (+2), idkey26/idkey57 exact. Initialized1037->1039,
+success1026->1028, initfail2133->2131, directDTDfrontier106->108; other dispositions
+unchanged. Ordinary byte-identical2504. Focused245/1ignored; all gates/WASM pass.
+
+ADR-0004 review: source_arithmetic_tests reached1057 lines, with a distinct typed-ID
+group. Extract that group to private source_id_tests; arithmetic remains its owner.
+The only sibling dependency is the existing measured_controls test helper, now
+pub(super); no production/runtime boundary change. Directory becomes13 files,
+still grouped by named value families; no further folder improves this small
+cohesive set presently. Rerun gates and conserved reports after extraction;
+not a semantic slice and does not reset3/30. Next work requires fresh ranking.
+
+Extraction verified: focused245/1ignored; workspace2567 passed/105ignored;
+fmt/Clippy/tests/docs/links/conformance/unsafe gates and WASM pass. Selected
+report and all refusal identities unchanged990; ordinary byte-identical2504.
+Evidence prefix b25-s3-extraction. Arithmetic file672 lines; ID owner389 lines.
+B25 checkpoint3/30, cumulative+4 selected, baseline unchanged. C01 closed;
+no active process or pending scope. Existing authorization remains for27 slices,
+subject to early stops; this checkpoint is not a maintainer-review boundary.
+Next: re-rank current first refusals, scope the next reusable family before editing.
+Do not widen copy construction simply because copy54 moved there. Changes remain
+uncommitted together with the earlier B23/B24 work; no commit/push requested.
+
+B25-S4 preimplementation: unchanged idkey20/idkey28 refuse literal key lookup
+followed by a named child. Admit only key(ASCII-name string literal, string
+literal)/ASCII-child, <=4096 bytes, selected legacy value-of. Shared key index,
+lookup and legacy first-node string conversion; no new evaluator. Pin empty and
+multiple matches, first document order, views, declared versions1/2/3, repeated
+lookup/control behavior and exclusions. Exclude dynamic arguments, qualified names,
+predicates, other tails, key declaration breadth, construction and resource access.
+Stop after full gates, both3173 replays and WASM. Start990/2504, count3/30.
+
+B25-S4 complete4/30: selected990->991 (+1), idkey28 exact; idkey20 advances to
+imported xsl:key use=title guard. Initialized1039->1040, success1028->1029,
+initfail2131->2130; other counters unchanged. Ordinary byte-identical2504.
+Focused246/1ignored; all gates/dual replay/WASM pass. Key lookup charges node
+visits and result nodes for this literal workload, not XPathOperation; focused
+exact/one-less controls use those actual domains. Runtime accounting unchanged.
+Key test owner adds the14th file to the value-family directory; named family
+organization remains coherent. No ownership/construction/declaration expansion.
+
+B25-S5 preimplementation: unchanged position45/46/47 refuse literal key()[N]/child.
+Admit one decimal integer predicate N in1..1024, before the already admitted
+unqualified child tail, same two literal key arguments, <=4096 bytes. Shared
+predicate/filter executor; pin first/middle/final/out-of-range, duplicate matching
+keys, document order, child-after-filter semantics, views, selected1/2/3, controls.
+Exclude zero/negative/decimal/variable indices, last()/position() expressions,
+multiple predicates and all other S4 exclusions. Stop after focused/full gates,
+both3173 replays and WASM. Start991/2504;4/30 complete.
+
+B25-S5 complete5/30: selected991->994 (+3), position45/46/47 exact. Initialized1040->1043,
+success1029->1032, initfail2130->2127; no other disposition changes. Ordinary
+byte-identical2504. Focused247/1ignored; all gates/dual replay/WASM pass.
+
+B25-S6 preimplementation: unchanged position57 refuses key('k','true')[last()].
+Admit only literal key arguments + exact [last()] with no tail, <=4096, selected
+legacy value-of. Existing shared last predicate and value conversion. Pin empty,
+single/multiple matches, document order, views, declared1/2/3 and controls.
+Exclude positional arithmetic/equality, variables, multiple predicates and tails;
+no broader key declarations or general functions. Stop after focused/full gates,
+dual3173 replay and WASM. Start994/2504,5/30 complete.
+
+B25-S6 complete6/30: selected994->995 (+1), position57 exact. Initialized1043->1044,
+success1032->1033, initfail2127->2126; other counters unchanged. Ordinary
+byte-identical2504. Focused248/1ignored; all gates/dual replay/WASM pass.
+
+B25-S7 preimplementation: unchanged position42/43/44 refuse literal key lookup
+with [position()=N]/child. Admit this exact predicate spelling, N1..1024, under
+S5's remaining literal arguments/named child/4096-byte bounds. Existing shared
+Position predicate, no new evaluator. Pin parity with [N], multiple keys/children,
+empty/out-of-range, declared1/2/3, views and controls. Exclude reversed equality,
+other comparisons/operators, dynamic positions, last(), and extra predicates.
+Stop after focused/full gates, both3173 replays and WASM. Start995/2504;6/30.
+
+B25-S7 complete7/30: selected995->998 (+3), position42/43/44 exact. Initialized1044->1047,
+success1033->1036, initfail2126->2123; no other disposition movement. Ordinary
+byte-identical2504. Focused249/1ignored; workspace2571 passed/105ignored; all
+fmt/Clippy/test/doc/link/conformance/unsafe gates and WASM pass.
+
+## B25 checkpoint after S7
+
+This autonomous run completed S4-S7: selected990->998 (+8), with every ordinary
+report byte-identical2504. B25 cumulative986->998 (+12),7/30 completed. C01 remains
+closed; no new provisional blocker. S4 made idkey28 exact and moved idkey20 to
+its imported child-use key declaration; S5 made position45/46/47 exact; S6 made
+position57 exact; S7 made position42/43/44 exact. Original expectations remain
+unchanged. Source/report hashes and conserved reports use b25-s4 through b25-s7.
+
+The key admission helper owns only the declared bounded forms; shared compile,
+index, predicate and runtime ownership are unchanged. Test controls use measured
+node-visit/result charges, preserving existing accounting rather than requiring
+an inapplicable XPathOperation charge. Source-key tests are a private named owner;
+14 sibling value-family files remain a coherent organization after folder review.
+
+Next: fresh refusal ranking is in .workbench/b25-s7-ranking.txt. Consider a bounded
+remaining key consumer only from an unchanged witness, or re-rank formatting and
+iteration families; no S8 scope is declared yet. Keep imported child-use key
+semantics and copy54 construction guarded pending separately bounded work. No
+new permission is needed for ordinary eligible slices;23 slices remain under
+existing approval and early stops. No active process. Changes uncommitted; no
+commit or push was requested. R0/default/public/conformance boundaries unchanged.
+
+B25-S8 preimplementation: fresh unchanged position56 refuses literal key lookup
+with exact [last()=position()]. Admit only this spelling as the shared Last
+predicate, under S6 literal arguments/no-tail/4096-byte bounds. Pin empty/single/
+multiple matches, ordering, views, selected1/2/3, budgets/cancellation/reuse and
+exclusions. No reversed comparison, arithmetic, extra predicates or tails.
+Stop after focused/full gates, both3173 replays and WASM. Start998/2504;7/30.
+
+B25-S8 complete8/30: selected998->999 (+1), position56 exact. Initialized1047->1048,
+success1036->1037, initfail2123->2122; no other changes. Ordinary byte-identical2504.
+Focused250/1ignored; all gates/dual replay/WASM pass.
+
+B25-S9 preimplementation: fresh ranking has19 title-use key refusals including
+idkey20's imported declaration. Admit only one unqualified ASCII child name for
+xsl:key/@use, preserving current simple key name and match restrictions. Shared
+LocationPath key definition/index owner. Pin all child values, duplicates, mixed
+text string values, empty versus absent, effective whitespace views, selected
+versions1/2/3, independent sources, index/reference parity and controls. Exclude
+multi-step/rooted/wildcard/qualified paths, unions, literals, functions, variables,
+key calls and any new match/namespace/resource authority. Stop after focused/full
+gates, both3173 replays and WASM. Start999/2504;8/30 complete.
+
+B25-S9 complete9/30: selected999->1008 (+9). Exact: idkey02/10/11/12/20/27/54,
+position05 and Microsoft ValueOf_KeyReferenceInSelect. Initialized1048->1057,
+success1037->1046, initfail2122->2113; other counters unchanged. Thirteen first
+refusals advance to later explicit guards; none added. Ordinary byte-identical2504.
+Focused251/1ignored; all gates/dual replay/WASM pass.
+
+B25-S10 preimplementation: unchanged idkey15 now refuses count(key('mykey',
+'Introduction')). Admit exact count of a two-literal key call under existing
+simple key-name/4096-byte bounds. Shared key count consumer, no new index owner.
+Pin zero/one/multiple, duplicate key values, nested matched elements, source/view
+isolation, cached/reference parity, selected1/2/3 and controls. Exclude key tails,
+predicates, dynamic arguments (outside preexisting admitted forms), nested calls,
+other wrappers and new declarations. Stop after focused/full gates, both3173
+replays and WASM. Start1008/2504;9/30 complete.
+
+B25-S10 complete10/30: selected1008->1009 (+1), idkey15 exact. Initialized1057->1058,
+success1046->1047, initfail2113->2112; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused252/1ignored; workspace2574 passed/105ignored; all
+fmt/Clippy/test/doc/link/conformance/unsafe gates, dual replay and WASM pass.
+
+## B25 checkpoint after S10
+
+This run completed S8-S10, selected998->1009 (+11), ordinary2504 unchanged and
+byte-identical in every replay. Batch cumulative986->1009 (+23),10/30 complete.
+C01 remains closed; no new provisional blocker. No defaults, public API, profile
+promotion, authority, comparator or expected-output changes. All source/report
+identities captured under b25-s8/s9/s10 evidence prefixes. New child-valued key
+admission reuses shared LocationPath key definitions and cache/reference behavior.
+
+Fresh ranking is .workbench/b25-s10-ranking.txt. The next scope is not declared:
+idkey16 requires child-path uses plus broader matching and tails; position80 also
+has later iteration/attribute-construction guards. Neither gets automatic expansion.
+Re-rank other named value/iteration failures against their complete unchanged
+fixtures before choosing S11. Twenty slices remain authorized with all early-stop
+rules; this is a checkpoint, not a batch-review request. No active processes.
+All changes remain uncommitted together with earlier work; no commit/push requested.
+
+B25-S11 preimplementation: unchanged predicate39 refuses child1[child::child2].
+Admit only A[child::B], unqualified ASCII names, <=4096 bytes, selected value-of.
+Reuse shared ChildExists path predicate and legacy first-node conversion. Pin
+empty child existence, descendant-only exclusion, qualified-name nonmatches,
+multiple matches/order, views, selected1/2/3, budget/cancellation/reuse. Exclude
+wildcards, other axes, predicates/comparisons, tails and wider paths. Stop after
+focused/full gates, both3173 replays and WASM. Start1009/2504;10/30 complete.
+
+B25-S11 complete11/30: selected1009->1010 (+1), predicate39 exact. Initialized1058->1059,
+success1047->1048, initfail2112->2111; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused253/1ignored; full gates/dual replay/WASM pass.
+
+B25-S12 preimplementation: unchanged predicate40/41 refuse //A[ancestor::B] and
+//A[ancestor-or-self::B]. Admit only those root-descendant/named-axis existence
+forms, unqualified ASCII names, <=4096. Shared axis predicate and legacy first
+node conversion. Pin self-versus-proper-ancestor, nearest/farther ancestors,
+qualified nonmatches, empty/multiple results, views, selected1/2/3 and controls.
+Exclude other axes, wildcards, additional predicates/tails, comparisons and
+qualified names. Stop after focused/full gates, both3173 replays and WASM.
+Start1010/2504;11/30 complete.
+
+B25-S12 complete12/30: selected1010->1012 (+2), predicate40/41 exact. Initialized1059->1061,
+success1048->1050, initfail2111->2109; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused254/1ignored; all gates/dual replay/WASM pass.
+
+B25-S13 preimplementation: unchanged predicate42 refuses //child2[attribute::attr1].
+Admit only //A[attribute::B], unqualified ASCII names, <=4096. Shared attribute
+existence predicate; no attribute construction. Pin empty/absent/qualified attrs,
+first-node ordering, views, selected1/2/3 and resource controls. Exclude wildcards,
+comparisons, other axes, extra predicates/tails and qualified names. Stop after
+focused/full gates, both3173 replays and WASM. Start1012/2504;12/30 complete.
+
+B25-S13 complete13/30: selected1012->1013 (+1), predicate42 exact. Initialized1061->1062,
+success1050->1051, initfail2109->2108; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused255/1ignored; workspace2577 passed/105ignored; all
+fmt/Clippy/test/doc/link/conformance/unsafe gates, dual replay and WASM pass.
+
+## B25 checkpoint after S13
+
+This run completed S11-S13, selected1009->1013 (+4), ordinary2504 byte-identical
+in every replay. Batch cumulative986->1013 (+27),13/30 complete. Exact cases:
+predicate39 (direct child existence), predicate40/41 (ancestor/self existence),
+predicate42 (attribute existence). No regressions, new mismatch dispositions or
+provisional blockers. C01 remains closed. Existing shared XPath predicate
+semantics and resource accounting are unchanged; only bounded selected admission
+and focused evidence were added. Source/report identities: b25-s11 through s13.
+
+Next ranking: .workbench/b25-s13-ranking.txt. Predicate43/44 now provide concrete
+possible descendant-or-self/parent existence slices; inspect complete fixtures
+and declare scope before implementing, rather than admitting all remaining axes.
+Position tests are934 lines: review the distinct predicate-test responsibility
+before further size growth under ADR-0004. No S14 scope declared and no process
+active. Seventeen slices remain authorized with all early-stop rules. This is
+not a maintainer-review boundary. Changes remain uncommitted with earlier work;
+no commit/push requested. R0, production defaults, public surfaces and conformance
+claims remain unchanged.
+
+B25-S14 preimplementation: unchanged predicate43 refuses A[descendant-or-self::B].
+Admit only unqualified ASCII A/B, <=4096 bytes; shared axis predicate and legacy
+first-node value conversion. Pin self, deep descendant, unrelated subtree,
+qualified nonmatches, ordering, views, selected1/2/3 and controls. Exclude other
+axes/wildcards, tails, comparisons and compound predicates. Stop after full
+focused/repository gates, both3173 replays and WASM. Start1013/2504;13/30.
+
+ADR-0004 review: position_tests reached934 lines and now contains three cohesive
+existence-predicate tests unrelated to positional indexing. Extract them unchanged
+to private predicate_tests alongside positions/languages before adding S14. Same
+lexical test helpers, no production coupling or semantic count for extraction.
+Verify the extracted and added tests together and retain both full corpus reports.
+
+B25-S14 complete14/30: selected1013->1014 (+1), predicate43 exact. Initialized1062->1063,
+success1051->1052, initfail2108->2107; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused256/1ignored; all gates/dual replay/WASM pass. Private
+predicate-test extraction preserved prior tests and adds no semantic slice.
+
+B25-S15 preimplementation: fresh predicate44 refuses //A[parent::B]. Admit only
+that unqualified named parent-existence form <=4096 through shared predicate
+execution. Pin immediate parent versus farther ancestor and self, qualified
+nonmatches, empty/multiple/order, views, selected1/2/3, controls. Exclude other
+axes/wildcards, comparisons, extra predicates and tails. Stop after focused/full
+gates, both3173 replays and WASM. Start1014/2504;14/30 complete.
+
+B25-S15 complete15/30: selected1014->1015 (+1), predicate44 exact. Initialized1063->1064,
+success1052->1053, initfail2107->2106; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused257/1ignored; all gates/dual replay/WASM pass.
+
+B25-S16 preimplementation: unchanged position67 refuses a[number('3')]. Admit
+only A[number(quoted decimal digits)], unqualified A, integer1..1024, <=4096.
+Shared constant number conversion and positional path predicate; no new numeric
+semantics. Pin first/middle/out-of-range, both quote styles, namespaced nonmatches,
+views, selected1/2/3, controls and exclusions. Exclude signs/decimals/zero/NaN,
+variables/source operands, other functions, compound predicates and tails. Stop
+after focused/full gates, both3173 replays and WASM. Start1015/2504;15/30 complete.
+
+B25-S16 complete16/30: selected1015->1016 (+1), position67 exact. Initialized1064->1065,
+success1053->1054, initfail2106->2105; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused258/1ignored; all gates/dual replay/WASM pass.
+
+B25-S17 preimplementation: fresh predicate01/02 refuse A[true()=4] and
+A[true()='stringwithchars']. Admit A[mixed_boolean_equality_value], reusing the
+existing bounded selected literal operand guard (= or !=, true/false on one side,
+existing integer/plain-string literal subset on the other), <=4096 and unqualified
+A. Shared XPath predicate conversion, no separate evaluation. Pin both operand
+orders, truth conversion (zero/empty/nonempty), equality/inequality, first-node
+value behavior, views, selected1/2/3 and controls. Exclude source/node/variable
+operands, other operators, compound expressions, tails and wider paths. Stop after
+focused/full gates, both3173 replays and WASM. Start1016/2504;16/30 complete.
+
+B25-S17 complete17/30: selected1016->1018 (+2), predicate01/02 exact. Initialized1065->1067,
+success1054->1056, initfail2105->2103; other counters/refusals unchanged. Ordinary
+byte-identical2504. Focused259/1ignored; workspace2581 passed/105ignored; all
+fmt/Clippy/test/doc/link/conformance/unsafe gates, dual replay and WASM pass.
+
+## B25 checkpoint after S17
+
+This run completed S14-S17: selected1013->1018 (+5), ordinary2504 byte-identical
+in every replay. Batch cumulative986->1018 (+32),17/30 complete. Exact cases:
+predicate43 (descendant-or-self existence), predicate44 (parent existence),
+position67 (literal number positional conversion), predicate01/02 (bounded mixed
+Boolean/literal equality). No regressions or new mismatches/disposition concerns;
+C01 remains closed and no new provisional blocker. No changes to runtime predicate
+semantics, accounting, ownership, resources, public APIs/defaults or conformance
+claims. Private test extraction separates predicate and positional responsibilities.
+Source/report identities captured with b25-s14 through b25-s17 artifacts.
+
+Fresh ranking: .workbench/b25-s17-ranking.txt. Next possible unchanged witnesses
+include predicate04 (numeric/string literal equality) and position72 (nearest
+ancestor-or-self text selection); inspect existing shared lowering and declare
+scope before proceeding. No S18 scope declared and no active processes. Thirteen
+slices remain authorized with all early-stop rules; no review is required merely
+for this checkpoint. Changes remain uncommitted with prior work; no commit/push
+requested. R0 remains9/9, selected profile remains incomplete and crate-private.

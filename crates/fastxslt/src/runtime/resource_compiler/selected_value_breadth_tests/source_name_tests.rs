@@ -339,3 +339,437 @@ fn selected_b18_first_preceding_attribute() {
         }
     }
 }
+
+#[test]
+fn selected_b24_context_expanded_names() {
+    let input = Document::from_parsed(parse_document("urn:b24:names", b"<r xmlns:p='urn:p' a='attr'>text<!--comment--><?go data?><p:x/><d xmlns='urn:d'/><y/></r>", super::super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (selector, expected) in [
+            ("node()", "[|];[|];[|go];[urn:p|x];[urn:d|d];[|y];|r"),
+            ("//r/@a", "[|a];|r"),
+        ] {
+            let xml = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:for-each select="{selector}">[<xsl:value-of select="namespace-uri()"/>|<xsl:value-of select="local-name()"/>];</xsl:for-each>|<xsl:value-of select="local-name()"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input,
+                    "context-names",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+            let mut measured = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&compiled, &input, "measure", &mut measured).unwrap(),
+                expected
+            );
+            for domain in [WorkDomain::XPathNodeVisit, WorkDomain::ResultNode] {
+                let used = measured.consumed(domain);
+                assert!(used > 0);
+                for limit in [used - 1, used] {
+                    let mut limits = WorkLimits::unbounded();
+                    match domain {
+                        WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
+                        WorkDomain::ResultNode => limits.result_nodes = limit,
+                        _ => unreachable!(),
+                    }
+                    let result = execute(
+                        &compiled,
+                        &input,
+                        "limit",
+                        &mut InvocationControl::new(CancellationToken::new(), limits),
+                    );
+                    if limit == used {
+                        assert_eq!(result.unwrap(), expected);
+                    } else {
+                        assert!(result.unwrap_err().contains("FXCT0002"));
+                    }
+                }
+            }
+            let token = CancellationToken::new();
+            token.cancel();
+            assert!(
+                execute(
+                    &compiled,
+                    &input,
+                    "cancel",
+                    &mut InvocationControl::new(token, WorkLimits::unbounded())
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in ["namespace-uri()", "local-name()"] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &input,
+                    "document",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                ""
+            );
+        }
+        for excluded in [
+            "namespace-uri(namespace::*)",
+            "local-name(namespace::*[1])",
+            "namespace-uri('x')",
+        ] {
+            assert_eq!(
+                program(version, excluded).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b24_forward_path_name() {
+    let input = Document::from_parsed(
+        parse_document(
+            "urn:b24-forward-name",
+            b"<r xmlns:p='urn:p'> <a><b/><p:b/></a><a><c/></a></r>",
+            super::super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in [false, true] {
+            let whitespace = if strip {
+                r#"<xsl:strip-space elements="*"/>"#
+            } else {
+                ""
+            };
+            for (path, expected) in [
+                ("/descendant-or-self::r", "r"),
+                ("/descendant::b", "b"),
+                ("self::node()/descendant-or-self::r", "r"),
+                ("self::node()/descendant::b", "b"),
+                ("descendant-or-self::r/child::a", "a"),
+                ("descendant::node()/child::node()", "b"),
+                (
+                    "descendant-or-self::node()/child::node()",
+                    if strip { "a" } else { "" },
+                ),
+                ("descendant-or-self::node()/descendant-or-self::node()", "r"),
+                (
+                    "descendant::node()/descendant-or-self::node()",
+                    if strip { "a" } else { "" },
+                ),
+                ("descendant::a/child::b", "b"),
+                ("descendant::missing", ""),
+                ("self::node()/child::a/child::c", "c"),
+                ("/child::r/child::a/child::b", "b"),
+                ("self::r", "r"),
+                ("self::missing", ""),
+            ] {
+                let xml = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{whitespace}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="name({path})"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                let expected = format!("{expected}|r");
+                let mut measured = InvocationControl::unbounded();
+                assert_eq!(
+                    execute(&compiled, &input, "names", &mut measured).unwrap(),
+                    expected,
+                    "{path}"
+                );
+                let used = measured.consumed(WorkDomain::XPathNodeVisit);
+                assert!(used > 0);
+                for limit in [used - 1, used] {
+                    let mut limits = WorkLimits::unbounded();
+                    limits.xpath_node_visits = limit;
+                    let result = execute(
+                        &compiled,
+                        &input,
+                        "limit",
+                        &mut InvocationControl::new(CancellationToken::new(), limits),
+                    );
+                    if limit == used {
+                        assert_eq!(result.unwrap(), expected);
+                    } else {
+                        assert!(result.unwrap_err().contains("FXCT0002"));
+                    }
+                }
+                let mut cancelled = InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+                assert!(
+                    execute(&compiled, &input, "cancel", &mut cancelled)
+                        .unwrap_err()
+                        .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b24_forward_path_name_boundaries() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for expression in [
+            "name(child::a/child::b/child::c/child::d)",
+            "name(descendant::a[1])",
+            "name(ancestor::a)",
+            "name(descendant::p:a)",
+            "name(descendant::*)",
+            "local-name(descendant::a)",
+            "name(child::a/@x)",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn b24_c03_legacy_generate_id_cardinality_preflight() {
+    let source = super::source_numbers::input("<r><a/><a/><b/></r>");
+    let expression = "generate-id(r/a)=generate-id(r/a)";
+    let modern = super::source_numbers::ordinary("3.0", expression, false);
+    let modern_result = execute(
+        &modern,
+        &source,
+        "modern",
+        &mut InvocationControl::unbounded(),
+    );
+    assert!(modern_result.unwrap_err().contains("XPTY0004"));
+    let legacy = super::source_numbers::ordinary("1.0", expression, false);
+    let legacy_result = execute(
+        &legacy,
+        &source,
+        "legacy",
+        &mut InvocationControl::unbounded(),
+    );
+    eprintln!("B24-C03 ordinary legacy expected=true actual={legacy_result:?}");
+    assert_eq!(
+        legacy_result.as_deref(),
+        Ok("true"),
+        "XSLT 1.0 generate-id selects the first node in document order"
+    );
+}
+
+#[test]
+fn b24_c03_identity_consumers_and_controls() {
+    let source = super::source_numbers::input("<r> <a/><a/><b/> </r>");
+    let baseline_id = execute(
+        &super::source_numbers::ordinary("1.0", "generate-id(r/a[1])", false),
+        &source,
+        "first",
+        &mut InvocationControl::unbounded(),
+    )
+    .unwrap();
+    for strip in [false, true] {
+        for (expression, expected) in [
+            ("generate-id(r/a)", baseline_id.as_str()),
+            ("generate-id(r/missing)", ""),
+            ("generate-id(r/a)=generate-id(r/a[1])", "true"),
+            ("generate-id(r/a)=generate-id(r/b)", "false"),
+            ("generate-id(r/missing)=generate-id(r/absent)", "true"),
+        ] {
+            let compiled = super::source_numbers::ordinary("1.0", expression, strip);
+            let mut measured = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&compiled, &source, "measure", &mut measured).unwrap(),
+                expected
+            );
+            let used = measured.consumed(WorkDomain::XPathNodeVisit);
+            assert!(used > 0);
+            for limit in [used - 1, used] {
+                let mut limits = WorkLimits::unbounded();
+                limits.xpath_node_visits = limit;
+                let result = execute(
+                    &compiled,
+                    &source,
+                    "limit",
+                    &mut InvocationControl::new(CancellationToken::new(), limits),
+                );
+                if limit == used {
+                    assert_eq!(result.unwrap(), expected);
+                } else {
+                    assert!(result.unwrap_err().contains("FXCT0002"));
+                }
+            }
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        let modern = super::source_numbers::ordinary("3.0", "generate-id(r/a)", strip);
+        let failure = execute(
+            &modern,
+            &source,
+            "modern",
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap_err();
+        assert!(
+            failure.contains("XPTY0004")
+                && failure.contains("urn:b16-c01:style")
+                && failure.contains("modern")
+        );
+    }
+}
+
+#[test]
+fn b24_c03_boolean_identity_policy() {
+    let source = super::source_numbers::input("<r> <a/><a/><b/> </r>");
+    for version in ["1.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let xml = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:if test="generate-id(r/a)=generate-id(r/a[1])"><xsl:text>same</xsl:text></xsl:if><xsl:if test="generate-id(r/a)=generate-id(r/b)"><xsl:text>wrong</xsl:text></xsl:if></xsl:template></xsl:stylesheet>"#
+            );
+            let style = super::source_numbers::input(&xml);
+            let compiled = compile_stylesheet(&style).unwrap();
+            let result = execute(
+                &compiled,
+                &source,
+                "boolean",
+                &mut InvocationControl::unbounded(),
+            );
+            if version == "1.0" {
+                assert_eq!(result.unwrap(), "same");
+            } else {
+                assert!(result.unwrap_err().contains("XPTY0004"));
+            }
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b24_named_child_identity_equality() {
+    let input = super::source_numbers::input(
+        "<r> <a>same</a><a>other</a><b>same</b><p:c xmlns:p='urn:p'/></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (expression, expected) in [
+                ("generate-id(a)=generate-id(a)", "true"),
+                ("generate-id(a)=generate-id(b)", "false"),
+                ("generate-id(missing)=generate-id(absent)", "true"),
+                ("generate-id(a)=generate-id(missing)", "false"),
+                ("generate-id(c)=generate-id(missing)", "true"),
+            ] {
+                let xml = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{expression}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                let mut measured = InvocationControl::unbounded();
+                assert_eq!(
+                    execute(&compiled, &input, "identity", &mut measured).unwrap(),
+                    expected
+                );
+                let used = measured.consumed(WorkDomain::XPathNodeVisit);
+                assert!(used > 0);
+                for limit in [used - 1, used] {
+                    let mut limits = WorkLimits::unbounded();
+                    limits.xpath_node_visits = limit;
+                    let result = execute(
+                        &compiled,
+                        &input,
+                        "budget",
+                        &mut InvocationControl::new(CancellationToken::new(), limits),
+                    );
+                    if limit == used {
+                        assert_eq!(result.unwrap(), expected);
+                    } else {
+                        assert!(result.unwrap_err().contains("FXCT0002"));
+                    }
+                }
+                assert!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        for expression in [
+            "generate-id(a)!=generate-id(a)",
+            "generate-id(r/a)=generate-id(a)",
+            "generate-id(a[1])=generate-id(a)",
+            "generate-id(.)=generate-id(a)",
+            "generate-id()=generate-id(a)",
+            "generate-id($v)=generate-id(a)",
+            "generate-id(p:a)=generate-id(a)",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}

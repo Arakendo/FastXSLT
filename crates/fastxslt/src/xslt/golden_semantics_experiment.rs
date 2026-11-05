@@ -1483,6 +1483,7 @@ pub(crate) enum ValueExpression {
     RootPath(LocationPath),
     RootVariable(String),
     GeneratedNodeIdentity(LocationPath),
+    Xslt10FirstNodeIdentity(LocationPath),
     Xslt10GeneratedUnionPosition(Box<Xslt10GeneratedUnionPosition>),
     GeneratedRootIdentity(LocationPath),
     GeneratedTemporaryRootIdentity {
@@ -1496,6 +1497,10 @@ pub(crate) enum ValueExpression {
         outer_attribute_filter: Option<Xslt10OuterAttributeFilter>,
     },
     NodeIdentityEqual {
+        left: LocationPath,
+        right: LocationPath,
+    },
+    Xslt10FirstNodeIdentityEqual {
         left: LocationPath,
         right: LocationPath,
     },
@@ -2119,6 +2124,10 @@ pub(crate) enum BooleanExpression {
     },
     Not(Box<BooleanExpression>),
     NodeIdentityEqual {
+        left: LocationPath,
+        right: LocationPath,
+    },
+    Xslt10FirstNodeIdentityEqual {
         left: LocationPath,
         right: LocationPath,
     },

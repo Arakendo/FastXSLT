@@ -1,0 +1,24 @@
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnv3oykz5j-0xoc3ot-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b25_literal_id_iteration ... FAILED
+
+failures:
+
+---- runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b25_literal_id_iteration stdout ----
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b25_literal_id_iteration' (6380) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_arithmetic_tests.rs:887:86:
+version=2.0; whitespace=""; ExecutionFailure { code: "FXXP1001", category: Unsupported, request_id: None, work_domain: None, location: Some(SourceLocation { resource: "https://example.invalid/main.xsl", span: 130..175 }), detail: "the expression uses syntax outside the private location-path grammar: id('c b a b missing') at https://example.invalid/main.xsl:130..175" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b25_literal_id_iteration
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2621 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

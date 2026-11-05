@@ -7,15 +7,33 @@ standards scope are decided.
 ## Current critical path
 
 Current operation: [bounded breadth campaign](../Campaigns/processor-edition-profile/breadth-workflow.md),
-**B22 complete: 10/10; review due**.
-Selected **935 / 3,173 (+20)**; ordinary **2,504 / 3,173** unchanged.
-B21 accepted; B20/B21 committed as `b8cf2952`; no open blocker. R0 stays 9/9.
-[B22 review](../Campaigns/processor-edition-profile/evidence/b22-completion-review-2026-11-03.md)
-records fresh frontier selection, bounded scopes and full dual-profile replays.
+**B25 active: 17/30; C01 closed after approved repair**.
+[Selection-policy witness](../Campaigns/processor-edition-profile/evidence/b25-c01-selection-policy-2026-11-04.md); repair and S1 pass all gates/WASM.
+Selected1018/3173 (+32 in B25); ordinary2504 byte-identical.
+S14-S17 added5 exact cases through bounded existence/position/Boolean predicates;
+all gates/WASM pass.
+Literal/source-path ID iteration is complete; copy54 now stops at xsl:copy.
+[Progress](../Campaigns/processor-edition-profile/evidence/b25-progress-2026-11-04.md).
+B24 historical result: **986 / 3,173 (+33)**; ordinary **2,504 / 3,173** unchanged.
+B22 accepted and committed as `5b73d4a1`; R0 stays 9/9.
+[C01 review](../Campaigns/processor-edition-profile/evidence/b23-c01-division-review-2026-11-03.md)
+records the shared source-division capability boundary;
+[approved repair](../Campaigns/processor-edition-profile/evidence/b23-c01-repair-2026-11-03.md)
+passed all gates with unchanged dual replay.
+[B23 progress](../Campaigns/processor-edition-profile/evidence/b23-progress-2026-11-03.md)
+records bounded scopes and full dual-profile replays.
+[B23 completion review](../Campaigns/processor-edition-profile/evidence/b23-completion-review-2026-11-03.md)
+was accepted; [B24 progress](../Campaigns/processor-edition-profile/evidence/b24-progress-2026-11-04.md)
+tracks the approved thirty-slice batch.
+[B24-C01 review](../Campaigns/processor-edition-profile/evidence/b24-c01-modulo-review-2026-11-04.md)
+is closed by the approved shared-runtime repair.
+[C02 review](../Campaigns/processor-edition-profile/evidence/b24-c02-legacy-arithmetic-review-2026-11-04.md)
+is closed by the [approved repair](../Campaigns/processor-edition-profile/evidence/b24-c02-repair-2026-11-04.md),
+with unchanged dual replay and all gates/WASM passing.
 Record each named
 blocker, scope, exclusions and stop condition before
 coding; eligible routine slices need no individual approval. Carry the live
-counter across sessions/commits/handoffs and return after ten semantic slices
+counter across sessions/commits/handoffs and return after thirty semantic slices
 or an earlier architectural, correctness, security, regression or scope trigger.
 R0 stays closed; promotion/public/default decisions remain maintainer-owned.
 

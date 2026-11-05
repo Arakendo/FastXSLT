@@ -149,3 +149,45 @@ fn selected_b22_attribute_document_order_axes() {
         }
     }
 }
+
+#[test]
+fn selected_b23_attribute_following_kinds() {
+    let source = input(
+        "<r>before<!--before--><?p before?><m a='1' b='2' xmlns:q='urn:q' q:c='3'>inside<!--inside--><?p inside?><x>nested<!--nested--><?q nested?></x></m>after<!--after--><?p after?><empty xmlns:q='urn:q'/></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for kind in ["comment()", "text()", "processing-instruction()"] {
+            let selection = format!("@*/following::{kind}");
+            let xml = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/m"><xsl:apply-templates select="{selection}" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="{kind}" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template></xsl:stylesheet>"#
+            );
+            controls(
+                &selected(&[(PRINCIPAL, &xml)]).unwrap(),
+                &source,
+                "1/3:inside;2/3:nested;3/3:after;|m",
+            );
+            for (focus, expected) in [("r/empty", "|empty"), ("//m/@a", "|a")] {
+                controls(
+                    &selected(&[(PRINCIPAL, &xml.replace("r/m", focus))]).unwrap(),
+                    &source,
+                    expected,
+                );
+            }
+            let root = xml
+                .replace("<xsl:for-each select=\"r/m\">", "")
+                .replace("</xsl:for-each>", "");
+            controls(&selected(&[(PRINCIPAL, &root)]).unwrap(), &source, "|");
+            for excluded in [
+                "@*/following::node()",
+                "@*/following::comment()[1]",
+                "@*/following::processing-instruction('p')",
+                "@*/preceding::text()",
+            ] {
+                let error =
+                    selected(&[(PRINCIPAL, &xml.replace(&selection, excluded))]).unwrap_err();
+                assert_eq!(error.category, FailureCategory::Unsupported);
+                assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+            }
+        }
+    }
+}

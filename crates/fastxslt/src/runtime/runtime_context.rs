@@ -971,29 +971,37 @@ pub(super) fn source_node_identity_for_path(
     source: &Document,
     context: NodeId,
     path: &crate::xpath::path_experiment::LocationPath,
+    first_in_document_order: bool,
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<Option<String>, ExecutionFailure> {
-    Ok(
-        source_node_for_identity_path(source, context, path, request_id, control)?
-            .map(source_node_identity),
-    )
+    Ok(source_node_for_identity_path(
+        source,
+        context,
+        path,
+        first_in_document_order,
+        request_id,
+        control,
+    )?
+    .map(source_node_identity))
 }
 
 pub(super) fn source_node_for_identity_path(
     source: &Document,
     context: NodeId,
     path: &crate::xpath::path_experiment::LocationPath,
+    first_in_document_order: bool,
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<Option<NodeId>, ExecutionFailure> {
     let nodes = evaluate_location_path_controlled(source, context, path, control)
         .map_err(|failure| control_failure(failure, request_id))?;
-    if nodes.len() > 1 {
-        return Err(failure(
+    if !first_in_document_order && nodes.len() > 1 {
+        return Err(failure_at(
             "XPTY0004",
             FailureCategory::Invalid,
             Some(request_id),
+            path.location.clone(),
             "generate-id() requires a zero-or-one node argument",
         ));
     }
@@ -1005,11 +1013,26 @@ pub(super) fn source_node_identities_equal(
     context: NodeId,
     left: &crate::xpath::path_experiment::LocationPath,
     right: &crate::xpath::path_experiment::LocationPath,
+    first_in_document_order: bool,
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<bool, ExecutionFailure> {
-    let left = source_node_identity_for_path(source, context, left, request_id, control)?;
-    let right = source_node_identity_for_path(source, context, right, request_id, control)?;
+    let left = source_node_identity_for_path(
+        source,
+        context,
+        left,
+        first_in_document_order,
+        request_id,
+        control,
+    )?;
+    let right = source_node_identity_for_path(
+        source,
+        context,
+        right,
+        first_in_document_order,
+        request_id,
+        control,
+    )?;
     Ok(left == right)
 }
 

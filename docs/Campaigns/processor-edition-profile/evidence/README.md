@@ -187,3 +187,21 @@ Historical observations, not new approvals or current conformance claims.
 - [B20 completion review](b20-completion-review-2026-10-29.md): 10/10, selected 887 (+33), ordinary 2,504 unchanged; all gates/WASM pass, no blockers; awaiting review.
 
 - [B21 progress](b21-progress-2026-10-29.md): authorized ten-slice continuation from 887 selected / 2,504 ordinary.
+
+- [B23 progress](b23-progress-2026-11-03.md) - completed bounded breadth batch.
+
+- [B23-C01 division review](b23-c01-division-review-2026-11-03.md) - source division capability boundary; six completed slices.
+
+- [B23-C01 repair](b23-c01-repair-2026-11-03.md) - approved bounded legacy source-division repair and closure.
+
+- [B23 completion review](b23-completion-review-2026-11-03.md) - 10/10 complete, selected +18, ordinary unchanged; C01 closed.
+
+- [B24 progress](b24-progress-2026-11-04.md) - approved thirty-slice interval, fixed profiles and full per-slice verification.
+
+- [B24-C01 modulo review](b24-c01-modulo-review-2026-11-04.md) - ordinary legacy source rounding defect and explicit fractional/zero-divisor exclusions; early stop at2/30.
+
+- [B24-C01 repair](b24-c01-repair-2026-11-04.md) - approved shared modulo repair, unchanged corpus reports, normal regression closure.
+
+- [B24-C02 precision review](b24-c02-legacy-arithmetic-review-2026-11-04.md) - standalone legacy source arithmetic disagrees with constant controls; early stop at4/30.
+
+- [B24-C02 repair](b24-c02-repair-2026-11-04.md): coherent legacy binary64 arithmetic; unchanged dual replay.

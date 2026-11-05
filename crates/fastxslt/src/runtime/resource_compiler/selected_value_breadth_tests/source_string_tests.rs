@@ -694,3 +694,6 @@ fn selected_b15_qualified_attribute() {
     }
     excluded(&["@p:*", "@*:id", "r/@p:id", "./@p:id", "@p:id[1]", "p:r"]);
 }
+
+#[path = "source_string_tests/predicate_tests.rs"]
+mod predicates;

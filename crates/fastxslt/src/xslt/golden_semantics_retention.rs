@@ -1584,6 +1584,7 @@ fn value_expression_owned(value: &ValueExpression) -> usize {
         | ValueExpression::Xslt10FirstNodeStringPath(path)
         | ValueExpression::Xslt10FirstNodeStringLengthPath(path)
         | ValueExpression::GeneratedNodeIdentity(path)
+        | ValueExpression::Xslt10FirstNodeIdentity(path)
         | ValueExpression::GeneratedRootIdentity(path)
         | ValueExpression::EmptyLocationPath(path)
         | ValueExpression::NumberPath(path)
@@ -1778,7 +1779,10 @@ fn value_expression_owned(value: &ValueExpression) -> usize {
                     name_owned(&filter.candidate) + name_owned(&filter.outer)
                 })
         }
-        ValueExpression::NodeIdentityEqual { left, right } => path_pair_owned(left, right),
+        ValueExpression::NodeIdentityEqual { left, right }
+        | ValueExpression::Xslt10FirstNodeIdentityEqual { left, right } => {
+            path_pair_owned(left, right)
+        }
         ValueExpression::IntegerFor(expression) => {
             size_of::<IntegerForExpression>() + expression.known_owned_capacity_bytes()
         }
@@ -1963,6 +1967,7 @@ fn boolean_expression_owned(value: &BooleanExpression) -> usize {
         }
         BooleanExpression::Not(expression) => boolean_expression_owned(expression),
         identity @ (BooleanExpression::NodeIdentityEqual { .. }
+        | BooleanExpression::Xslt10FirstNodeIdentityEqual { .. }
         | BooleanExpression::RootIdentityEqualsVariable { .. }
         | BooleanExpression::TemporaryRootIdentityEqual { .. }
         | BooleanExpression::DocumentRootIdentityEqual { .. }) => identity_boolean_owned(identity),
@@ -2050,7 +2055,10 @@ fn xslt10_name_boolean_owned(value: &BooleanExpression) -> usize {
 
 fn identity_boolean_owned(value: &BooleanExpression) -> usize {
     match value {
-        BooleanExpression::NodeIdentityEqual { left, right } => path_pair_owned(left, right),
+        BooleanExpression::NodeIdentityEqual { left, right }
+        | BooleanExpression::Xslt10FirstNodeIdentityEqual { left, right } => {
+            path_pair_owned(left, right)
+        }
         BooleanExpression::RootIdentityEqualsVariable { path, variable } => {
             path.known_owned_capacity_bytes() + variable.capacity()
         }

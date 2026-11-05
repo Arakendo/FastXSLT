@@ -759,8 +759,16 @@ pub(super) fn execute_value_of(
             )?;
             append_text(result, &value, inputs.request_id, control)?;
         }
-        ValueExpression::GeneratedNodeIdentity(path) => {
-            append_generated_node_identity(inputs, path, context, result, control)?;
+        ValueExpression::GeneratedNodeIdentity(path)
+        | ValueExpression::Xslt10FirstNodeIdentity(path) => {
+            append_generated_node_identity(
+                inputs,
+                path,
+                context,
+                matches!(select, ValueExpression::Xslt10FirstNodeIdentity(_)),
+                result,
+                control,
+            )?;
         }
         ValueExpression::Xslt10GeneratedUnionPosition(select) => {
             let value =
@@ -808,8 +816,16 @@ pub(super) fn execute_value_of(
                 control,
             )?;
         }
-        ValueExpression::NodeIdentityEqual { left, right } => {
-            let equal = evaluate_node_identity_equal(inputs, left, right, context, control)?;
+        ValueExpression::NodeIdentityEqual { left, right }
+        | ValueExpression::Xslt10FirstNodeIdentityEqual { left, right } => {
+            let equal = evaluate_node_identity_equal(
+                inputs,
+                left,
+                right,
+                context,
+                matches!(select, ValueExpression::Xslt10FirstNodeIdentityEqual { .. }),
+                control,
+            )?;
             append_boolean(inputs, equal, result, control)?;
         }
         ValueExpression::ContextNodeName => {
@@ -2412,6 +2428,7 @@ fn append_generated_node_identity(
     inputs: &SequenceInputs<'_>,
     path: &crate::xpath::path_experiment::LocationPath,
     context: Option<NodeId>,
+    first_in_document_order: bool,
     result: &mut Vec<ResultNode>,
     control: &mut InvocationControl,
 ) -> Result<(), ExecutionFailure> {
@@ -2420,6 +2437,7 @@ fn append_generated_node_identity(
         source,
         context,
         path,
+        first_in_document_order,
         inputs.request_id,
         control,
     )? {
@@ -2435,6 +2453,7 @@ fn evaluate_node_identity_equal(
     left: &crate::xpath::path_experiment::LocationPath,
     right: &crate::xpath::path_experiment::LocationPath,
     context: Option<NodeId>,
+    first_in_document_order: bool,
     control: &mut InvocationControl,
 ) -> Result<bool, ExecutionFailure> {
     let (source, context) = required_source_context(inputs, context)?;
@@ -2443,6 +2462,7 @@ fn evaluate_node_identity_equal(
         context,
         left,
         right,
+        first_in_document_order,
         inputs.request_id,
         control,
     )

@@ -1,0 +1,25 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnuw2l5akx-0nuk6qd-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.26s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+B24-C03 ordinary legacy expected=true actual=Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: None, detail: \"generate-id() requires a zero-or-one node argument\" }")
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_names::b24_c03_legacy_generate_id_cardinality_preflight' (30936) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_name_tests.rs:590:5:
+assertion `left == right` failed: XSLT 1.0 generate-id selects the first node in document order
+  left: Err("ExecutionFailure { code: \"XPTY0004\", category: Invalid, request_id: Some(\"legacy\"), work_domain: None, location: None, detail: \"generate-id() requires a zero-or-one node argument\" }")
+ right: Ok("true")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_names::b24_c03_legacy_generate_id_cardinality_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_names::b24_c03_legacy_generate_id_cardinality_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2617 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

@@ -888,6 +888,14 @@ fn selected_child_copy(
     let rooted_descendants = select
         .strip_prefix("//")
         .is_some_and(|path| path.split('/').all(is_ascii_ncname));
+    let pi_copy = select
+        .strip_prefix("./")
+        .or_else(|| select.strip_prefix("//"))
+        .and_then(|path| path.strip_prefix("processing-instruction("))
+        .and_then(|tail| tail.strip_suffix(')'))
+        .and_then(xpath_string_literal)
+        .is_some_and(is_ascii_ncname)
+        || select == "./processing-instruction()";
     let child_comments = steps == "comment()"
         || steps
             .strip_suffix("/comment()")
@@ -899,6 +907,7 @@ fn selected_child_copy(
         && !named_steps.split('/').all(is_ascii_ncname)
         && !rooted_descendants
         && !child_comments
+        && !pi_copy
         && !interior_descendants
     {
         return Err(refusal(document, element));
@@ -935,6 +944,31 @@ fn selected_child_iteration(
 ) -> Result<Instruction, CompileFailure> {
     require_probe_attribute_set(document, element, "select")?;
     let select = required_attribute(document, element, None, "select")?;
+    let literal_id_selection = select.len() <= 4096
+        && select
+            .strip_prefix("id(")
+            .and_then(|s| s.strip_suffix(')'))
+            .and_then(xpath_string_literal)
+            .is_some();
+    let path_id_selection = select.len() <= 4096
+        && select
+            .strip_prefix("id(")
+            .and_then(|s| s.strip_suffix(')'))
+            .and_then(|s| s.split_once('/'))
+            .is_some_and(|(first, last)| {
+                is_ascii_ncname(first) && is_ascii_ncname(last.strip_prefix('@').unwrap_or(last))
+            });
+    let descendant_pi = select.len() <= 4096
+        && select
+            .strip_prefix("//")
+            .and_then(|s| s.split_once("//processing-instruction("))
+            .is_some_and(|(name, target)| {
+                is_ascii_ncname(name)
+                    && target
+                        .strip_suffix(')')
+                        .and_then(xpath_string_literal)
+                        .is_some_and(is_ascii_ncname)
+            });
     // Relative/rooted named child paths with optional final wildcard, or one root-descendant name. No variable/atomic/
     // secondary-document/namespace selection or sorting is implied.
     if !matches!(
@@ -946,17 +980,51 @@ fn selected_child_iteration(
             | "//comment()"
             | "//processing-instruction()"
             | "/descendant::*"
+            | "descendant-or-self::*"
+            | "ancestor-or-self::*"
+            | "following::*"
     ) && !select
-        .strip_prefix('/')
-        .unwrap_or(select)
-        .strip_suffix("/*")
-        .unwrap_or(select.strip_prefix('/').unwrap_or(select))
-        .split('/')
-        .all(is_ascii_ncname)
+        .strip_prefix("//processing-instruction(")
+        .and_then(|tail| tail.strip_suffix(')'))
+        .and_then(xpath_string_literal)
+        .is_some_and(is_ascii_ncname)
+        && !select
+            .strip_prefix("//")
+            .and_then(|path| path.strip_suffix(']'))
+            .and_then(|path| path.split_once('['))
+            .is_some_and(|(name, predicate)| {
+                is_ascii_ncname(name) && value_admission::language(predicate)
+            })
+        && !descendant_pi
+        && !path_id_selection
+        && !literal_id_selection
+        && !value_admission::child_position_comparison(select)
+        && !value_admission::named_child_position(select)
+        && !value_admission::child_attribute_equality(select)
+        && !select
+            .strip_prefix('/')
+            .unwrap_or(select)
+            .strip_suffix("/*")
+            .unwrap_or(select.strip_prefix('/').unwrap_or(select))
+            .split('/')
+            .all(is_ascii_ncname)
         && !select
             .strip_prefix("//")
             .and_then(|path| path.strip_suffix("/descendant::*"))
             .is_some_and(is_ascii_ncname)
+        && !select
+            .strip_prefix("//")
+            .and_then(|path| path.split_once('/'))
+            .is_some_and(|(descendant, child)| {
+                is_ascii_ncname(descendant) && is_ascii_ncname(child)
+            })
+        && !select
+            .strip_prefix("//")
+            .and_then(|path| path.split_once('/'))
+            .is_some_and(|(descendant, axis)| {
+                is_ascii_ncname(descendant)
+                    && matches!(axis, "preceding::node()" | "following::node()")
+            })
         && !select.strip_prefix("//").is_some_and(is_ascii_ncname)
         && !select.strip_prefix(".//").is_some_and(is_ascii_ncname)
         && !select
@@ -974,11 +1042,12 @@ fn selected_child_iteration(
         return Err(refusal(document, element));
     }
     Ok(Instruction::ForEachNodes {
-        select: template_invocation_compiler::parse_apply_selection(
+        select: template_invocation_compiler::parse_apply_selection_with_id_compatibility(
             document,
             element,
             select,
             document.location(element).clone(),
+            true,
         )?,
         sorts: vec![],
         body: body(
@@ -1591,7 +1660,9 @@ fn value_of_with_options(
     {
         return lower_selected_value_of(document, element, version, escaping);
     }
-    if selected_bound_child_path(document, element, expression, version, bindings)? {
+    if selected_keys::literal_value(expression, version)
+        || selected_bound_child_path(document, element, expression, version, bindings)?
+    {
         return lower_selected_value_of(document, element, version, escaping);
     }
     if selected_variable_concat(expression, version, bindings, document.location(element))?
@@ -1756,17 +1827,9 @@ fn lower_selected_value_of(
 fn admitted_value(path: &str, version: LocalVersion) -> bool {
     xpath_string_literal(path).is_some()
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::source_number(path)
+            && value_admission::numeric_operation(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::literal_integral(path)
-        || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::source_integral(path)
-        || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::nonfinite_division(path)
-        || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::bounded_arithmetic(path)
-        || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::literal_integral_equality(path)
+            && value_admission::named_child_identity_equality(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::boolean_number_equality(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
@@ -1775,9 +1838,11 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
             && value_admission::short_circuit(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::source_sum(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::child_attribute_name(path)
+            && (value_admission::child_attribute_name(path)
+                || value_admission::forward_path_name(path))
+        || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::source_count(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::child_attribute_count(path)
+            && path == "ancestor-or-self::*[@xml:lang]/@xml:lang"
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::qualified_attribute(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::language(path)

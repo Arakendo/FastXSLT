@@ -214,3 +214,90 @@ fn selected_b22_two_child_language_value() {
         }
     }
 }
+
+#[test]
+fn selected_b24_ancestor_language_attribute_value() {
+    let expression = "ancestor-or-self::*[@xml:lang]/@xml:lang";
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let xml = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/a"><xsl:value-of select="{expression}"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+            for (input, expected) in [
+                ("<r xml:lang='en'> <a xml:lang='en-US'/></r>", "en|a"),
+                ("<r><a xml:lang='fr'/></r>", "fr|a"),
+                ("<r xml:lang=''><a xml:lang='en'/></r>", "|a"),
+                ("<r><a/></r>", "|a"),
+                (
+                    "<r xmlns:p='urn:wrong' p:lang='wrong'><a xml:lang='fr'/></r>",
+                    "fr|a",
+                ),
+            ] {
+                let source = Document::from_parsed(
+                    parse_document(
+                        "urn:b24-language-attribute",
+                        input.as_bytes(),
+                        super::super::super::super::super::XML_LIMITS,
+                    )
+                    .unwrap(),
+                )
+                .unwrap();
+                let mut measured = InvocationControl::unbounded();
+                assert_eq!(
+                    execute(&compiled, &source, "read", &mut measured).unwrap(),
+                    expected
+                );
+                for domain in [WorkDomain::XPathNodeVisit, WorkDomain::XdmStringValueNode] {
+                    let used = measured.consumed(domain);
+                    if used == 0 {
+                        assert_eq!(domain, WorkDomain::XdmStringValueNode);
+                        continue;
+                    }
+                    for limit in [used - 1, used] {
+                        let mut limits = WorkLimits::unbounded();
+                        match domain {
+                            WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
+                            WorkDomain::XdmStringValueNode => limits.xdm_string_value_nodes = limit,
+                            _ => unreachable!(),
+                        }
+                        let result = execute(
+                            &compiled,
+                            &source,
+                            "limit",
+                            &mut InvocationControl::new(CancellationToken::new(), limits),
+                        );
+                        if limit == used {
+                            assert_eq!(result.unwrap(), expected);
+                        } else {
+                            assert!(result.unwrap_err().contains("FXCT0002"));
+                        }
+                    }
+                }
+                let mut cancelled = InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+                assert!(
+                    execute(&compiled, &source, "cancel", &mut cancelled)
+                        .unwrap_err()
+                        .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+    }
+    excluded(&[
+        "ancestor-or-self::*[@xml:lang][1]/@xml:lang",
+        "ancestor::*[@xml:lang]/@xml:lang",
+        "ancestor-or-self::*[@id]/@id",
+        "ancestor-or-self::*[@xml:lang]/@id",
+    ]);
+}

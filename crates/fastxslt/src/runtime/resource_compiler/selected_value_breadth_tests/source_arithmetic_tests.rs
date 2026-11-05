@@ -49,12 +49,26 @@ fn b19_source_arithmetic_preflight() {
 }
 
 fn arithmetic_controls(compiled: &StylesheetProgram, source: &Document, expected: &str) {
+    measured_controls(
+        compiled,
+        source,
+        expected,
+        &[WorkDomain::XPathNodeVisit, WorkDomain::XPathOperation],
+    );
+}
+
+pub(super) fn measured_controls(
+    compiled: &StylesheetProgram,
+    source: &Document,
+    expected: &str,
+    domains: &[WorkDomain],
+) {
     let mut measured = InvocationControl::unbounded();
     assert_eq!(
         execute(compiled, source, "measure", &mut measured).unwrap(),
         expected
     );
-    for domain in [WorkDomain::XPathNodeVisit, WorkDomain::XPathOperation] {
+    for &domain in domains {
         let used = measured.consumed(domain);
         assert!(used > 0);
         for limit in [used - 1, used] {
@@ -62,6 +76,7 @@ fn arithmetic_controls(compiled: &StylesheetProgram, source: &Document, expected
             match domain {
                 WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
                 WorkDomain::XPathOperation => limits.xpath_operations = limit,
+                WorkDomain::ResultNode => limits.result_nodes = limit,
                 _ => unreachable!(),
             }
             let result = execute(
@@ -120,8 +135,7 @@ fn selected_b19_child_arithmetic() {
             arithmetic_controls(&compiled, &source, expected);
         }
         for excluded in [
-            "a div b",
-            "a mod b",
+            "a mod 2",
             "a+b+c",
             "(a+b)",
             "a/@v+b",
@@ -228,8 +242,7 @@ fn selected_b19_attribute_arithmetic() {
         for expression in [
             "a/@k+b",
             "a/@k - b/@k",
-            "a/@k div b/@k",
-            "a/@k mod b/@k",
+            "a/@k mod b",
             "((a/@k))+b/@k",
             "a/*/@k+b/@k",
             "a/@p:k+b/@k",
@@ -476,6 +489,178 @@ fn selected_b19_child_multiplication_chain() {
         ] {
             assert_eq!(
                 selected_child_program(version, &expression)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[path = "division_tests.rs"]
+mod division;
+
+#[test]
+fn selected_b23_indexed_child_count() {
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:b23:count",
+            b"<r><a><z/><z/><z/></a><b><z/></b><c><z/><z/></c><d xmlns='urn:x'><z/><z/></d></r>",
+            super::super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("count(*/z[1])", "3"),
+            ("count(*/z[2])", "2"),
+            ("count(*/z[3])", "1"),
+            ("count(*/z[0])", "0"),
+            ("count(*/z[99])", "0"),
+            ("count(*/missing[1])", "0"),
+        ] {
+            let compiled = selected_child_program(version, expression).unwrap();
+            measured_controls(
+                &compiled,
+                &source,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+        }
+        for excluded in [
+            "count(*/z[last()])",
+            "count(*/z[1+1])",
+            "count(*/p:z[2])",
+            "count(*/z[2]/a)",
+            "count(*/z[2][1])",
+            "count(*/z[-1])",
+        ] {
+            assert_eq!(
+                selected_child_program(version, excluded)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[path = "modulo_preflight_tests.rs"]
+mod modulo_preflight;
+
+#[test]
+fn selected_b24_rooted_middle_last_count() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (expression, expected) in [
+                ("count(/r/alpha[last()]/h)", "2"),
+                ("count(/r/missing[last()]/h)", "0"),
+                ("count(/missing/alpha[last()]/h)", "0"),
+            ] {
+                let xml = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/focus"><xsl:value-of select="{expression}"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                for (input, expected) in [
+                    ("<r><focus/></r>", "0"),
+                    (
+                        "<r xmlns:p='urn:p'> <alpha><h/></alpha><alpha><h/><h/><p:h/><wrap><h/></wrap></alpha><p:alpha><h/></p:alpha><focus/></r>",
+                        expected,
+                    ),
+                ] {
+                    let source = Document::from_parsed(
+                        parse_document(
+                            "urn:b24-count-last",
+                            input.as_bytes(),
+                            super::super::super::super::XML_LIMITS,
+                        )
+                        .unwrap(),
+                    )
+                    .unwrap();
+                    measured_controls(
+                        &compiled,
+                        &source,
+                        &format!("{expected}|focus"),
+                        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                    );
+                }
+            }
+        }
+        for excluded in [
+            "count(r/alpha[last()]/h)",
+            "count(/r/alpha[1]/h)",
+            "count(/r/alpha[last()]/h/x)",
+            "count(/r/alpha[last()])",
+            "count(/r/*[last()]/h)",
+            "count(/r/p:alpha[last()]/h)",
+            "count(/r/alpha[last()-1]/h)",
+        ] {
+            assert_eq!(
+                selected_child_program(version, excluded)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b24_axis_attribute_counts() {
+    let input=Document::from_parsed(parse_document("urn:b24-axis-count",b"<r v='root' xmlns:p='urn:p'> <a v='a'><b v='b'><c v='c'/><d p:v='wrong'/></b></a></r>",super::super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (focus, descendants, ancestors) in
+                [("", "4", "0"), ("r", "4", "1"), ("r/a/b", "2", "3")]
+            {
+                for (axis, expected) in [
+                    ("descendant-or-self::*", descendants),
+                    ("ancestor-or-self::*", ancestors),
+                ] {
+                    for attribute in ["v", "missing"] {
+                        let expression = format!("count({axis}/@{attribute})");
+                        let content = format!(r#"<xsl:value-of select="{expression}"/>"#);
+                        let body = if focus.is_empty() {
+                            content
+                        } else {
+                            format!(r#"<xsl:for-each select="{focus}">{content}</xsl:for-each>"#)
+                        };
+                        let xml = format!(
+                            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+                        );
+                        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                        let domains = if focus.is_empty() {
+                            &[WorkDomain::ResultNode][..]
+                        } else {
+                            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode][..]
+                        };
+                        measured_controls(
+                            &compiled,
+                            &input,
+                            if attribute == "missing" {
+                                "0"
+                            } else {
+                                expected
+                            },
+                            domains,
+                        );
+                    }
+                }
+            }
+        }
+        for expression in [
+            "count(descendant-or-self::*/@v[last()])",
+            "count(descendant-or-self::*/@*)",
+            "count(descendant-or-self::*/@p:v)",
+            "count(descendant::*/@v)",
+            "count(ancestor-or-self::*/@v/x)",
+        ] {
+            assert_eq!(
+                selected_child_program(version, expression)
                     .unwrap_err()
                     .category,
                 FailureCategory::Unsupported,

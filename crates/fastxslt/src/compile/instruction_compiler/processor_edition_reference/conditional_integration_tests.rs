@@ -1684,3 +1684,86 @@ fn selected_b20_context_name_conditions() {
         }
     }
 }
+
+#[test]
+fn selected_b24_child_count_condition() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    for version in ["1.0", "2.0", "3.0"] {
+        for (xml, count, prefix) in [
+            ("<r/>", 0, "empty"),
+            (
+                "<r>text<!--c--><?go data?><a/><p:b xmlns:p='urn:p'/></r>",
+                2,
+                "nonempty",
+            ),
+        ] {
+            let source = document("urn:b24-count-source", xml.as_bytes());
+            let style=document("urn:b24-count-style",format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="*"><xsl:choose><xsl:when test="count(./*)=0">empty</xsl:when><xsl:otherwise>nonempty</xsl:otherwise></xsl:choose><xsl:if test="count(./*)={count} and true()">correct</xsl:if><xsl:if test="count(./*)=99"><xsl:message terminate="yes">bad</xsl:message></xsl:if></xsl:template></xsl:stylesheet>"#).as_bytes());
+            let program =
+                compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+            let expected = format!("{prefix}correct");
+            let mut measured = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &source, "measure", &mut measured).unwrap(),
+                expected
+            );
+            let used = measured.consumed(WorkDomain::XPathNodeVisit);
+            if count > 0 {
+                assert!(used > 0);
+                for limit in [used - 1, used] {
+                    let mut limits = WorkLimits::unbounded();
+                    limits.xpath_node_visits = limit;
+                    let result = execute(
+                        &program,
+                        &source,
+                        "limit",
+                        &mut InvocationControl::new(CancellationToken::new(), limits),
+                    );
+                    if limit == used {
+                        assert_eq!(result.unwrap(), expected);
+                    } else {
+                        assert!(result.unwrap_err().contains("FXCT0002"));
+                    }
+                }
+                let mut cancelled = InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+                assert!(
+                    execute(&program, &source, "cancel", &mut cancelled)
+                        .unwrap_err()
+                        .contains("FXCT0001")
+                );
+            } else {
+                assert_eq!(used, 0);
+            }
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "count(./*)>0",
+            "count(./*)=-1",
+            "count(./*)=0.0",
+            "0=count(./*)",
+            "count(./*)=$v",
+            "count(./a)=0",
+        ] {
+            assert!(
+                compile(
+                    &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
+                    Edition::Legacy,
+                    &mut InvocationControl::unbounded()
+                )
+                .is_err(),
+                "{expression}"
+            );
+        }
+    }
+}

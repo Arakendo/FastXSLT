@@ -1,0 +1,35 @@
+    Blocking waiting for file lock on artifact directory
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnupyh44s7-1iio7qc-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 40.73s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+a mod b: expected 1, actual Ok("1")
+neg mod b: expected -1, actual Ok("-1")
+a mod negb: expected 1, actual Ok("1")
+neg mod negb: expected -1, actual Ok("-1")
+div mod mod: expected 0, actual Ok("0")
+fraction mod b: expected 1.5, actual Err("ExecutionFailure { code: \"FXRT1022\", category: Unsupported, request_id: Some(\"modulo-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"https://example.invalid/main.xsl\", span: 155..194 }), detail: \"a non-terminating decimal result or fractional modulo is outside the admitted exact-rational slice\" }")
+a mod zero: expected NaN, actual Err("ExecutionFailure { code: \"FXRT1022\", category: Unsupported, request_id: Some(\"modulo-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"https://example.invalid/main.xsl\", span: 155..190 }), detail: \"a zero divisor is outside the admitted source-dependent numeric slice\" }")
+zero mod zero: expected NaN, actual Err("ExecutionFailure { code: \"FXRT1022\", category: Unsupported, request_id: Some(\"modulo-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"https://example.invalid/main.xsl\", span: 155..193 }), detail: \"a zero divisor is outside the admitted source-dependent numeric slice\" }")
+large mod b: expected 0, actual Ok("1")
+missing mod b: expected NaN, actual Ok("NaN")
+bad mod b: expected NaN, actual Ok("NaN")
+9007199254740993 mod 2: expected 0, actual Ok("0")
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::modulo_preflight::b24_source_modulo_preflight' (14156) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\modulo_preflight_tests.rs:50:5:
+Unmet legacy source-modulo cases: ["fraction mod b", "a mod zero", "zero mod zero", "large mod b"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::modulo_preflight::b24_source_modulo_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::modulo_preflight::b24_source_modulo_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2583 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

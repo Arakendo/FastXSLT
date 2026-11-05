@@ -554,3 +554,100 @@ fn selected_copy_wildcard_preserves_focus_order_subtrees_and_views() {
         );
     }
 }
+
+#[test]
+fn selected_b24_processing_instruction_copy() {
+    let input=Document::from_parsed(parse_document("urn:b24-copy-pi",b"<?b-pi before?><r><group> <?b-pi direct?><?B-pi wrong?><nested><?b-pi deep?></nested></group></r><?b-pi after?>",super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in [false, true] {
+            for (selector, expected) in [
+                (
+                    "./processing-instruction()",
+                    "<out><?b-pi direct?><?B-pi wrong?></out>",
+                ),
+                (
+                    "./processing-instruction('b-pi')",
+                    "<out><?b-pi direct?></out>",
+                ),
+                (
+                    "//processing-instruction('b-pi')",
+                    "<out><?b-pi before?><?b-pi direct?><?b-pi deep?><?b-pi after?></out>",
+                ),
+                (
+                    "./processing-instruction(&quot;b-pi&quot;)",
+                    "<out><?b-pi direct?></out>",
+                ),
+                ("//processing-instruction('missing')", "<out></out>"),
+            ] {
+                let compiled = program(version, selector, strip).unwrap();
+                let mut measured = InvocationControl::unbounded();
+                assert_eq!(
+                    execute(&compiled, &input, "copy", &mut measured).unwrap(),
+                    expected
+                );
+                for domain in [
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::ResultNode,
+                    WorkDomain::ResultTextByte,
+                ] {
+                    let used = measured.consumed(domain);
+                    if domain == WorkDomain::ResultTextByte && selector.contains("missing") {
+                        continue;
+                    }
+                    assert!(used > 0, "{domain:?}");
+                    for limit in [used - 1, used] {
+                        let mut limits = WorkLimits::unbounded();
+                        match domain {
+                            WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
+                            WorkDomain::ResultNode => limits.result_nodes = limit,
+                            WorkDomain::ResultTextByte => limits.result_text_bytes = limit,
+                            _ => unreachable!(),
+                        }
+                        let result = execute(
+                            &compiled,
+                            &input,
+                            "limit",
+                            &mut InvocationControl::new(CancellationToken::new(), limits),
+                        );
+                        if limit == used {
+                            assert_eq!(result.unwrap(), expected);
+                        } else {
+                            assert!(result.unwrap_err().contains("FXCT0002"));
+                        }
+                    }
+                }
+                let mut cancelled = InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+                assert!(
+                    execute(&compiled, &input, "cancel", &mut cancelled)
+                        .unwrap_err()
+                        .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        for excluded in [
+            "./processing-instruction()[1]",
+            "//processing-instruction()",
+            "//processing-instruction('b-pi')[1]",
+            "//x//processing-instruction('b-pi')",
+            "./processing-instruction($v)",
+            "//processing-instruction('p:name')",
+        ] {
+            assert_eq!(
+                program(version, excluded, false).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}

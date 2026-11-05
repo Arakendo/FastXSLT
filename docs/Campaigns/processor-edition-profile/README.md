@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete (9/9); B22 complete 10/10; review due; selected 935 (+20)**.
+Status: **R0 complete (9/9); B25 active 17/30; C01 closed; selected 1018; ordinary 2504**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -9,7 +9,29 @@ accounting. No public selector, default change or conformance claim is authorize
 
 ## Current work
 
-- **B22 complete 10/10; review due:** maintainer approved B21 and continuation
+- **B25 active17/30:** selected1018 (+32 from batch start), ordinary2504 byte-identical.
+  S14-S17 added5 exact cases through bounded existence, position and Boolean
+  predicates. All gates and WASM pass; no open blocker. Thirteen slices remain
+  authorized with early-stop rules. No next scope or active process.
+  [C01 review](evidence/b25-c01-selection-policy-2026-11-04.md),
+  [live register](breadth-workflow.md#live-b25-register),
+  [progress](evidence/b25-progress-2026-11-04.md).
+
+- **B24 complete30/30; accepted for continuation:** selected986 (+33), ordinary2504 unchanged.
+  C01/C02/C03 closed. All repository gates, both full replays and WASM passed.
+  [Completion review](evidence/b24-completion-review-2026-11-04.md),
+  [live register](breadth-workflow.md#live-b24-register),
+  [progress](evidence/b24-progress-2026-11-04.md).
+  B25 started under the same interval; R0 unchanged; B23/B24 uncommitted.
+
+- **B23 complete10/10; accepted2026-11-04:** selected953 (+18), ordinary2504
+  byte-identical. [Completion review](evidence/b23-completion-review-2026-11-03.md).
+  C01 approved repair closed; all gates/WASM pass. No open blocker.
+  [Progress](evidence/b23-progress-2026-11-03.md),
+  [live register](breadth-workflow.md#live-b23-register). B23 remains uncommitted;
+  B22 committed `5b73d4a1`. B24 authorized as recorded above.
+
+- **B22 complete 10/10; accepted for continuation:** maintainer approved B21 and continuation
   on 2026-11-03. B20/B21 committed as `b8cf2952`. Selected 935 (+20), ordinary
   2,504. [Review](evidence/b22-completion-review-2026-11-03.md); [progress](evidence/b22-progress-2026-11-03.md); persistent scope/count
   in [workflow](breadth-workflow.md). No blocker.

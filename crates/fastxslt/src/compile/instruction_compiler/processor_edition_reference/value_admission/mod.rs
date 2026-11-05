@@ -29,6 +29,8 @@ pub(super) fn source_string(expression: &str) -> bool {
             .is_some_and(|argument| {
                 let argument = argument.trim();
                 argument.split('/').all(is_ascii_ncname)
+                    || matches!(argument, "number(.)" | "number()")
+                    || context_number_product(argument)
                     || xpath_string_literal(argument).is_some()
                     || matches!(argument, "true()" | "false()")
                     || {
@@ -286,12 +288,30 @@ pub(super) fn literal_number_value(expression: &str) -> bool {
         && crate::xpath::constant_numeric_experiment::number_function_call(expression).is_some_and(
             |argument| {
                 xpath_string_literal(argument).is_some()
+                    || literal_number_product_or_quotient(argument)
                     || template_arguments::selected_integer_argument(argument)
+                    || (argument
+                        .trim()
+                        .strip_prefix('-')
+                        .unwrap_or(argument.trim())
+                        .split_once('.')
+                        .is_some_and(|(integer, fraction)| {
+                            !integer.is_empty()
+                                && !fraction.is_empty()
+                                && integer
+                                    .bytes()
+                                    .chain(fraction.bytes())
+                                    .all(|b| b.is_ascii_digit())
+                        })
+                        && finite_numeric_value(argument))
             },
         )
 }
 
 pub(super) fn literal_boolean_pair_value(expression: &str) -> bool {
+    if bounded_modulo_conjunction(expression) {
+        return true;
+    }
     let literal = |value: &str| {
         let value = value.trim();
         template_arguments::selected_integer_argument(value)
@@ -471,6 +491,9 @@ pub(super) fn finite_integer_arithmetic(expression: &str) -> bool {
 }
 
 pub(super) fn literal_integral_equality(expression: &str) -> bool {
+    if number_arithmetic_equality(expression) {
+        return true;
+    }
     if expression.len() > 4096 {
         return false;
     }
@@ -540,7 +563,30 @@ pub(super) fn child_attribute_name(expression: &str) -> bool {
             })
 }
 
-pub(super) fn child_attribute_count(expression: &str) -> bool {
+pub(super) fn source_count(expression: &str) -> bool {
+    child_attribute_count(expression)
+        || indexed_child_count(expression)
+        || rooted_middle_last_count(expression)
+        || axis_attribute_count(expression)
+        || literal_id_count(expression)
+}
+
+fn indexed_child_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("count(*/")
+            .and_then(|body| body.strip_suffix("])"))
+            .and_then(|body| body.split_once('['))
+            .is_some_and(|(name, index)| {
+                is_ascii_ncname(name)
+                    && !index.is_empty()
+                    && index.bytes().all(|b| b.is_ascii_digit())
+                    && index.parse::<u32>().is_ok()
+            })
+}
+
+fn child_attribute_count(expression: &str) -> bool {
     expression.len() <= 4096
         && expression
             .trim()
@@ -558,6 +604,8 @@ pub(super) fn context_leaf(expression: &str) -> bool {
     matches!(
         expression.trim(),
         "name()"
+            | "namespace-uri()"
+            | "local-name()"
             | "name(.)"
             | "self::node()"
             | "."
@@ -677,7 +725,11 @@ pub(super) fn child_arithmetic(expression: &str) -> bool {
 }
 
 pub(super) fn bounded_arithmetic(expression: &str) -> bool {
-    child_multiplication_chain(expression)
+    attribute_quotient_remainder(expression)
+        || child_quotient_remainder(expression)
+        || child_multiplication_chain(expression)
+        || child_division_chain(expression)
+        || child_product_divisions(expression)
         || negative_attribute_subtraction(expression)
         || negative_child_arithmetic(expression)
         || nested_numeric_equality(expression)
@@ -872,7 +924,18 @@ fn child_attribute_language(expression: &str) -> bool {
 }
 
 pub(super) fn child_selection_value(expression: &str) -> bool {
-    child_position(expression)
+    if literal_id_attribute(expression) {
+        return true;
+    }
+    child_boolean_literal_equality(expression)
+        || literal_number_position(expression)
+        || descendant_axis_exists(expression)
+        || explicit_child_exists(expression)
+        || ancestor_self_union_attribute_last(expression)
+        || axis_attribute_last(expression)
+        || ancestor_attribute_first(expression)
+        || child_position(expression)
+        || named_child_terminal_last(expression)
         || filtered_child_position(expression)
         || child_attribute_and_position(expression)
         || child_attribute_language(expression)
@@ -891,4 +954,429 @@ fn two_child_language(expression: &str) -> bool {
         && is_ascii_ncname(parent)
         && is_ascii_ncname(child)
         && language(predicate)
+}
+
+// Selection admission only; predicate semantics remain in shared XPath.
+pub(super) fn child_position_comparison(expression: &str) -> bool {
+    let Some((name, predicate)) = expression.strip_suffix(']').and_then(|s| s.split_once('['))
+    else {
+        return false;
+    };
+    let Some(rest) = predicate.trim().strip_prefix("position()") else {
+        return false;
+    };
+    let rest = rest.trim_start();
+    let Some(number) = ["!=", "<=", ">=", "=", "<", ">"]
+        .iter()
+        .find_map(|op| rest.strip_prefix(op))
+    else {
+        return false;
+    };
+    let number = number.trim();
+    is_ascii_ncname(name)
+        && !number.is_empty()
+        && number.bytes().all(|b| b.is_ascii_digit())
+        && number.parse::<u32>().is_ok()
+}
+
+pub(super) fn named_child_position(expression: &str) -> bool {
+    expression
+        .split_once('[')
+        .is_some_and(|(name, _)| is_ascii_ncname(name))
+        && child_position(expression)
+}
+
+// Shared lexical eligibility for selection; no predicate evaluation lives here.
+pub(super) fn child_attribute_equality(expression: &str) -> bool {
+    let Some((name, predicate)) = expression
+        .strip_suffix(']')
+        .and_then(|s| s.split_once("[@"))
+    else {
+        return false;
+    };
+    let Some((attribute, literal)) = predicate.split_once('=') else {
+        return false;
+    };
+    is_ascii_ncname(name)
+        && is_ascii_ncname(attribute)
+        && xpath_string_literal(literal).is_some()
+        && literal.len() >= 2
+        && !literal[1..literal.len() - 1].contains(char::from(literal.as_bytes()[0]))
+}
+
+fn child_quotient_remainder(expression: &str) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator, split_paths};
+    expression.len() <= 4096
+        && !expression.contains(['(', ')'])
+        && split_paths(expression).is_some_and(|(left, operator, right)| {
+            matches!(
+                operator,
+                BinaryNumericOperator::Divide | BinaryNumericOperator::Modulo
+            ) && is_ascii_ncname(left.trim())
+                && is_ascii_ncname(right.trim())
+        })
+}
+
+fn attribute_quotient_remainder(expression: &str) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator, split_paths};
+    let operand = |value: &str| {
+        value
+            .trim()
+            .split_once("/@")
+            .is_some_and(|(child, attribute)| is_ascii_ncname(child) && is_ascii_ncname(attribute))
+    };
+    expression.len() <= 4096
+        && !expression.contains(['(', ')'])
+        && split_paths(expression).is_some_and(|(left, operator, right)| {
+            matches!(
+                operator,
+                BinaryNumericOperator::Divide | BinaryNumericOperator::Modulo
+            ) && operand(left)
+                && operand(right)
+        })
+}
+
+fn named_child_terminal_last(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix("[last()]")
+            .and_then(|path| path.split_once('/'))
+            .is_some_and(|(parent, terminal)| {
+                is_ascii_ncname(parent)
+                    && matches!(
+                        terminal,
+                        "*" | "child::*"
+                            | "descendant::*"
+                            | "child::node()"
+                            | "child::text()"
+                            | "child::comment()"
+                    )
+            })
+}
+
+fn rooted_middle_last_count(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some(path) = expression
+        .strip_prefix("count(/")
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return false;
+    };
+    let mut parts = path.split('/');
+    matches!((parts.next(), parts.next(), parts.next(), parts.next()),
+        (Some(root), Some(middle), Some(child), None)
+        if is_ascii_ncname(root) && middle.strip_suffix("[last()]").is_some_and(is_ascii_ncname) && is_ascii_ncname(child))
+}
+
+fn child_division_chain(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let mut operand = true;
+    let mut count = 0;
+    for token in expression
+        .split([' ', '\t', '\r', '\n'])
+        .filter(|s| !s.is_empty())
+    {
+        if operand {
+            count += 1;
+            if count > 16 || !is_ascii_ncname(token) {
+                return false;
+            }
+        } else if token != "div" {
+            return false;
+        }
+        operand = !operand;
+    }
+    !operand && count >= 3
+}
+
+fn child_product_divisions(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some((product, tail)) = expression
+        .trim()
+        .strip_prefix('(')
+        .and_then(|s| s.split_once(')'))
+    else {
+        return false;
+    };
+    if !child_multiplication_chain(product) {
+        return false;
+    }
+    let mut count = product.split('*').count();
+    let initial = count;
+    let mut operand = false;
+    for token in tail
+        .split([' ', '\t', '\r', '\n'])
+        .filter(|s| !s.is_empty())
+    {
+        if operand {
+            count += 1;
+            if count > 16 || !is_ascii_ncname(token) {
+                return false;
+            }
+        } else if token != "div" {
+            return false;
+        }
+        operand = !operand;
+    }
+    !operand && count > initial
+}
+
+pub(super) fn forward_path_name(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some(path) = expression
+        .strip_prefix("name(")
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return false;
+    };
+    let mut count = 0;
+    for step in path.strip_prefix('/').unwrap_or(path).split('/') {
+        count += 1;
+        let Some((axis, test)) = step.split_once("::") else {
+            return false;
+        };
+        if count > 3
+            || !matches!(axis, "self" | "child" | "descendant" | "descendant-or-self")
+            || !(test == "node()" || is_ascii_ncname(test))
+        {
+            return false;
+        }
+    }
+    count > 0
+}
+
+fn ancestor_attribute_first(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("ancestor-or-self::*[@")
+            .or_else(|| expression.strip_prefix("(ancestor-or-self::*)[@"))
+            .and_then(|tail| tail.split_once("][1]/@"))
+            .is_some_and(|(filter, selected)| is_ascii_ncname(filter) && filter == selected)
+}
+
+fn axis_attribute_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("count(")
+            .and_then(|body| body.strip_suffix(')'))
+            .and_then(|path| path.split_once("/@"))
+            .is_some_and(|(axis, attribute)| {
+                matches!(axis, "descendant-or-self::*" | "ancestor-or-self::*")
+                    && is_ascii_ncname(attribute)
+            })
+}
+
+fn axis_attribute_last(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some((left, right)) = expression.split_once("/@") else {
+        return false;
+    };
+    let axis = |s: &str| matches!(s, "descendant-or-self::*" | "ancestor-or-self::*");
+    (axis(left) && right.strip_suffix("[last()]").is_some_and(is_ascii_ncname))
+        || (left.strip_suffix("[last()]").is_some_and(axis) && is_ascii_ncname(right))
+        || (left.strip_prefix('(').is_some_and(axis)
+            && right.strip_suffix(")[last()]").is_some_and(is_ascii_ncname))
+        || (left
+            .strip_prefix('(')
+            .and_then(|s| s.strip_suffix(')'))
+            .is_some_and(axis)
+            && right.strip_suffix("[last()]").is_some_and(is_ascii_ncname))
+}
+
+fn ancestor_self_union_attribute_last(expression: &str) -> bool {
+    expression.len() <= 4096
+        && (expression
+            .strip_prefix("(ancestor::*|self::*)/@")
+            .and_then(|s| s.strip_suffix("[last()]"))
+            .is_some_and(is_ascii_ncname)
+            || expression
+                .strip_prefix("((ancestor::*|self::*)/@")
+                .and_then(|s| s.strip_suffix(")[last()]"))
+                .is_some_and(is_ascii_ncname))
+}
+
+fn context_number_product(expression: &str) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator, split_paths};
+    split_paths(expression).is_some_and(|(left, operator, right)| {
+        let number = |value: &str| {
+            crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(value.trim())
+                .is_some_and(f64::is_finite)
+        };
+        let context = |value: &str| value.trim() == "number(.)";
+        operator == BinaryNumericOperator::Multiply
+            && (number(left) && context(right) || context(left) && number(right))
+    })
+}
+
+fn literal_number_product_or_quotient(expression: &str) -> bool {
+    expression
+        .split_once('*')
+        .or_else(|| expression.split_once(" div "))
+        .is_some_and(|(left, right)| {
+            let number = |value: &str| {
+                crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(value.trim())
+                    .is_some_and(f64::is_finite)
+            };
+            number(left)
+                && number(right)
+                && crate::xpath::constant_numeric_experiment::fold_xslt10_finite_arithmetic(
+                    expression,
+                )
+                .is_some()
+        })
+}
+
+fn number_arithmetic_equality(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    expression
+        .strip_prefix("(number(")
+        .and_then(|body| body.strip_suffix("))"))
+        .and_then(|body| body.split_once(") = ("))
+        .is_some_and(|(left, right)| {
+            (is_ascii_ncname(left)
+                || crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(left)
+                    .is_some_and(f64::is_finite))
+                && literal_number_product_or_quotient(right)
+                && (is_ascii_ncname(left)
+                    || crate::xpath::constant_numeric_experiment::fold_xslt10_finite_comparison(
+                        expression,
+                    )
+                    .is_some())
+        })
+}
+
+fn literal_id_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("count(id(")
+            .and_then(|body| body.strip_suffix("))"))
+            .and_then(xpath_string_literal)
+            .is_some()
+}
+
+fn literal_id_attribute(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("id(")
+            .and_then(|body| body.rsplit_once(")/@"))
+            .is_some_and(|(ids, attribute)| {
+                xpath_string_literal(ids).is_some() && is_ascii_ncname(attribute)
+            })
+}
+
+pub(super) fn named_child_identity_equality(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression.split_once('=').is_some_and(|(left, right)| {
+            let child = |value: &str| {
+                value
+                    .trim()
+                    .strip_prefix("generate-id(")
+                    .and_then(|body| body.strip_suffix(')'))
+                    .is_some_and(is_ascii_ncname)
+            };
+            child(left) && child(right)
+        })
+}
+
+pub(super) fn numeric_operation(expression: &str) -> bool {
+    source_number(expression)
+        || literal_integral(expression)
+        || source_integral(expression)
+        || nonfinite_division(expression)
+        || bounded_arithmetic(expression)
+        || literal_integral_equality(expression)
+}
+
+fn bounded_modulo_conjunction(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let clauses = expression.split(" and ");
+    (2..=16).contains(&clauses.clone().count())
+        && clauses.into_iter().all(|clause| {
+            let integer = |value: &str| {
+                let value = value.trim();
+                (!value.starts_with('+'))
+                    .then(|| value.parse::<i32>().ok())
+                    .flatten()
+            };
+            clause
+                .trim()
+                .strip_prefix('(')
+                .and_then(|body| body.strip_suffix(')'))
+                .and_then(|body| body.split_once('='))
+                .is_some_and(|(modulo, expected)| {
+                    integer(expected).is_some()
+                        && modulo.split_once(" mod ").is_some_and(|(left, right)| {
+                            integer(left).is_some()
+                                && integer(right).is_some_and(|divisor| divisor != 0)
+                        })
+                })
+        })
+}
+
+fn explicit_child_exists(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix(']')
+            .and_then(|s| {
+                s.split_once("[child::")
+                    .or_else(|| s.split_once("[descendant-or-self::"))
+            })
+            .is_some_and(|(parent, child)| is_ascii_ncname(parent) && is_ascii_ncname(child))
+}
+
+fn descendant_axis_exists(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("//")
+            .and_then(|s| s.strip_suffix(']'))
+            .and_then(|s| s.split_once('['))
+            .is_some_and(|(name, predicate)| {
+                is_ascii_ncname(name)
+                    && predicate
+                        .strip_prefix("ancestor::")
+                        .or_else(|| predicate.strip_prefix("ancestor-or-self::"))
+                        .or_else(|| predicate.strip_prefix("attribute::"))
+                        .or_else(|| predicate.strip_prefix("parent::"))
+                        .is_some_and(is_ascii_ncname)
+            })
+}
+
+fn literal_number_position(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix(")]")
+            .and_then(|s| s.split_once("[number("))
+            .is_some_and(|(name, argument)| {
+                is_ascii_ncname(name)
+                    && xpath_string_literal(argument).is_some_and(|number| {
+                        number.bytes().all(|b| b.is_ascii_digit())
+                            && number.parse::<u16>().is_ok_and(|n| (1..=1024).contains(&n))
+                    })
+            })
+}
+
+fn child_boolean_literal_equality(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix(']')
+            .and_then(|s| s.split_once('['))
+            .is_some_and(|(name, predicate)| {
+                is_ascii_ncname(name) && mixed_boolean_equality_value(predicate)
+            })
 }

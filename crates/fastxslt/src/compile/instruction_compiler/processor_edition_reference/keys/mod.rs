@@ -21,9 +21,11 @@ pub(super) fn validate_declaration(
     }
     if !is_ascii_ncname(required_attribute(document, element, None, "name")?)
         || !is_ascii_ncname(required_attribute(document, element, None, "match")?)
-        || !required_attribute(document, element, None, "use")?
-            .strip_prefix('@')
-            .is_some_and(is_ascii_ncname)
+        || !is_ascii_ncname(
+            required_attribute(document, element, None, "use")?
+                .strip_prefix('@')
+                .unwrap_or(required_attribute(document, element, None, "use")?),
+        )
     {
         return Err(refusal(document, element));
     }
@@ -64,4 +66,59 @@ pub(super) fn lookup(
         document.location(element),
     )
     .map(Some)
+}
+
+pub(super) fn literal_value(expression: &str, version: LocalVersion) -> bool {
+    if matches!(version, LocalVersion::ModernWitness(_)) || expression.len() > 4096 {
+        return false;
+    }
+    if let Some(arguments) = expression
+        .trim()
+        .strip_prefix("count(key(")
+        .and_then(|s| s.strip_suffix("))"))
+    {
+        return literal_arguments(arguments);
+    }
+    if let Some(arguments) = expression.trim().strip_prefix("key(").and_then(|s| {
+        s.strip_suffix(")[last()]")
+            .or_else(|| s.strip_suffix(")[last()=position()]"))
+    }) {
+        return literal_arguments(arguments);
+    }
+    let Some((arguments, child)) = expression
+        .trim()
+        .strip_prefix("key(")
+        .and_then(|s| s.rsplit_once('/'))
+    else {
+        return false;
+    };
+    if !is_ascii_ncname(child) {
+        return false;
+    }
+    let arguments = if let Some((call, index)) = arguments.rsplit_once(")[") {
+        let Some(index) = index.strip_suffix(']') else {
+            return false;
+        };
+        let index = index.strip_prefix("position()=").unwrap_or(index);
+        if !index.bytes().all(|b| b.is_ascii_digit())
+            || !index.parse::<u16>().is_ok_and(|n| (1..=1024).contains(&n))
+        {
+            return false;
+        }
+        call
+    } else {
+        let Some(call) = arguments.strip_suffix(')') else {
+            return false;
+        };
+        call
+    };
+    literal_arguments(arguments)
+}
+
+fn literal_arguments(arguments: &str) -> bool {
+    let Some(arguments) = crate::xpath::static_string_experiment::split_arguments(arguments, 2)
+    else {
+        return false;
+    };
+    matches!(arguments.as_slice(), [key, value] if xpath_string_literal(key.trim()).is_some_and(is_ascii_ncname) && xpath_string_literal(value.trim()).is_some())
 }

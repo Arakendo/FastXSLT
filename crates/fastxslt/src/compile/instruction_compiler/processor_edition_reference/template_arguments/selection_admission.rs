@@ -9,12 +9,17 @@ pub(super) fn refuses(select: &str) -> bool {
             | "node()"
             | "text()"
             | "comment()"
+            | "./comment()"
+            | "./processing-instruction()"
             | "processing-instruction()"
             | "@*/child::*"
             | "@*/descendant::node()"
             | "@*/preceding-sibling::node()"
             | "@*/following-sibling::*"
             | "@*/following::*"
+            | "@*/following::comment()"
+            | "@*/following::text()"
+            | "@*/following::processing-instruction()"
             | "@*/preceding::*"
             | "@*/parent::*"
             | "@*/ancestor::*"
@@ -31,7 +36,9 @@ pub(super) fn refuses(select: &str) -> bool {
             | "preceding-sibling::*/following-sibling::*"
             | "following-sibling::*/preceding-sibling::*"
     ) && !select.strip_prefix("..//").is_some_and(is_ascii_ncname)
+        && !select.strip_prefix(".//").is_some_and(is_ascii_ncname)
         && !select.strip_prefix("../@").is_some_and(is_ascii_ncname)
+        && !super::super::value_admission::child_attribute_equality(select)
         && !self_named_existence(select)
         && !named_child_composition(select)
         && !sibling_union(select)

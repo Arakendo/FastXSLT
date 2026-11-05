@@ -1,0 +1,226 @@
+    Blocking waiting for file lock on artifact directory
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnu0f8m54h-0tk8hd3-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 44.91s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 201 tests
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::non_test_selected_entry_refuses_literal_result_stylesheet_as_unsupported ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::non_test_selected_entry_refuses_embedded_principals_and_dependencies ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::non_test_selected_entry_does_not_fall_back_to_baseline_for_guarded_grammar ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::non_test_selected_entry_uses_legacy_semantics_and_retains_qualification ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::non_test_selected_entry_keeps_processor_reporting_and_error_timing ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::non_test_selected_entry_preserves_budget_cancel_and_recovery ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::non_test_selected_entry_preserves_six_owner_introspection_boundary ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b20_parent_attribute_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::attributes::selected_b22_attribute_document_order_axes ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b20_two_step_child_descendant_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b20_self_node_kinds ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::attributes::selected_b23_attribute_following_kinds ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::attributes::selected_b21_attribute_empty_axes ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b21_opposite_sibling_composition ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::indexed::selected_b22_indexed_sibling_chains ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b21_rooted_descendant_wildcard ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b21_parent_descendant_name ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b20_named_child_composition ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b21_self_named_existence ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::attributes::selected_b21_attribute_parent_ancestor ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b21_both_indexed_sibling_composition ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::selected_b17_explicit_child_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::selected_b17_descendant_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b23_relative_named_descendant_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b23_relative_comment_pi_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::selected_b17_self_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_iteration_tests::b19_attribute_focus_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::indexed::selected_b22_preceding_parent_following ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b22_rooted_ancestor_wildcard ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::selected_b18_parent_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_iteration_tests::selected_b19_absolute_descendant_elements ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::selected_b18_ancestor_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::selected_b18_document_axis_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_comment_tests::selected_comment_controls_and_reuse_survive_failure ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_comment_tests::selected_comment_content_uses_shared_execution_and_strict_preprocessing ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b22_sibling_union ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_comment_tests::selected_comment_keeps_policy_error_timing_and_refusal_boundaries ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::selected_b18_sibling_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_boolean_constants_share_atomic_copy_and_controls ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_iteration_tests::selected_b20_root_named_descendants ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_iteration_tests::selected_b19_document_kind_iteration ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_path_preserves_subtree_namespaces_and_effective_whitespace ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_iteration_tests::selected_b18_sibling_iteration ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_path_control_failures_allow_reuse ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_direct_current_and_root_remain_distinct ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b21_indexed_first_sibling_composition ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_final_wildcard_preserves_child_order_root_focus_and_views ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_child_comments_preserve_order_focus_and_controls ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_wildcard_preserves_focus_order_subtrees_and_views ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::selected_b20_indexed_wildcard_axes ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_root_descendants_preserve_order_names_and_views ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_path_refuses_adjacent_selection_families ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_integer_constants_use_exact_bounded_argument_domain ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_encoding_tests::selected_encoding_utf16_ceiling_observation ... ignored, manual B03 UTF-16 serializer ceiling observation
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_path_root_relative_order_and_empty_selection ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_interior_descendants_preserve_focus_order_and_views ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_iteration_tests::selected_b19_descendant_attribute_iteration ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::selected_b20_two_parent_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_encoding_tests::selected_latin1_output_limits_cancel_and_reuse ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_descendant_iteration_tests::selected_descendant_iteration_keeps_adjacent_grammar_guarded ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_encoding_tests::selected_latin1_unrepresentable_content_and_reuse ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_descendant_iteration_tests::selected_descendant_iteration_controls_and_reuse ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_encoding_tests::shared_utf16_bounded_staging_preserves_unicode_and_limits ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_encoding_tests::selected_utf16_byte_admission_is_case_insensitive_and_not_string_output ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_encoding_tests::shared_utf16_small_ceiling_stops_large_body_before_retention ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pattern_tests::b17_node_pattern_temporary_attribute_dispatch_is_explicitly_unsupported ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_copy_path_tests::selected_copy_string_literals_are_text_not_markup ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pattern_tests::b17_node_pattern_dispatch_controls_and_recovery ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pi_tests::selected_pi_controls_and_post_failure_reuse ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::filtered::selected_b23_child_attribute_equality ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::b09_c01_string_equality_correctness_witness ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_encoding_tests::selected_latin1_bytes_and_guarded_encodings ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::b10_numeric_string_xml_whitespace_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::indexed::selected_b22_following_parent_child ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pi_tests::selected_pi_content_policy_and_message_conversion ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::b11_number_function_whitespace_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::b11_number_profile_and_double_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c04_finite_arithmetic_precision_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pattern_tests::selected_b17_simple_node_kind_patterns ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pi_tests::selected_pi_error_timing_and_guarded_targets ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c05_explicit_type_remains_exact ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c05_binding_types_scope_and_controls ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c05_numeric_string_conversion_preserves_storage_and_strings ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_descendant_iteration_tests::selected_wildcard_iteration_uses_element_children_and_restores_focus ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c05_remaining_arithmetic_consumers ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c04_arithmetic_domains_and_controls ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c05_signed_zero_and_downstream_controls ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c06_boolean_number_controls ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c05_supplied_parameter_and_comparison_controls ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b23_position_comparison_iteration ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c06_boolean_number_token_boundaries ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_descendant_iteration_tests::selected_final_wildcard_iteration_preserves_focus_and_effective_children ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::selected_b16_c06_refusal_is_preserved ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::context_strings::selected_b13_context_iteration_and_whitespace ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b23_numeric_child_iteration ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::context_strings::selected_b13_context_strings ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::b16_c06_boolean_number_valid_forms ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::context_strings::selected_b13_text_node_normalization ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pattern_tests::selected_b17_child_kind_iteration ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_pattern_tests::selected_b17_child_kind_dispatch ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_string_length_cardinality_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_numeric_comparison_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_string_length_repair_controls ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::selected_b16_boolean_number_equality ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::selected_b16_integer_subtraction ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_substring_rounding_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_descendant_iteration_tests::selected_rooted_iteration_distinguishes_absolute_paths ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::selected_b16_literal_integral_equality ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::nonfinite_numbers::b17_short_circuit_lexical_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::finite_arithmetic::selected_b16_two_integer_arithmetic ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_concat_literals ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_string_length_child_path ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_contains_literals ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_descendant_iteration_tests::selected_descendant_iteration_roots_order_focus_and_views ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_string_length_literal ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_finite_literal_comparisons ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::nonfinite_numbers::selected_b18_nan_integral ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::numeric_strings::b13_c01_large_integer_and_literal_folding_boundaries ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_translate_literals ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_normalize_space_literal_and_child_paths ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_delimiter_literals ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::numeric_strings::b13_c01_numeric_string_conversion_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::numeric_strings::b13_c02_source_concat_numeric_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::nonfinite_numbers::selected_b17_short_circuit_values ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::numeric_strings::b13_c02_numeric_parts_preserve_limits_and_reuse ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::nonfinite_numbers::selected_b18_nan_arithmetic ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::nonfinite_numbers::selected_b16_nonfinite_division ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_literal_boolean_shared_reference_pins_truth_and_arity ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_substring_literals ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::node_set_comparisons::selected_b22_filtered_node_set_comparisons ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::nonfinite_numbers::selected_b18_nan_number_equality ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_existing_boolean_path_condition_pins_truth_and_refusals ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_boolean_child_paths_match_existing_condition_oracle ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::literal_strings::selected_b12_source_string_predicates ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::nonfinite_numbers::selected_b16_nonfinite_constant_comparisons ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::numeric_strings::selected_b13_static_atomic_concat ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_child_attribute_paths_are_read_only_and_first_node ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::numeric_strings::b13_c01_all_static_string_consumers_and_controls ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::numeric_strings::selected_b13_atomic_string_conversion ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_constant_booleans_use_shared_semantics ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::b19_source_arithmetic_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_string_comparisons_after_b09_c01_preserve_text ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::b19_nested_conversion_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_explicit_relative_paths_preserve_first_node_and_views ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_literal_starts_with_preserves_strings_and_scope ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_boolean_literal_comparisons_use_shared_value_semantics ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::division::selected_b23_child_division ... FAILED
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_integer_comparisons_share_scalar_semantics ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_literal_boolean_conversions_reuse_shared_scalar ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_literal_number_preserves_policy_precision_and_scope ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_numeric_literals_preserve_xpath10_double_formatting ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_literal_boolean_pairs_preserve_truth_and_short_circuit ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_names::selected_b17_child_attribute_counts ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_mixed_boolean_equality_preserves_conversion_precedence ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b19_child_subtraction ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c01_number_controls_views_and_reuse ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c01_source_number_cardinality_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_names::selected_b18_descendant_comment_count ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c02_literal_integral_binary64_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c03_source_integral_controls_and_lexical ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_ordered_strings_use_numeric_not_lexical_order ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c02_literal_integral_policy_and_boundaries ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c03_source_integral_compatibility_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b19_child_arithmetic ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_names::selected_b17_child_attribute_names ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b19_negative_attribute_subtraction ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b19_negative_child_arithmetic ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c01_legacy_number_lexical_and_consumers ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::b16_c03_source_integral_controls_and_views ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b19_child_multiplication_chain ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::selected_value_numeric_string_equality_uses_repaired_conversion ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_names::selected_b18_first_preceding_attribute ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b19_attribute_arithmetic ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::selected_b19_nested_numeric_equality ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::selected_b16_named_source_integral ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::selected_b16_named_source_number ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::languages::selected_b15_language_value ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::positions::selected_b15_text_position ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::positions::selected_b15_wildcard_position ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::positions::selected_b20_last_child_value ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::selected_b16_literal_integral_functions ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::positions::selected_b15_named_child_position ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_numbers::selected_b16_context_number ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::positions::selected_b21_combined_child_positions ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b15_count_child_elements ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b13_source_string ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b15_context_translate ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b15_context_contains ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b15_contains_path_pair ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::positions::selected_b21_filtered_child_positions ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b15_qualified_attribute ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b13_source_concatenation ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b15_focus_equality_value ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b13_source_translate ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_sums::b17_source_sum_whitespace_preflight ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b13_source_delimiters ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_sums::selected_b17_source_sum_scope ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b13_source_substring ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::languages::selected_b22_two_child_language_value ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::languages::selected_b22_attribute_language_child_value ... ok
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::selected_b13_attribute_string_operands ... ok
+
+failures:
+
+---- runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::division::selected_b23_child_division stdout ----
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::division::selected_b23_child_division' (43552) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_arithmetic_tests.rs:54:61:
+called `Result::unwrap()` on an `Err` value: "ExecutionFailure { code: \"FXRT1022\", category: Unsupported, request_id: Some(\"measure\"), work_domain: None, location: Some(SourceLocation { resource: \"https://example.invalid/main.xsl\", span: 155..190 }), detail: \"a zero divisor is outside the admitted source-dependent numeric slice\" }"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::division::selected_b23_child_division
+
+test result: FAILED. 199 passed; 1 failed; 1 ignored; 0 measured; 2374 filtered out; finished in 0.31s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

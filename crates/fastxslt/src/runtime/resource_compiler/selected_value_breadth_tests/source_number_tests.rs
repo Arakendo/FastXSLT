@@ -507,7 +507,7 @@ fn selected_b16_context_number() {
         for expression in [
             "number(@a)",
             "number(/r)",
-            "string(number(.))",
+            "string(number(/r))",
             "number(.,1)",
         ] {
             assert_eq!(
@@ -814,5 +814,303 @@ fn selected_b16_named_source_integral() {
         )
         .unwrap(),
         "7"
+    );
+}
+
+#[test]
+fn selected_b24_context_number_string() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for focus in [".", "r"] {
+                for expression in ["string(number(.))", "string(number())"] {
+                    let xml = format!(
+                        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="{focus}"><xsl:value-of select="{expression}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                    );
+                    let xml = if focus == "." {
+                        xml.replace(r#"<xsl:for-each select=".">"#, "")
+                            .replace("</xsl:for-each>", "")
+                    } else {
+                        xml
+                    };
+                    let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                    for (lexical, expected) in [
+                        ("  001.25&#x9;", "1.25"),
+                        ("0.0000000000001", "0.0000000000001"),
+                        ("-0", "0"),
+                        ("9007199254740993", "9007199254740992"),
+                        ("bad", "NaN"),
+                        ("", "NaN"),
+                        ("+7", "NaN"),
+                        ("1e2", "NaN"),
+                        ("&#xA0;7", "NaN"),
+                    ] {
+                        assert_eq!(
+                            execute(
+                                &compiled,
+                                &input(&format!("<r>{lexical}</r>")),
+                                "context-number",
+                                &mut InvocationControl::unbounded()
+                            )
+                            .unwrap(),
+                            expected
+                        );
+                    }
+                    context_number_string_controls(&compiled, "7");
+                }
+            }
+        }
+        for expression in [
+            "string(number(r))",
+            "string(-1 + number(.))",
+            "string(number(@v))",
+            "string(number($v))",
+            "string(number(.,.))",
+            "string(string(number(.)))",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+fn context_number_string_controls(compiled: &StylesheetProgram, expected: &str) {
+    let source = input("<r>7</r>");
+    let mut measured = InvocationControl::unbounded();
+    assert_eq!(
+        execute(compiled, &source, "measure", &mut measured).unwrap(),
+        expected
+    );
+    for domain in [WorkDomain::XdmStringValueNode, WorkDomain::XPathOperation] {
+        let used = measured.consumed(domain);
+        assert!(used > 0);
+        for limit in [used - 1, used] {
+            let mut limits = WorkLimits::unbounded();
+            match domain {
+                WorkDomain::XdmStringValueNode => limits.xdm_string_value_nodes = limit,
+                WorkDomain::XPathOperation => limits.xpath_operations = limit,
+                _ => unreachable!(),
+            }
+            let result = execute(
+                compiled,
+                &source,
+                "budget",
+                &mut InvocationControl::new(CancellationToken::new(), limits),
+            );
+            if limit == used {
+                assert_eq!(result.unwrap(), expected);
+            } else {
+                assert!(result.unwrap_err().contains("FXCT0002"));
+            }
+        }
+        assert!(
+            execute(
+                compiled,
+                &source,
+                "cancel",
+                &mut InvocationControl::unbounded().cancelling_on_charge(domain, 0)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+    }
+    assert_eq!(
+        execute(
+            compiled,
+            &source,
+            "reuse",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn selected_b24_context_number_product_string() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for focus in [".", "r"] {
+                for expression in ["string(-1 * number(.))", "string(number(.) * -1)"] {
+                    let body = format!(r#"<xsl:value-of select="{expression}"/>"#);
+                    let body = if focus == "." {
+                        body
+                    } else {
+                        format!(r#"<xsl:for-each select="r">{body}</xsl:for-each>"#)
+                    };
+                    let xml = format!(
+                        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+                    );
+                    let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                    for (value, expected) in [
+                        ("1.25", "-1.25"),
+                        ("-2", "2"),
+                        ("0", "0"),
+                        ("-0", "0"),
+                        ("bad", "NaN"),
+                        ("", "NaN"),
+                        ("+7", "NaN"),
+                        ("1e2", "NaN"),
+                        ("&#xA0;7", "NaN"),
+                        ("9007199254740993", "-9007199254740992"),
+                        ("0.0000000000001", "-0.0000000000001"),
+                    ] {
+                        assert_eq!(
+                            execute(
+                                &compiled,
+                                &input(&format!("<r>{value}</r>")),
+                                "context-product",
+                                &mut InvocationControl::unbounded()
+                            )
+                            .unwrap(),
+                            expected
+                        );
+                    }
+                    context_number_string_controls(&compiled, "-7");
+                }
+            }
+        }
+        for (expression, expected) in [
+            ("string(2 * number(.))", "14"),
+            ("string(number(.) * .5)", "3.5"),
+            ("string(0 * number(.))", "0"),
+        ] {
+            context_number_string_controls(&program(version, expression).unwrap(), expected);
+        }
+        for expression in [
+            "string(-1 + number(.))",
+            "string(-1 div number(.))",
+            "string(-1 * number(r))",
+            "string(number(.) * number(.))",
+            "string(-1 * number(.) * 2)",
+            "string($v * number(.))",
+            "string(-1 * fn:number(.))",
+            "string(-1 * number())",
+            "string(number() * -1)",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b24_child_number_arithmetic_equality() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for expression in ["(number(k) = (4 div 10000))", "(number(k) = (0.0001 * 4))"] {
+                let xml = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{expression}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                for (xml, expected) in [
+                    ("<r><k>0.0004</k><k>9</k></r>", "true"),
+                    ("<r><k>9</k><k>0.0004</k></r>", "false"),
+                    ("<r>  <k> 0.0004&#x9;</k> </r>", "true"),
+                    ("<r/>", "false"),
+                    ("<r><k>bad</k></r>", "false"),
+                    ("<r><k>4e-4</k></r>", "false"),
+                    ("<r><k>+0.0004</k></r>", "false"),
+                    ("<r><k>&#xA0;0.0004</k></r>", "false"),
+                ] {
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            &input(xml),
+                            "child-number-comparison",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                }
+                child_number_equality_controls(&compiled);
+            }
+        }
+        let compiled = program(version, "(number(r) = (9007199254740992 * 1))").unwrap();
+        assert_eq!(
+            execute(
+                &compiled,
+                &input("<r>9007199254740993</r>"),
+                "rounding",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            "true"
+        );
+        for expression in [
+            "(number(r/k) = (7 div 4))",
+            "(number(@v) = (7 div 4))",
+            "(number(p:k) = (7 div 4))",
+            "(number(k[1]) = (7 div 4))",
+            "(number(k) != (7 div 4))",
+            "(number(k) = (4 + 3))",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+fn child_number_equality_controls(compiled: &StylesheetProgram) {
+    let source = input("<r><k>0.0004</k><k>9</k></r>");
+    let mut measured = InvocationControl::unbounded();
+    assert_eq!(
+        execute(compiled, &source, "measure", &mut measured).unwrap(),
+        "true"
+    );
+    for domain in [
+        WorkDomain::XPathNodeVisit,
+        WorkDomain::XdmStringValueNode,
+        WorkDomain::XPathOperation,
+    ] {
+        let used = measured.consumed(domain);
+        assert!(used > 0);
+        for limit in [used - 1, used] {
+            let mut limits = WorkLimits::unbounded();
+            match domain {
+                WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
+                WorkDomain::XdmStringValueNode => limits.xdm_string_value_nodes = limit,
+                WorkDomain::XPathOperation => limits.xpath_operations = limit,
+                _ => unreachable!(),
+            }
+            let result = execute(
+                compiled,
+                &source,
+                "budget",
+                &mut InvocationControl::new(CancellationToken::new(), limits),
+            );
+            if limit == used {
+                assert_eq!(result.unwrap(), "true");
+            } else {
+                assert!(result.unwrap_err().contains("FXCT0002"));
+            }
+        }
+        assert!(
+            execute(
+                compiled,
+                &source,
+                "cancel",
+                &mut InvocationControl::unbounded().cancelling_on_charge(domain, 0)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+    }
+    assert_eq!(
+        execute(
+            compiled,
+            &source,
+            "reuse",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        "true"
     );
 }

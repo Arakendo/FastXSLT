@@ -65,7 +65,7 @@ fn selected_descendant_iteration_roots_order_focus_and_views() {
 fn selected_descendant_iteration_keeps_adjacent_grammar_guarded() {
     for select in [
         "//",
-        "//a/b",
+        "//a/b/c",
         "a//b",
         ".//a/b",
         ".//*",

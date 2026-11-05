@@ -1,0 +1,35 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnu0hc3gcf-1rebsdi-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 21.42s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+a div b: expected 3.5, actual Ok("3.5")
+div div mod: expected 4, actual Ok("4")
+a div neg: expected -3.5, actual Ok("-3.5")
+a div zero: expected Infinity, actual Err("ExecutionFailure { code: \"FXRT1022\", category: Unsupported, request_id: Some(\"division-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"https://example.invalid/main.xsl\", span: 155..190 }), detail: \"a zero divisor is outside the admitted source-dependent numeric slice\" }")
+neg div zero: expected -Infinity, actual Err("ExecutionFailure { code: \"FXRT1022\", category: Unsupported, request_id: Some(\"division-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"https://example.invalid/main.xsl\", span: 155..192 }), detail: \"a zero divisor is outside the admitted source-dependent numeric slice\" }")
+zero div zero: expected NaN, actual Err("ExecutionFailure { code: \"FXRT1022\", category: Unsupported, request_id: Some(\"division-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"https://example.invalid/main.xsl\", span: 155..193 }), detail: \"a zero divisor is outside the admitted source-dependent numeric slice\" }")
+zero div neg: expected 0, actual Ok("0")
+missing div b: expected NaN, actual Ok("NaN")
+bad div b: expected NaN, actual Ok("NaN")
+plus div b: expected NaN, actual Ok("NaN")
+nbsp div b: expected NaN, actual Ok("NaN")
+xml div b: expected 1, actual Ok("1")
+a div three: expected 2.3333333333333335, actual Err("ExecutionFailure { code: \"FXRT1022\", category: Unsupported, request_id: Some(\"division-preflight\"), work_domain: None, location: Some(SourceLocation { resource: \"https://example.invalid/main.xsl\", span: 155..191 }), detail: \"a non-terminating decimal result or fractional modulo is outside the admitted exact-rational slice\" }")
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::division::b23_source_division_preflight' (48272) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\division_tests.rs:51:5:
+B23-C01 unmet legacy division cases: ["a div zero", "neg div zero", "zero div zero", "a div three"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::division::b23_source_division_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::division::b23_source_division_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2574 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

@@ -43,6 +43,9 @@ pub(super) fn compile(
                 selected_introspection::boolean_leaf(document, element, expression, version)
                     .or_else(|| focus_equality(document, element, expression, version, location))
                     .or_else(|| {
+                        child_count_equality(document, element, expression, version, location)
+                    })
+                    .or_else(|| {
                         literal_numeric_condition(document, element, expression, version, location)
                     })
                     .or_else(|| {
@@ -299,3 +302,34 @@ fn validate_attributes(
 #[cfg(test)]
 #[path = "conditional_integration_tests.rs"]
 mod tests;
+
+// Admission only; count navigation and conditional execution remain shared.
+fn child_count_equality(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if matches!(version, LocalVersion::ModernWitness(_)) {
+        return None;
+    }
+    let (left, right) = expression.split_once('=')?;
+    let right = right.trim();
+    if left.trim() != "count(./*)"
+        || right.is_empty()
+        || !right.bytes().all(|b| b.is_ascii_digit())
+        || right.parse::<u32>().is_err()
+    {
+        return None;
+    }
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
+}

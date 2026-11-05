@@ -1,0 +1,61 @@
+--- crates\fastxslt\src\compile\instruction_compiler\processor_edition_reference\matched_integration.rs
++++ crates\fastxslt\src\compile\instruction_compiler\processor_edition_reference\matched_integration.rs
+@@ -970,6 +970,12 @@
+             .is_some_and(|(name, predicate)| {
+                 is_ascii_ncname(name) && value_admission::language(predicate)
+             })
++        && !(select.len() <= 4096
++            && select
++                .strip_prefix("id(")
++                .and_then(|s| s.strip_suffix(')'))
++                .and_then(xpath_string_literal)
++                .is_some())
+         && !value_admission::child_position_comparison(select)
+         && !value_admission::named_child_position(select)
+         && !value_admission::child_attribute_equality(select)
+--- crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_arithmetic_tests.rs
++++ crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_arithmetic_tests.rs
+@@ -871,3 +871,43 @@
+         }
+     }
+ }
++
++#[test]
++fn selected_b25_literal_id_iteration() {
++    let input = typed_id_count_source();
++    for version in ["1.0", "2.0", "3.0"] {
++        for whitespace in ["", "<xsl:strip-space elements=\"*\"/>"] {
++            for (selection, expected) in [
++                ("id('c b a b missing')", "a1/3;b2/3;c3/3;"),
++                ("id('missing untyped')", ""),
++            ] {
++                let xml = format!(
++                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/>{whitespace}<xsl:template match="/"><xsl:for-each select="{selection}"><xsl:value-of select="./@id"/><xsl:value-of select="position()"/><xsl:text>/</xsl:text><xsl:value-of select="last()"/><xsl:text>;</xsl:text></xsl:for-each></xsl:template></xsl:stylesheet>"#
++                );
++                let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap_or_else(|error| panic!("version={version}; whitespace={whitespace:?}; {error:?}"));
++                assert_eq!(
++                    execute(
++                        &compiled,
++                        &input,
++                        "ids",
++                        &mut InvocationControl::unbounded()
++                    )
++                    .unwrap(),
++                    expected
++                );
++                if !expected.is_empty() {
++                    measured_controls(
++                        &compiled,
++                        &input,
++                        expected,
++                        &[
++                            WorkDomain::XPathNodeVisit,
++                            WorkDomain::XPathOperation,
++                            WorkDomain::ResultNode,
++                        ],
++                    );
++                }
++            }
++        }
++    }
++}

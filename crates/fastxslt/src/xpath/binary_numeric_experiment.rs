@@ -4,7 +4,7 @@ use crate::execution_control_experiment::{ControlFailure, InvocationControl, Wor
 use crate::xdm::owned_tree_experiment::{Document, NodeId, SourceLocation};
 
 mod evaluated_number;
-use evaluated_number::EvaluatedNumber;
+use evaluated_number::{EvaluatedNumber, EvaluationMode};
 
 use super::path_experiment::{
     LocationPath, evaluate_location_path_controlled, evaluate_location_path_union_controlled,
@@ -279,12 +279,13 @@ pub(crate) fn evaluate_with_variables<VariableFailure>(
     control: &mut InvocationControl,
     mut resolve_variable: impl FnMut(&str, &mut InvocationControl) -> Result<String, VariableFailure>,
 ) -> Result<String, BinaryNumericEvaluationFailure<VariableFailure>> {
+    let mode = EvaluationMode::for_selection(expression.selection);
     let value = evaluate_node(
         &expression.root,
         document,
         context,
         focus,
-        expression.selection,
+        mode,
         control,
         &mut resolve_variable,
     )?;
@@ -322,21 +323,19 @@ fn evaluate_node<VariableFailure>(
     document: &Document,
     context: NodeId,
     focus: Option<(usize, usize)>,
-    selection: NumericOperandSelection,
+    mode: EvaluationMode,
     control: &mut InvocationControl,
     resolve_variable: &mut impl FnMut(&str, &mut InvocationControl) -> Result<String, VariableFailure>,
 ) -> Result<EvaluatedNumber, BinaryNumericEvaluationFailure<VariableFailure>> {
-    match node {
+    let value = match node {
         BinaryNumericNode::Path { path, negate } => {
-            operand_value(document, context, path, *negate, selection, control)
-                .map_err(lift_failure)
+            operand_value(document, context, path, *negate, mode, control).map_err(lift_failure)
         }
         BinaryNumericNode::PathUnion(alternatives) => {
             let selected =
                 evaluate_location_path_union_controlled(document, context, alternatives, control)
                     .map_err(BinaryNumericEvaluationFailure::Control)?;
-            selected_operand_value(document, &selected, false, selection, control)
-                .map_err(lift_failure)
+            selected_operand_value(document, &selected, false, mode, control).map_err(lift_failure)
         }
         BinaryNumericNode::CountPath(path) => {
             count_path(document, context, path, control).map(EvaluatedNumber::Exact)
@@ -348,14 +347,16 @@ fn evaluate_node<VariableFailure>(
         BinaryNumericNode::ContextSize => {
             focus_numeric_value(focus.map(|focus| focus.1), control).map(EvaluatedNumber::Exact)
         }
-        BinaryNumericNode::Variable(name) => variable_operand(name, control, resolve_variable),
+        BinaryNumericNode::Variable(name) => {
+            variable_operand(name, mode, control, resolve_variable)
+        }
         BinaryNumericNode::Floor(operand) => {
             let value = evaluate_node(
                 operand,
                 document,
                 context,
                 focus,
-                selection,
+                mode,
                 control,
                 resolve_variable,
             )?;
@@ -370,7 +371,7 @@ fn evaluate_node<VariableFailure>(
                 document,
                 context,
                 focus,
-                selection,
+                mode,
                 control,
                 resolve_variable,
             )?;
@@ -384,7 +385,7 @@ fn evaluate_node<VariableFailure>(
             document,
             context,
             focus,
-            selection,
+            mode,
             control,
             resolve_variable,
         )?
@@ -400,7 +401,7 @@ fn evaluate_node<VariableFailure>(
                 document,
                 context,
                 focus,
-                selection,
+                mode,
                 control,
                 resolve_variable,
             )?;
@@ -409,7 +410,7 @@ fn evaluate_node<VariableFailure>(
                 document,
                 context,
                 focus,
-                selection,
+                mode,
                 control,
                 resolve_variable,
             )?;
@@ -418,11 +419,13 @@ fn evaluate_node<VariableFailure>(
                 .map_err(BinaryNumericEvaluationFailure::Control)?;
             left.apply(*operator, right).map_err(lift_failure)
         }
-    }
+    }?;
+    mode.convert(value).map_err(lift_failure)
 }
 
 fn variable_operand<VariableFailure>(
     name: &str,
+    mode: EvaluationMode,
     control: &mut InvocationControl,
     resolve_variable: &mut impl FnMut(&str, &mut InvocationControl) -> Result<String, VariableFailure>,
 ) -> Result<EvaluatedNumber, BinaryNumericEvaluationFailure<VariableFailure>> {
@@ -431,9 +434,7 @@ fn variable_operand<VariableFailure>(
     control
         .charge(WorkDomain::XPathOperation, 1)
         .map_err(BinaryNumericEvaluationFailure::Control)?;
-    ExactRational::parse_decimal(&lexical)
-        .map(EvaluatedNumber::Exact)
-        .ok_or(BinaryNumericEvaluationFailure::UnsupportedLexical)
+    mode.variable(&lexical).map_err(lift_failure)
 }
 
 fn count_path<VariableFailure>(
@@ -492,25 +493,25 @@ fn operand_value(
     context: NodeId,
     path: &LocationPath,
     negate: bool,
-    selection: NumericOperandSelection,
+    mode: EvaluationMode,
     control: &mut InvocationControl,
 ) -> Result<EvaluatedNumber, BinaryNumericEvaluationFailure> {
     let selected = evaluate_location_path_controlled(document, context, path, control)
         .map_err(BinaryNumericEvaluationFailure::Control)?;
-    selected_operand_value(document, &selected, negate, selection, control)
+    selected_operand_value(document, &selected, negate, mode, control)
 }
 
 fn selected_operand_value(
     document: &Document,
     selected: &[NodeId],
     negate: bool,
-    selection: NumericOperandSelection,
+    mode: EvaluationMode,
     control: &mut InvocationControl,
 ) -> Result<EvaluatedNumber, BinaryNumericEvaluationFailure> {
-    if selection == NumericOperandSelection::ZeroOrOne && selected.len() > 1 {
+    if mode.selection() == NumericOperandSelection::ZeroOrOne && selected.len() > 1 {
         return Err(BinaryNumericEvaluationFailure::Cardinality);
     }
-    if selected.is_empty() && selection == NumericOperandSelection::FirstInDocumentOrder {
+    if selected.is_empty() && mode.selection() == NumericOperandSelection::FirstInDocumentOrder {
         control
             .charge(WorkDomain::XPathOperation, 1)
             .map_err(BinaryNumericEvaluationFailure::Control)?;
@@ -526,7 +527,7 @@ fn selected_operand_value(
     control
         .charge(WorkDomain::XPathOperation, 1)
         .map_err(BinaryNumericEvaluationFailure::Control)?;
-    let value = EvaluatedNumber::source_lexical(&lexical, selection)?;
+    let value = mode.source(&lexical)?;
     if negate {
         value.checked_negate()
     } else {

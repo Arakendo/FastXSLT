@@ -439,6 +439,24 @@ pub(super) fn parse_apply_selection(
     expression: &str,
     location: SourceLocation,
 ) -> Result<ApplySelection, CompileFailure> {
+    parse_apply_selection_with_id_compatibility(
+        document,
+        element,
+        expression,
+        location,
+        uses_xslt10_compatibility(document, element),
+    )
+}
+
+// Only ID lookup uses this explicit compatibility input. Other selection families
+// retain their existing guards; callers must separately admit their bounded grammar.
+pub(super) fn parse_apply_selection_with_id_compatibility(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    location: SourceLocation,
+    legacy_id_lookup: bool,
+) -> Result<ApplySelection, CompileFailure> {
     let expression = if uses_xslt10_compatibility(document, element) {
         strip_enclosing_path_parentheses(expression.trim())
     } else {
@@ -467,11 +485,12 @@ pub(super) fn parse_apply_selection(
         {
             return Ok(selection);
         }
-        if let Some(lookup) =
+    }
+    if legacy_id_lookup
+        && let Some(lookup) =
             super::value_expression_compiler::compile_xslt10_id_lookup(expression, &location)?
-        {
-            return Ok(ApplySelection::Xslt10IdLookup(Box::new(lookup)));
-        }
+    {
+        return Ok(ApplySelection::Xslt10IdLookup(Box::new(lookup)));
     }
     if let Some(selection) = compile_document_selection(document, element, expression)? {
         return Ok(selection);

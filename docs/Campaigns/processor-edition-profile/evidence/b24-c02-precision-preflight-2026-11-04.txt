@@ -1,0 +1,32 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnuqqms6pb-0ho5s3d-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 19.24s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+ordinary: large + one; constant 9007199254740993 + 1: Ok("9007199254740992"); source Ok("9007199254740994")
+selected: large + one; constant 9007199254740993 + 1: Ok("9007199254740992"); source Ok("9007199254740994")
+ordinary: large - one; constant 9007199254740993 - 1: Ok("9007199254740991"); source Ok("9007199254740992")
+selected: large - one; constant 9007199254740993 - 1: Ok("9007199254740991"); source Ok("9007199254740992")
+ordinary: large * one; constant 9007199254740993 * 1: Ok("9007199254740992"); source Ok("9007199254740993")
+selected: large * one; constant 9007199254740993 * 1: Ok("9007199254740992"); source Ok("9007199254740993")
+ordinary: tenth + fifth; constant 0.1 + 0.2: Ok("0.30000000000000004"); source Ok("0.3")
+selected: tenth + fifth; constant 0.1 + 0.2: Ok("0.30000000000000004"); source Ok("0.3")
+ordinary: two + three; constant 2 + 3: Ok("5"); source Ok("5")
+selected: two + three; constant 2 + 3: Ok("5"); source Ok("5")
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::modulo_preflight::b24_source_arithmetic_precision_preflight' (28576) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\modulo_preflight_tests.rs:201:5:
+Unmet legacy source precision: ["ordinary:large + one", "selected:large + one", "ordinary:large - one", "selected:large - one", "ordinary:large * one", "selected:large * one", "ordinary:tenth + fifth", "selected:tenth + fifth"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::modulo_preflight::b24_source_arithmetic_precision_preflight ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_arithmetic::modulo_preflight::b24_source_arithmetic_precision_preflight
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2588 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

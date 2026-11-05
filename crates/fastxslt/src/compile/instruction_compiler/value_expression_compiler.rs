@@ -939,11 +939,20 @@ pub(super) fn compile_value_expression_with_processor(
     } else if let Some((left, right)) =
         boolean_expression_compiler::generated_node_identity_test(expression)
     {
-        ValueExpression::NodeIdentityEqual {
-            left: parse_location_path(left, location.clone()).map_err(map_path_failure)?,
-            right: parse_location_path(right, location.clone()).map_err(map_path_failure)?,
+        let left = parse_location_path(left, location.clone()).map_err(map_path_failure)?;
+        let right = parse_location_path(right, location.clone()).map_err(map_path_failure)?;
+        if static_context.compatibility == ValueCompatibilityMode::Xslt10 {
+            ValueExpression::Xslt10FirstNodeIdentityEqual { left, right }
+        } else {
+            ValueExpression::NodeIdentityEqual { left, right }
         }
-    } else if let Some(root) = compile_root_value(document, element, expression, location)? {
+    } else if let Some(root) = compile_root_value(
+        document,
+        element,
+        expression,
+        location,
+        static_context.compatibility,
+    )? {
         root
     } else if matches!(expression.trim(), "name()" | "name(.)") {
         ValueExpression::ContextNodeName
@@ -3448,6 +3457,7 @@ fn compile_root_value(
     element: NodeId,
     expression: &str,
     location: &SourceLocation,
+    compatibility: ValueCompatibilityMode,
 ) -> Result<Option<ValueExpression>, CompileFailure> {
     if let Some((reference, descendant_local)) = parse_generated_document_root(expression) {
         return Ok(Some(ValueExpression::GeneratedDocumentRootIdentity(
@@ -3475,7 +3485,13 @@ fn compile_root_value(
     }
     if let Some(argument) = generated_node_argument(expression) {
         return parse_location_path(argument, location.clone())
-            .map(ValueExpression::GeneratedNodeIdentity)
+            .map(|path| {
+                if compatibility == ValueCompatibilityMode::Xslt10 {
+                    ValueExpression::Xslt10FirstNodeIdentity(path)
+                } else {
+                    ValueExpression::GeneratedNodeIdentity(path)
+                }
+            })
             .map(Some)
             .map_err(map_path_failure);
     }

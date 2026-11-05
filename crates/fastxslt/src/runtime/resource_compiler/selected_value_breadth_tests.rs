@@ -634,7 +634,6 @@ fn selected_literal_number_preserves_policy_precision_and_scope() {
             "number(1+1)",
             "number(1,2)",
             "number(2147483648)",
-            "number(1.25)",
             "number('.1')",
             "number('1.')",
         ] {
@@ -996,3 +995,9 @@ fn selected_value_boolean_child_paths_match_existing_condition_oracle() {
 
 #[path = "selected_value_breadth_tests/source_arithmetic_tests.rs"]
 mod source_arithmetic;
+
+#[path = "selected_value_breadth_tests/source_id_tests.rs"]
+mod source_ids;
+
+#[path = "selected_value_breadth_tests/source_key_tests.rs"]
+mod source_keys;

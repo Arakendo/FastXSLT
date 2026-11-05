@@ -4473,6 +4473,7 @@ fn evaluate_ordinary_boolean(
         | BooleanExpression::And { .. }
         | BooleanExpression::Not(_)
         | BooleanExpression::NodeIdentityEqual { .. }
+        | BooleanExpression::Xslt10FirstNodeIdentityEqual { .. }
         | BooleanExpression::RootIdentityEqualsVariable { .. }
         | BooleanExpression::TemporaryRootIdentityEqual { .. }
         | BooleanExpression::DocumentRootIdentityEqual { .. }
@@ -4884,8 +4885,19 @@ fn evaluate_identity_boolean(
     control: &mut InvocationControl,
 ) -> Result<Option<bool>, ExecutionFailure> {
     let value = match expression {
-        BooleanExpression::NodeIdentityEqual { left, right } => {
-            evaluate_node_identity_equal(inputs, left, right, context, control)?
+        BooleanExpression::NodeIdentityEqual { left, right }
+        | BooleanExpression::Xslt10FirstNodeIdentityEqual { left, right } => {
+            evaluate_node_identity_equal(
+                inputs,
+                left,
+                right,
+                context,
+                matches!(
+                    expression,
+                    BooleanExpression::Xslt10FirstNodeIdentityEqual { .. }
+                ),
+                control,
+            )?
         }
         BooleanExpression::RootIdentityEqualsVariable { path, variable } => {
             evaluate_root_identity_equals_variable(
@@ -5124,6 +5136,7 @@ fn evaluate_node_identity_equal(
     left: &crate::xpath::path_experiment::LocationPath,
     right: &crate::xpath::path_experiment::LocationPath,
     context: Option<NodeId>,
+    first_in_document_order: bool,
     control: &mut InvocationControl,
 ) -> Result<bool, ExecutionFailure> {
     let (source, context) = required_source_context(inputs, context)?;
@@ -5132,6 +5145,7 @@ fn evaluate_node_identity_equal(
         context,
         left,
         right,
+        first_in_document_order,
         inputs.request_id,
         control,
     )
