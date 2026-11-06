@@ -589,7 +589,11 @@ pub(super) fn child_attribute_name(expression: &str) -> bool {
 }
 
 pub(super) fn source_count(expression: &str) -> bool {
-    child_attribute_count(expression)
+    named_child_count(expression)
+        || named_attribute_presence_count(expression)
+        || root_descendant_count(expression)
+        || child_kind_count(expression)
+        || child_attribute_count(expression)
         || indexed_child_count(expression)
         || rooted_middle_last_count(expression)
         || axis_attribute_count(expression)
@@ -1473,7 +1477,7 @@ fn literal_floor_position(expression: &str) -> bool {
             })
 }
 
-fn child_following_boolean(expression: &str) -> bool {
+pub(super) fn child_following_boolean(expression: &str) -> bool {
     expression.len() <= 4096
         && expression
             .strip_suffix(']')
@@ -1490,7 +1494,7 @@ fn child_following_boolean(expression: &str) -> bool {
             })
 }
 
-fn bounded_constant_position(expression: &str) -> bool {
+pub(super) fn bounded_constant_position(expression: &str) -> bool {
     if expression.len() > 256 {
         return false;
     }
@@ -1562,14 +1566,22 @@ fn child_descendant_string_comparison(expression: &str) -> bool {
             })
 }
 
-fn child_following_numeric_comparison(expression: &str) -> bool {
+pub(super) fn child_following_numeric_comparison(expression: &str) -> bool {
+    child_following_numeric_operators(expression, &["!=", "="])
+}
+
+pub(super) fn child_following_numeric_relation(expression: &str) -> bool {
+    child_following_numeric_operators(expression, &["<=", ">=", "<", ">"])
+}
+
+fn child_following_numeric_operators(expression: &str, operators: &[&str]) -> bool {
     expression.len() <= 4096
         && expression
             .strip_suffix(']')
             .and_then(|s| s.split_once('['))
             .is_some_and(|(name, predicate)| {
                 is_ascii_ncname(name)
-                    && ["!=", "="].iter().any(|op| {
+                    && operators.iter().any(|op| {
                         predicate.split_once(op).is_some_and(|(left, right)| {
                             let (left, right) = (left.trim(), right.trim());
                             (left == "following-sibling::*"
@@ -1596,4 +1608,114 @@ fn child_sibling_descendant_equality(expression: &str) -> bool {
                         )
                     })
             })
+}
+
+fn named_child_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("count(")
+            .and_then(|s| s.strip_suffix(')'))
+            .is_some_and(|name| is_ascii_ncname(name.trim()))
+}
+
+fn child_kind_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("count(")
+            .and_then(|s| s.strip_suffix(')'))
+            .and_then(|path| {
+                path.trim()
+                    .strip_suffix("/text()")
+                    .or_else(|| path.trim().strip_suffix("/comment()"))
+            })
+            .is_some_and(|path| path.split('/').all(is_ascii_ncname))
+}
+
+fn root_descendant_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("count(")
+            .and_then(|s| s.strip_suffix(')'))
+            .and_then(|path| path.trim().strip_prefix("//"))
+            .is_some_and(|name| name == "*" || is_ascii_ncname(name))
+}
+
+/// One explicit named child step; the shared parser retains semantic ownership.
+pub(super) fn explicit_named_child_step(expression: &str) -> bool {
+    fn trim(s: &str) -> &str {
+        s.trim_matches([' ', '\t', '\r', '\n'])
+    }
+    expression.len() <= 4096
+        && expression
+            .split_once("::")
+            .is_some_and(|(axis, name)| trim(axis) == "child" && is_ascii_ncname(trim(name)))
+}
+
+pub(super) fn explicit_child_kind_step(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression.split_once("::").is_some_and(|(axis, test)| {
+            axis.trim_matches([' ', '\t', '\r', '\n']) == "child"
+                && matches!(
+                    test.trim_matches([' ', '\t', '\r', '\n']),
+                    "node()" | "text()" | "comment()" | "processing-instruction()"
+                )
+        })
+}
+
+pub(super) fn named_child_descendants(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .split_once("//")
+            .is_some_and(|(parent, child)| is_ascii_ncname(parent) && is_ascii_ncname(child))
+}
+
+pub(super) fn named_descendant_union(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let mut alternatives = expression.split('|');
+    (2..=8).contains(&alternatives.clone().count())
+        && alternatives.all(|path| {
+            path.trim_matches([' ', '\t', '\r', '\n'])
+                .strip_prefix("//")
+                .is_some_and(is_ascii_ncname)
+        })
+}
+
+pub(super) fn child_ordered_literal_conversion(expression: &str) -> bool {
+    expression.len() <= 256
+        && expression.strip_suffix(']').and_then(|s| s.split_once('['))
+            .is_some_and(|(name, predicate)| {
+                is_ascii_ncname(name)
+                    && crate::xpath::constant_boolean_experiment::fold_xpath10_ordered_literal_comparison(predicate).is_some()
+            })
+}
+
+pub(super) fn child_chained_literal_comparison(expression: &str) -> bool {
+    expression.len() <= 256
+        && expression.strip_suffix(']').and_then(|s| s.split_once('['))
+            .is_some_and(|(name, predicate)| {
+                is_ascii_ncname(name)
+                    && crate::xpath::constant_boolean_experiment::fold_xpath10_chained_ordered_literal_comparison(predicate).is_some()
+            })
+}
+
+pub(super) fn child_without_attributes(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix("[not(@*)]")
+            .is_some_and(is_ascii_ncname)
+}
+
+fn named_attribute_presence_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("count(")
+            .and_then(|s| s.strip_suffix(')'))
+            .and_then(|s| s.trim_matches([' ', '\t', '\r', '\n']).strip_suffix(']'))
+            .and_then(|s| s.split_once("[@"))
+            .is_some_and(|(child, attribute)| is_ascii_ncname(child) && is_ascii_ncname(attribute))
 }

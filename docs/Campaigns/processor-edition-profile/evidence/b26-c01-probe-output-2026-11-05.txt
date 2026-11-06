@@ -1,0 +1,23 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hnwbzvmdj9-0a8jlla-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 19.68s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+result=Ok(""); string_nodes=0; xpath_nodes=6
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::predicates::selected_b26_c01_descendant_string_budget_probe' (56440) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_value_breadth_tests\source_string_tests\predicate_tests.rs:864:5:
+descendant string construction must honor a zero string-node budget
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::predicates::selected_b26_c01_descendant_string_budget_probe ... FAILED
+
+failures:
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_value_breadth_tests::source_strings::predicates::selected_b26_c01_descendant_string_budget_probe
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2672 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

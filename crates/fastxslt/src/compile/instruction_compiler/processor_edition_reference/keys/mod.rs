@@ -122,3 +122,28 @@ fn literal_arguments(arguments: &str) -> bool {
     };
     matches!(arguments.as_slice(), [key, value] if xpath_string_literal(key.trim()).is_some_and(is_ascii_ncname) && xpath_string_literal(value.trim()).is_some())
 }
+
+pub(super) fn literal_iteration(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+) -> Result<Option<Xslt10KeyLookup>, CompileFailure> {
+    if matches!(version, LocalVersion::ModernWitness(_))
+        || expression.len() > 4096
+        || !expression
+            .trim()
+            .strip_prefix("key(")
+            .and_then(|s| s.strip_suffix(')'))
+            .is_some_and(literal_arguments)
+    {
+        return Ok(None);
+    }
+    value_expression_compiler::compile_xslt10_literal_key_lookup(
+        document,
+        element,
+        expression,
+        document.location(element),
+    )
+    .map(Some)
+}

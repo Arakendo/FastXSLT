@@ -2466,3 +2466,342 @@ S30 checks exact parity with an existing numeric-predicate control reference.
 [C03/S30 evidence](evidence/b25-s30-progress-2026-11-05.md). R0 remains9/9; no
 promotion/default/public/authority change. Changes remain uncommitted since58d695ba.
 No active test process.
+
+## Live B26 register (2026-11-05)
+
+Maintainer accepted B25 and authorized continuation under the30-slice interval.
+B25 committed as a3668428. Start selected1039/3173, ordinary2504/3173.
+Completed0/30; R0 remains9/9. All early-stop and per-slice gates remain.
+Fresh B25-final ranking prioritizes existing value/iteration consumers, not
+continued predicate expansion. No next promotion/default/public change.
+
+B26-S1 preimplementation: unchanged idkey13 first refuses count(div). Admit only
+count(A), A an unqualified ASCII child name, <=4096 bytes, through existing shared
+count/path semantics. Pin zero/multiple children, namespace exclusion, context
+changes, declared1/2/3, views, traversal/result limits, cancellation and reuse.
+Exclude multi-step/rooted/descendant/qualified/attribute paths, predicates,
+variables, conversions and arithmetic. Existing separately admitted forms remain
+unchanged. Stop after focused/full verification, both3173 replays and WASM.
+The fixture later uses key iteration: next-refusal movement is an acceptable
+closure of this named blocker; do not silently include that iteration in S1.
+
+B26-S1 complete1/30: selected1039/ordinary2504 unchanged, ordinary byte-identical.
+No counter movement or regression. idkey13 advances from count(div) to literal
+key for-each selection; the named count blocker is closed. Focused273/1ignored,
+workspace2598/105ignored; full gates, both conserved replays and WASM pass.
+
+B26-S2 preimplementation: unchanged idkey13 now refuses key('mykey','Expressions')
+for-each; copy40 independently has the same literal-key iteration frontier. Admit
+only key(literal unqualified ASCII name, literal string value), <=4096 bytes,
+in the existing for-each body path. Shared XSLT1 key lookup/indexing and selected
+body compilation remain owners. Pin ordered multiple hits, duplicate key values,
+empty/missing values, context position/size, focus/document confinement, declared
+1/2/3, views, source reuse, budgets and cancellation. Exclude dynamic/qualified
+key names, dynamic/node-set values, suffixes/predicates/unions, sort, new key
+declarations or copy/construction breadth. Stop after focused/full gates, both
+3173 replays and WASM; do not follow copy40 into construction. Start1039/2504.
+
+B26-S2 complete2/30: selected1039->1041 (+2), idkey13 and Microsoft
+Keys_PositionLastTest1 exact. copy40 advances to xsl:copy; construction stays
+guarded. Initialized1088->1090, success1077->1079, initfail2082->2080; no other
+counter movement/regression. Ordinary2504 byte-identical. Focused274/1ignored,
+workspace2599/105ignored; full gates, both conserved replays and WASM pass.
+Literal iteration uses the existing shared literal-key compiler directly from
+the selected key owner, as existing selected key value lookup already does; the
+general parser's local-version key gate and explicit ID policy input are unchanged.
+The old ID test's now-admitted literal-key exclusion was replaced with dynamic
+key-value exclusion, covered positively by S2's new test.
+
+B26-S3 preimplementation: unchanged variable57/58/59 refuse count(a/text()),
+count(a-set/a/text()) and count(a/comment()). Admit count of a relative path of
+unqualified ASCII child names ending text() or comment(), <=4096 bytes, using
+existing shared path count. Pin multiple parents, actual node cardinality, empty
+sets, namespace exclusion, text/comment/PI distinctions, preserve/strip views,
+declared1/2/3, controls and reuse. Exclude rooted/descendant/wildcard/qualified
+paths, predicates, attributes, variables, PI/node() terminal tests and arithmetic.
+Do not follow these fixtures into later parameter/variable guards. Stop after
+focused/full gates, both3173 replays and WASM. Start1041/2504,2/30 complete.
+
+B26-S3 complete3/30: selected1041/ordinary2504 unchanged; ordinary byte-identical.
+variable57/58/59 advance beyond their text/comment counts to later guards. No
+other frontier/counter movement, no regression. Focused275/1ignored, workspace
+2600/105ignored; full gates, both3173 replays and WASM pass. Three named count
+blockers closed; no parameter/variable breadth included.
+
+B26-S4 preimplementation: unchanged predicate57 refuses count(//tr), Microsoft
+Miscellaneous__84424 refuses count(//*). Admit only count(//A) or count(//*),
+ASCII unqualified A, <=4096 bytes, through shared rooted-descendant path count.
+Pin document-root scope from nested context, self/root inclusion according to
+// selection, namespace wildcard versus unqualified name, empty sets, views,
+declared1/2/3, no string atomization, budget/cancellation/reuse. Exclude predicates,
+qualified names, extra steps, variables, relative descendants and explicit axes.
+Do not follow these fixtures into their later current()/count predicates. Stop
+after focused/full verification, both3173 replays and WASM. Start1041/2504.
+
+B26-S4 complete4/30: selected1041/ordinary2504 unchanged, ordinary byte-identical.
+predicate57 and Microsoft Miscellaneous__84424 advance past descendant counts
+to their later explicit predicate guards; no other movement/regression. Focused
+276/1ignored, workspace2601/105ignored; full gates, both replays and WASM pass.
+Earlier exclusion examples now admitted were replaced with still-excluded
+predicates/extra steps, preserving no-baseline-fallback tests.
+
+B26 session checkpoint: **4/30 complete**, cumulative1039->1041 (+2), ordinary2504.
+No active slice/process, no provisional blocker, no review needed yet. No
+unproductive zero-gain streak: S3/S4 each closed named count blockers. Next S5
+requires fresh frontier selection and recorded scope, not automatic continuation
+into construction/parameter/complex-predicate families.
+[Progress and all four source/report identities](evidence/b26-progress-2026-11-05.md).
+B25 committeda3668428; B26 changes uncommitted. Continue within existing authority.
+
+B26-S5 preimplementation (2026-11-05): fresh S4 ranking identifies unchanged
+predicate26/27/28 for-each selections comparing following-sibling::* with a
+signed i32 using = or !=. Admit exactly the existing value-selection eligibility
+family in for-each, both operand orders, unqualified ASCII outer child name and
+<=4096 bytes. Reuse the existing shared numeric predicate/C02 control repair.
+Pin document order, filtered position/last, focus restoration, NaN/empty sets,
+namespace wildcard, signed zero/negative values, declared1/2/3, views, budgets,
+cancellation and reuse. Exclude relational/compound operators, other axes/tests,
+non-i32 numbers, variables, suffixes and sorting. Stop after focused/full gates,
+both conserved replays and WASM. Start1041/2504,4/30 complete.
+
+B26-S5 complete5/30: selected1041->1044 (+3), predicate26/27/28 exact.
+Initialized1090->1093, success1079->1082, initfail2080->2077; no other counter
+or frontier movement/regression. Ordinary2504 byte-identical. Focused277/1ignored;
+workspace2602/105ignored; full gates, both conserved replays and WASM pass.
+
+B26-S6 preimplementation: unchanged predicate09 and29-35 require relational
+following-sibling::* / signed-i32 comparisons in for-each. Admit <, <=, >, >=
+in either operand order, same ASCII named-child/4096-byte envelope. Keep value
+selection's existing equality-only envelope unchanged. Shared numeric parser,
+comparison and C02 control owner remain authoritative. Pin reversal, existential
+matching, NaN/empty sets, signed zero/negative values, filtered order/position/last,
+focus restoration, selected1/2/3, views and controls. Exclude non-i32 operands,
+other axes/tests, compounds, variables and tails. Stop after focused/full gates,
+both3173 replays and WASM. Start1044/2504,5/30 complete.
+
+B26-S6 complete6/30: selected1044->1052 (+8), predicate09 and29-35 exact.
+Initialized1093->1101, success1082->1090, initfail2077->2069; no other movement
+or regression. Ordinary2504 byte-identical. Focused278/1ignored; workspace
+2603/105ignored; full gates, both conserved replays and WASM pass.
+
+B26-S7 preimplementation: unchanged predicate23/24/25 refuse Boolean
+following-sibling existence predicates in for-each. Admit exactly the four
+existing value-selection forms (true()=following-sibling::*, its reverse,
+false()!=following-sibling::*, its reverse), within named ASCII child selection
+and4096 bytes. Reuse shared selection/evaluation; no new Boolean evaluator.
+Pin empty/nonempty element sets independent of string value, namespace wildcard,
+non-element siblings, filtered position/last, focus restoration, declared1/2/3,
+views, budgets/cancellation/reuse. Exclude complementary Boolean forms, named
+sibling tests, other axes, compounds, variables and suffixes. Stop after focused/
+full gates, both3173 replays and WASM. Start1052/2504,6/30 complete.
+
+B26-S7 complete7/30: selected1052->1055 (+3), predicate23/24/25 exact.
+Initialized1101->1104, success1090->1093, initfail2069->2066; no other movement
+or regression. Ordinary2504 byte-identical. Focused279/1ignored, workspace
+2604/105ignored; full gates, both conserved replays and WASM pass.
+The initial generic-parser wiring failed declared2/3 because it still uses local
+version for this normalization. The final narrowly admitted Boolean family calls
+the existing shared XSLT1.0 path parser directly under selected graph policy;
+ordinary parser behavior and the explicit ID-only compatibility input are unchanged.
+
+B26 checkpoint: **7/30 complete**, cumulative1039->1055 (+16), ordinary2504.
+No active slice/process or provisional blocker; no maintainer review needed.
+Re-rank the latest selected trace before S8; do not automatically expand Boolean
+forms, descendant predicates, constructors or node-valued parameter ownership.
+B26 changes remain uncommitted after a3668428. Carry7/30 across sessions.
+[Progress and reproducible identities](evidence/b26-progress-2026-11-05.md).
+
+B26-S8 preimplementation: fresh S7 ranking identifies unchanged select15/16
+at explicit child::sub / child :: sub iteration. Admit one explicit child axis
+and one ASCII unqualified name, XML whitespace around the separator/name,
+<=4096 bytes, through the existing shared selected-legacy path parser. Exclude
+wildcards, node tests, qualified names, predicates, other axes and multi-step
+paths. Pin namespace exclusion, document order, position/last, empty selection,
+focus restoration, declared1/2/3, views, budgets/cancellation/reuse. Stop after
+focused/full gates, both3173 replays and WASM. Start1055/2504,7/30 complete.
+
+B26-S8 complete8/30: selected1055->1057 (+2), select15/16 exact.
+Initialized1104->1106, success1093->1095, initfail2066->2064; no other movement
+or regression. Ordinary2504 byte-identical. Focused280/1ignored, workspace
+2605/105ignored; full gates, both replays and WASM pass.
+
+B26-S9 preimplementation: unchanged position65 refuses a[3-2] iteration.
+Reuse exactly bounded_constant_position's existing value eligibility in iteration:
+ASCII named child, <=256 bytes, <=8 nesting, <=6 numeric literals each<=100,
+existing permitted arithmetic/floor tokens, final integer position1..1024.
+Use shared selected-legacy path parser, not a second constant evaluator.
+Pin selected position and filtered position/last, namespace exclusion, empty
+sets/out-of-range positions, declared1/2/3, views, budgets/cancellation/reuse.
+Exclude variables, source-dependent expressions, general functions, broader
+numeric grammar, suffixes, wildcard/qualified names. Stop after focused/full
+gates, both3173 replays and WASM. Start1057/2504,8/30 complete.
+
+B26-S9 complete9/30: selected1057->1058 (+1), position65 exact.
+Initialized1106->1107, success1095->1096, initfail2064->2063; no other movement
+or regression. Ordinary2504 byte-identical. Focused281/1ignored, workspace
+2606/105ignored; full gates, both replays and WASM pass. Fractional intermediate
+division remains excluded; an obsolete a[3-2] rejection witness now uses101-99.
+
+B26-S10 preimplementation: unchanged select73 refuses child::node() iteration.
+Admit explicit child axis with canonical node(), text(), comment() or
+processing-instruction() tests, XML whitespace around separator/test, <=4096
+bytes. Reuse shared selected-legacy path parser and existing mixed-node iteration.
+Pin node-kind discrimination, document order, string values, filtered position/
+last, restored focus, preserve/strip visibility, declared1/2/3 and controls.
+Exclude named PI tests, predicates, multi-step paths, other axes and copying.
+Stop after focused/full gates, both3173 replays and WASM. Start1058/2504,9/30.
+
+B26-S10 complete10/30: selected1058->1059 (+1), select73 exact.
+Initialized1107->1108, success1096->1097, initfail2063->2062; direct-DTD-frontier
+case count108->109 as select73 reaches the existing harness DTD path. No DTD
+mechanism/authority changed. No other movement/regression; ordinary2504
+byte-identical. Focused282/1ignored, workspace2607/105ignored; full repository
+gates, both conserved replays and WASM pass.
+
+B26 checkpoint: **10/30 complete**, cumulative1039->1059 (+20), ordinary2504.
+This session S8-S10 gained4 exact cases. No active slice/process or provisional
+blocker. This is a continuation checkpoint, not a review/reset of batch count.
+Re-rank S10 trace before S11; preserve the30-slice ceiling and early-stop rules.
+No copying, sorting, broader predicate, ownership or public/default changes.
+B26 remains uncommitted after a3668428. Continue without routine approval.
+
+B26-S11 preimplementation: fresh S10 ranking identifies unchanged select12 at
+doc//Q iteration. Admit exactly A//B with two ASCII unqualified names and <=4096
+bytes, using the shared selected-legacy path parser. Pin subtree confinement,
+descendant self exclusion, document order/deduplication, namespace exclusion,
+filtered position/last and restored focus, selected1/2/3, views and controls.
+Exclude predicates, wildcards, qualified names, variables, extra steps and rooted
+paths. Stop after focused/full gates, both3173 replays and WASM. Start1059/2504,
+10/30 complete. No construction or ownership expansion.
+
+B26-S11 complete11/30: selected1059->1060 (+1), select12 exact.
+Initialized1108->1109, success1097->1098, initfail2062->2061; no other movement
+or regression. Ordinary2504 byte-identical. Focused283/1ignored, workspace
+2608/105ignored; all gates, both replays and WASM pass. Prior a//b rejection
+witness replaced with a//b/c; positive admitted semantics are independently tested.
+
+B26-S12 preimplementation: unchanged select61/63 refuse rooted named-descendant
+unions in iteration. Admit2..8 alternatives of //ASCII-name, <=4096 bytes,
+XML whitespace around alternatives only. Reuse shared PathUnion compiler/runtime,
+single effective source only. Pin document order independent of branch order,
+deduplication, root inclusion, empty results, namespace exclusion, filtered
+position/last, restored focus, declared1/2/3, views, budgets/cancellation/reuse.
+Exclude variables, relative/mixed axes, predicates, wildcards, qualified names,
+suffixes and cross-document values. Do not follow select61 into dispatch guards.
+Stop after focused/full gates, both3173 replays and WASM. Start1060/2504,11/30.
+
+B26-S12 complete12/30: selected1060->1061 (+1), select63 exact.
+Initialized1109->1110, success1098->1099, initfail2061->2060. select61 advances
+to self-axis dispatch union; Microsoft Number__84684 advances to later attribute
+guard. No other movement/regression; ordinary2504 byte-identical. Focused284/
+1ignored, workspace2609/105ignored; all gates, both replays and WASM pass.
+Old //a|//b rejection witness replaced with //a|//b[1].
+
+B26-S13 preimplementation: unchanged predicate07/08 refuse a[0<true()] and
+a['3.5'<4] iteration. Admit named ASCII child with one bounded literal ordered
+comparison recognized by existing fold_xpath10_ordered_literal_comparison,
+<=256 bytes. Reuse shared selected-legacy path normalization/evaluator; eligibility
+only calls the existing fold to identify its unchanged supported grammar.
+Pin true/false conversions, numeric string versus lexical order, NaN, both operand
+orders, empty sets, filtered position/last, declared1/2/3, views and controls.
+Exclude chained comparisons, source/variable operands, compounds, suffixes,
+wildcards and broader functions. Stop after focused/full gates, both3173 replays
+and WASM. Start1061/2504,12/30 complete.
+
+B26-S13 complete13/30: selected1061->1063 (+2), predicate07/08 exact.
+Initialized1110->1112, success1099->1101, initfail2060->2058; no other movement
+or regression. Ordinary2504 byte-identical. Focused285/1ignored, workspace
+2610/105ignored; all repository gates, both conserved replays and WASM pass.
+
+B26 checkpoint: **13/30 complete**, cumulative1039->1063 (+24), ordinary2504.
+S11-S13 gained4 exact cases, with two later-guard advances in S12. No active
+slice/process, provisional blocker or new approval requirement. Re-rank S13
+trace before declaring S14; chained comparisons and subsequent dispatch/number
+attributes remain unadmitted by this work. Carry13/30 across sessions. B26
+remains uncommitted after a3668428; all early-stop rules remain in force.
+
+B26-S14 preimplementation: fresh S13 ranking retains predicate10/36 at
+three-literal ordered comparison chains in named child iteration. Admit exactly
+the existing fold_xpath10_chained_ordered_literal_comparison family, <=256 bytes,
+ASCII child name; shared selected-legacy path parser remains semantic owner.
+Pin left association with Boolean-to-number conversion (not pairwise chain
+conjunction), true/false results, string/Boolean literal conversion, NaN, filtered
+position/last, namespace exclusion, empty sets, declared1/2/3, views and controls.
+Exclude four-operand chains, variables/source operands, compounds and suffixes.
+Stop after focused/full gates, both3173 replays and WASM. Start1063/2504,13/30.
+
+B26-S14 complete14/30: selected1063->1066 (+3), predicate10/36 and Microsoft
+Miscellaneous_Bug74174 exact. Initialized1112->1115, success1101->1104,
+initfail2058->2055; no other movement/regression. Ordinary2504 byte-identical.
+Focused286/1ignored, workspace2611/105ignored; all gates, both replays/WASM pass.
+
+B26-S15 preimplementation: select61 now refuses self::child1|self::child2 dispatch.
+Admit2..8 named self-axis alternatives, <=4096 bytes, ASCII unqualified names,
+XML whitespace around alternatives. Reuse shared PathUnion and template dispatch;
+no new ownership or ordering semantics. Pin current-node selection, duplicate
+removal, empty results, namespace exclusion, named-mode dispatch, caller focus,
+position/last, selected1/2/3, views, budgets/cancellation/reuse. Exclude mixed axes,
+variables, wildcards, predicates, qualified names and tails. Stop after focused/
+full gates, both3173 replays and WASM. Start1066/2504,14/30 complete.
+
+B26-S15 complete15/30: selected1066->1067 (+1), select61 exact.
+Initialized1115->1116, success1104->1105, initfail2055->2054; no other movement
+or regression. Ordinary2504 byte-identical. Focused287/1ignored, workspace
+2612/105ignored; all repository gates, both conserved replays and WASM pass.
+
+B26 checkpoint: **15/30 complete**, cumulative1039->1067 (+28), ordinary2504.
+S14-S15 gained4 exact cases. No active slice/process or provisional blocker.
+This checkpoint does not reset the counter or require routine approval. Re-rank
+S15 trace before S16. Attribute iteration's select69 also needs sorting; it was
+inspected but not admitted. No sorting/construction/ownership breadth was added.
+B26 remains uncommitted after a3668428; carry15/30 and all early-stop rules.
+
+B26-S16 preimplementation: fresh S15 ranking retains predicate17 at a[not(@*)]
+iteration. Admit ASCII named child with exact not(@*) predicate, <=4096 bytes,
+using the shared path evaluator. Pin absence versus empty-valued/namespaced
+attributes, namespace declarations not being attributes, filtered order/position/
+last, restored focus, empty selection, selected1/2/3, views, budgets/cancellation/
+reuse. Exclude named-attribute not predicates, compounds, wildcards, suffixes and
+construction. Stop after focused/full gates, both3173 replays and WASM.
+Start1067/2504,15/30 complete.
+
+B26-S16 complete16/30: selected1067->1068 (+1), predicate17 exact.
+Initialized1116->1117, success1105->1106, initfail2054->2053; no other movement
+or regression. Ordinary2504 byte-identical. Focused288/1ignored, workspace
+2613/105ignored; full repository gates, both3173 replays and WASM pass.
+
+B26-S17 preimplementation: unchanged predicate58 refuses count(a[@ex]). Admit
+only count(A[@B]) with ASCII unqualified child/attribute names, <=4096 bytes,
+optional XML whitespace immediately inside count parentheses. Reuse shared
+count/path evaluator. Pin presence despite empty/zero values, missing attributes,
+namespace exclusion, immediate-child scope, empty count, views, selected1/2/3,
+budgets/cancellation/reuse and zero string-atomization work. Exclude equality,
+string-length, not, compounds, qualified names, wildcards, extra steps and
+arithmetic wrappers. Do not follow predicate58 into its next predicate. Stop
+after focused/full gates, both3173 replays and WASM. Start1068/2504,16/30.
+
+B26-S17 complete17/30: selected1068/ordinary2504 unchanged; ordinary report
+byte-identical. predicate58 advances from count(a[@ex]) to count(a[@ex='']);
+no other frontier/counter change or regression. Named presence-count blocker
+closed; no claim of exact-case gain. Focused289/1ignored, workspace2614/105ignored;
+all gates, both conserved replays and WASM pass.
+
+B26 checkpoint: **17/30 complete**, cumulative1039->1068 (+29), ordinary2504.
+S16-S17 gained1 exact case and closed the named filtered-count blocker. No active
+slice/process or provisional blocker; no unproductive zero-gain streak. Re-rank
+S17 trace before S18; equality/length/negation count predicates remain guarded.
+Carry17/30 and all early-stop rules; no routine approval needed. B26 remains
+uncommitted after a3668428. This is a checkpoint, not a batch review/reset.
+
+B26-C01 provisional blocker (2026-11-05): fresh S17 ranking prompted inspection
+of descendant string predicates before any S18 admission. Existing shared
+comparator uses unbounded string_value; a nonmatching selected value expression
+succeeds with zero XdmStringValueNode budget (consumed0, XPathNodeVisit6).
+Temporary expected-failure witness reproduced it; source restored byte-for-byte,
+all477 S17 hashes match. No production repair or new breadth was made.
+**B26 held17/30 for maintainer review**, selected1068/ordinary2504 unchanged.
+C01 is outside the slice denominator. Proposed repair: route only this comparator
+through existing string_value_controlled, add exact/one-less/zero and cancellation/
+recovery tests, then full dual-profile/WASM gates. No new architecture/AR/ADR.
+[Evidence and concrete repair scope](evidence/b26-c01-descendant-string-control-review-2026-11-05.md).
+The resource-control early-stop rule overrides routine autonomy until disposition.

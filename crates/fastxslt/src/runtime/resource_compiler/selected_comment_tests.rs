@@ -108,7 +108,7 @@ fn selected_comment_keeps_policy_error_timing_and_refusal_boundaries() {
     assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
     let failure = program(
         "1.0",
-        r#"<xsl:comment><xsl:value-of select="count(//*)"/></xsl:comment>"#,
+        r#"<xsl:comment><xsl:value-of select="count(//*[1])"/></xsl:comment>"#,
     )
     .unwrap_err();
     assert_eq!(failure.category, FailureCategory::Unsupported);

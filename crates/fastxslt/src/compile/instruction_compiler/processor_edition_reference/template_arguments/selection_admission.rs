@@ -42,6 +42,7 @@ pub(super) fn refuses(select: &str) -> bool {
         && !self_named_existence(select)
         && !named_child_composition(select)
         && !sibling_union(select)
+        && !named_self_union(select)
         && !preceding_parent_following(select)
         && !following_parent_child(select)
         && !indexed_sibling_chain(select)
@@ -171,4 +172,17 @@ fn preceding_parent_following(select: &str) -> bool {
     select
         .strip_suffix("/../following::*")
         .is_some_and(|first| first.starts_with("preceding::*[") && indexed_wildcard_axis(first))
+}
+
+fn named_self_union(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let mut alternatives = expression.split('|');
+    (2..=8).contains(&alternatives.clone().count())
+        && alternatives.all(|path| {
+            path.trim_matches([' ', '\t', '\r', '\n'])
+                .strip_prefix("self::")
+                .is_some_and(is_ascii_ncname)
+        })
 }

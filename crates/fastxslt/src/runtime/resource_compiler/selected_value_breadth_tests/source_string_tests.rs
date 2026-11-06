@@ -908,3 +908,9 @@ fn selected_b25_source_integer_concat() {
 
 #[path = "source_string_tests/constant_position_tests.rs"]
 mod constant_positions;
+
+#[path = "source_string_tests/count_tests.rs"]
+mod counts;
+
+#[path = "source_string_tests/iteration_predicate_tests.rs"]
+mod iteration_predicates;

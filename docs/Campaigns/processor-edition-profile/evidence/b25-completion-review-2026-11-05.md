@@ -100,3 +100,9 @@ failure denominator or a promise of case yield.
 
 No new architecture, resource authority, construction ownership, public selector,
 default or promotion is recommended here. Continue to stop for concrete blockers.
+
+## Maintainer disposition
+
+Accepted on2026-11-05; all pending B25 work committed as `a3668428`. B26 is
+authorized under the existing30-slice interval. The uncommitted/review-pending
+statements above describe this record's original completion checkpoint.

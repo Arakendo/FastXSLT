@@ -727,7 +727,7 @@ fn selected_b23_numeric_child_iteration() {
                 "a[1][1]",
                 "*[1]",
                 "text()[1]",
-                "a[3-2]",
+                "a[101-99]",
                 "a[1]/x",
             ] {
                 let error =

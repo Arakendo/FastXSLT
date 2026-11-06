@@ -944,6 +944,8 @@ fn selected_child_iteration(
 ) -> Result<Instruction, CompileFailure> {
     require_probe_attribute_set(document, element, "select")?;
     let select = required_attribute(document, element, None, "select")?;
+    let literal_key_selection =
+        selected_keys::literal_iteration(document, element, select, version)?;
     let literal_id_selection = select.len() <= 4096
         && select
             .strip_prefix("id(")
@@ -998,6 +1000,18 @@ fn selected_child_iteration(
         && !descendant_pi
         && !path_id_selection
         && !literal_id_selection
+        && literal_key_selection.is_none()
+        && !value_admission::child_following_numeric_comparison(select)
+        && !value_admission::child_following_numeric_relation(select)
+        && !value_admission::child_following_boolean(select)
+        && !value_admission::explicit_named_child_step(select)
+        && !value_admission::explicit_child_kind_step(select)
+        && !value_admission::named_child_descendants(select)
+        && !value_admission::named_descendant_union(select)
+        && !value_admission::child_ordered_literal_conversion(select)
+        && !value_admission::child_chained_literal_comparison(select)
+        && !value_admission::child_without_attributes(select)
+        && !value_admission::bounded_constant_position(select)
         && !value_admission::child_position_comparison(select)
         && !value_admission::named_child_position(select)
         && !value_admission::child_attribute_equality(select)
@@ -1042,13 +1056,36 @@ fn selected_child_iteration(
         return Err(refusal(document, element));
     }
     Ok(Instruction::ForEachNodes {
-        select: template_invocation_compiler::parse_apply_selection_with_id_compatibility(
-            document,
-            element,
-            select,
-            document.location(element).clone(),
-            true,
-        )?,
+        select: if let Some(lookup) = literal_key_selection {
+            crate::xslt::golden_semantics_experiment::ApplySelection::Xslt10KeyLookup(Box::new(
+                lookup,
+            ))
+        } else if value_admission::child_following_boolean(select)
+            || value_admission::explicit_named_child_step(select)
+            || value_admission::explicit_child_kind_step(select)
+            || value_admission::named_child_descendants(select)
+            || value_admission::child_ordered_literal_conversion(select)
+            || value_admission::child_chained_literal_comparison(select)
+            || value_admission::bounded_constant_position(select)
+        {
+            // These admitted legacy paths are owned by the selected graph policy,
+            // independent of the local declared version used by the ordinary parser.
+            crate::xslt::golden_semantics_experiment::ApplySelection::LocationPath(
+                crate::xpath::path_experiment::parse_xslt10_location_path(
+                    select,
+                    document.location(element).clone(),
+                )
+                .map_err(super::super::map_path_failure)?,
+            )
+        } else {
+            template_invocation_compiler::parse_apply_selection_with_id_compatibility(
+                document,
+                element,
+                select,
+                document.location(element).clone(),
+                true,
+            )?
+        },
         sorts: vec![],
         body: body(
             document,

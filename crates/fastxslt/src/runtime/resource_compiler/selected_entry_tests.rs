@@ -86,7 +86,7 @@ fn non_test_selected_entry_uses_legacy_semantics_and_retains_qualification() {
 
 #[test]
 fn non_test_selected_entry_does_not_fall_back_to_baseline_for_guarded_grammar() {
-    let principal = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:template match="/"><xsl:value-of select="count(//*)"/></xsl:template></xsl:stylesheet>"#;
+    let principal = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:template match="/"><xsl:value-of select="count(//*[1])"/></xsl:template></xsl:stylesheet>"#;
     let failure = selected(&[(PRINCIPAL, principal)]).unwrap_err();
     assert_eq!(failure.category, FailureCategory::Unsupported);
     assert_eq!(failure.location.as_ref().unwrap().resource, PRINCIPAL);

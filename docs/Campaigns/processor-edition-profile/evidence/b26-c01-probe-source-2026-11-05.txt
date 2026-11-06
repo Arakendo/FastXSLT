@@ -1,0 +1,13 @@
+
+#[test]
+fn selected_b26_c01_descendant_string_budget_probe() {
+    let source = super::super::source_numbers::input("<r><a><b>payload<c>nested</c></b></a></r>");
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="a[descendant::*='absent']"/></xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    let compiled = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    let mut control = InvocationControl::new(CancellationToken::new(), WorkLimits {
+        xdm_string_value_nodes: 0, ..WorkLimits::unbounded()
+    });
+    let result = execute(&compiled, &source, "b26-c01", &mut control);
+    eprintln!("result={result:?}; string_nodes={}; xpath_nodes={}", control.consumed(WorkDomain::XdmStringValueNode), control.consumed(WorkDomain::XPathNodeVisit));
+    assert!(result.is_err(), "descendant string construction must honor a zero string-node budget");
+}

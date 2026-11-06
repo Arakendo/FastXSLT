@@ -298,7 +298,7 @@ fn selected_b25_id_policy_and_exclusions() {
             "id($list)",
             "id('a')[1]",
             "id('a')/a",
-            "key('k','a')",
+            "key('k',@id)",
         ] {
             assert_eq!(
                 selected(&[(PRINCIPAL, &sheet(selection))])

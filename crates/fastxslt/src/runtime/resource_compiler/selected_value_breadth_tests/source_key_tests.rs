@@ -413,3 +413,119 @@ fn selected_b25_literal_key_count() {
         }
     }
 }
+
+fn literal_key_iteration_program(
+    version: &str,
+    strip: &str,
+    select: &str,
+    nested: bool,
+) -> Result<StylesheetProgram, ExecutionFailure> {
+    let body = format!(
+        r#"<xsl:for-each select="{select}"><xsl:value-of select="position()"/><xsl:text>/</xsl:text><xsl:value-of select="last()"/><xsl:text>:</xsl:text><xsl:value-of select="b"/></xsl:for-each>"#
+    );
+    let body = if nested {
+        format!(r#"<xsl:for-each select="r/empty">{body}</xsl:for-each>"#)
+    } else {
+        body
+    };
+    selected(&[(
+        PRINCIPAL,
+        &format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:key name="k" match="a" use="@k"/><xsl:key name="k" match="a" use="@k"/><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+        ),
+    )])
+}
+
+#[test]
+fn selected_b26_literal_key_iteration() {
+    let source = super::source_numbers::input(
+        "<r> <a k='x'><b>A</b></a><a k='x,y'><b>comma</b></a><a k='x'><b>B</b></a><a k=''><b>empty</b></a><a><b>absent</b></a><empty/></r>",
+    );
+    let other = super::source_numbers::input("<r><a k='x'><b>C</b></a><empty/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for nested in [false, true] {
+                for (expr, expected) in [
+                    ("key('k','x')", "1/2:A2/2:B"),
+                    ("key('k','x,y')", "1/1:comma"),
+                    ("key('k','')", "1/1:empty"),
+                    ("key('k','missing')", ""),
+                ] {
+                    let compiled =
+                        literal_key_iteration_program(version, strip, expr, nested).unwrap();
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            &source,
+                            "literal-key-iteration",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                    let domains = if expected.is_empty() {
+                        &[WorkDomain::XPathNodeVisit][..]
+                    } else {
+                        &[
+                            WorkDomain::XPathNodeVisit,
+                            WorkDomain::XdmStringValueNode,
+                            WorkDomain::ResultNode,
+                        ][..]
+                    };
+                    measured_controls(&compiled, &source, expected, domains);
+                }
+                let compiled =
+                    literal_key_iteration_program(version, strip, "key('k','x')", nested).unwrap();
+                for (input, expected) in [
+                    (&source, "1/2:A2/2:B"),
+                    (&other, "1/1:C"),
+                    (&source, "1/2:A2/2:B"),
+                ] {
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            input,
+                            "source-isolation",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                }
+            }
+            for expr in [
+                "key('k',@k)",
+                "key('k',$v)",
+                "key('k',a/b)",
+                "key($name,'x')",
+                "key('p:k','x')",
+                "key('k','x')[1]",
+                "key('k','x')/b",
+                "key('k','x')|a",
+            ] {
+                assert_eq!(
+                    literal_key_iteration_program(version, strip, expr, false)
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{expr}"
+                );
+            }
+            let compiled =
+                literal_key_iteration_program(version, strip, "key('missing','x')", false).unwrap();
+            let error = execute(
+                &compiled,
+                &source,
+                "unknown-key",
+                &mut InvocationControl::unbounded(),
+            )
+            .unwrap_err();
+            assert!(
+                error.contains("XTDE1260")
+                    && error.contains("unknown-key")
+                    && error.contains(PRINCIPAL),
+                "{error}"
+            );
+        }
+    }
+}
