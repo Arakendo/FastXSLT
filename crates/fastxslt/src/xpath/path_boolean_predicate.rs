@@ -888,7 +888,7 @@ fn descendant_element_comparison(
 ) -> Result<bool, ControlFailure> {
     for descendant in descendant_nodes(document, node, control)? {
         if document.kind(descendant) == NodeKind::Element
-            && (document.string_value(descendant) == value) == equal
+            && (document.string_value_controlled(descendant, control)? == value) == equal
         {
             return Ok(true);
         }

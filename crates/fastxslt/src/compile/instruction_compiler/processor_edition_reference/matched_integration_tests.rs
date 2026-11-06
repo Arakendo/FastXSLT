@@ -1172,10 +1172,11 @@ fn processor_policy_path_syntax_failure_defers_only_in_legacy_forward_context() 
 #[test]
 fn processor_policy_path_deferral_does_not_reclassify_unsupported_expressions() {
     // B08-S3 admits standalone finite numeric literals through shared lowering;
-    // B16-S6 admits two-integer arithmetic; broader forms must not become deferred errors.
+    // B16-S6 admits two-integer arithmetic; B26-S24 admits named-child/integer
+    // addition. Compound paths and broader forms must not become deferred errors.
     for expression in [
         ".5e2",
-        "12 + item",
+        "12 + item/@value",
         "1 + 2 + 3",
         "sum(item/@*)",
         "item///name",

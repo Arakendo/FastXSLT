@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete (9/9); B26 held 17/30 for C01 review; selected 1068; ordinary 2504**.
+Status: **R0 complete9/9; B26 complete30/30, awaiting review; selected1080; ordinary2504**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -9,14 +9,13 @@ accounting. No public selector, default change or conformance claim is authorize
 
 ## Current work
 
-- **B26 held17/30:** selected1068 (+29), ordinary2504 byte-identical.
-  Provisional C01 confirms uncharged descendant string-value work in an existing
-  comparator. No S18 or repair started. Maintainer review is required by the
-  resource-control stop rule. S17 source restored/identity verified.
-  [C01 evidence and proposed repair](evidence/b26-c01-descendant-string-control-review-2026-11-05.md),
-  [progress](evidence/b26-progress-2026-11-05.md),
-  [live register](breadth-workflow.md#live-b26-register-2026-11-05).
-  B25 committed `a3668428`; B26 changes remain uncommitted.
+- **B26 complete30/30; awaiting maintainer review:** selected1080 (+41),
+  ordinary2504 byte-identical across all30 reports. C01 closed; no unresolved
+  blocker or unexplained regression. Full gates, both conserved replays and WASM pass.
+  [Completion review](evidence/b26-completion-review-2026-11-06.md),
+  [final slices](evidence/b26-final-slices-2026-11-06.md),
+  [live register](breadth-workflow.md#b26-completion3030-maintainer-review-required).
+  Checkpoint64349c38 committed; repair/S18-S30 uncommitted. B27 not started.
 
 - **B25 complete30/30; accepted:** selected1039 (+53 from batch start),
   ordinary2504 byte-identical. Approved C03 repair passed without corpus movement;

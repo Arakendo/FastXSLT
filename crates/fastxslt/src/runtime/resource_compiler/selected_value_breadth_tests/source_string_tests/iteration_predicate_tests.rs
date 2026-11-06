@@ -724,3 +724,71 @@ fn selected_b26_attribute_absence_iteration() {
         }
     }
 }
+
+#[test]
+fn selected_b26_descendant_string_iteration() {
+    let source = super::super::source_numbers::input(
+        "<r> <a id='A'>target</a><a id='B'><b>target</b><c>other</c></a><a id='C'><b>tar<!--ignore--><?pi ignore?><c>get</c></b></a><a id='D'><b>other</b></a><a id='E'/></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (predicate, expected) in [
+                ("descendant::*='target'", "1/2:B;2/2:C;!r"),
+                ("'target'=descendant::*", "1/2:B;2/2:C;!r"),
+                ("descendant::*!='target'", "1/3:B;2/3:C;3/3:D;!r"),
+                ("'target'!=descendant::*", "1/3:B;2/3:C;3/3:D;!r"),
+                ("descendant::*='absent'", "!r"),
+            ] {
+                let compiled =
+                    iteration_program(version, strip, &format!("a[{predicate}]")).unwrap();
+                super::super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[
+                        WorkDomain::XPathNodeVisit,
+                        WorkDomain::XdmStringValueNode,
+                        WorkDomain::ResultNode,
+                    ],
+                );
+                for at in [0, 2] {
+                    let error = execute(
+                        &compiled,
+                        &source,
+                        "iteration-cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XdmStringValueNode, at),
+                    )
+                    .unwrap_err();
+                    assert!(error.contains("FXCT0001"), "{error}");
+                }
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+            for excluded in [
+                "a[descendant::b='target']",
+                "a[descendant::*=3]",
+                "a[descendant::*=$v]",
+                "a[descendant::*='target' or @x]",
+                "a[descendant::*='target']/b",
+                "*[descendant::*='target']",
+            ] {
+                assert_eq!(
+                    iteration_program(version, strip, excluded)
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}

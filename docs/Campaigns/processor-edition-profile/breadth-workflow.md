@@ -2805,3 +2805,300 @@ through existing string_value_controlled, add exact/one-less/zero and cancellati
 recovery tests, then full dual-profile/WASM gates. No new architecture/AR/ADR.
 [Evidence and concrete repair scope](evidence/b26-c01-descendant-string-control-review-2026-11-05.md).
 The resource-control early-stop rule overrides routine autonomy until disposition.
+
+
+2026-11-06 maintainer disposition: B26-C01 bounded repair approved. Implement only
+the recorded controlled-accessor repair and regressions, then run full gates,
+both conserved profiles and WASM before closing C01 and resuming S18. Count17/30.
+
+
+2026-11-06 C01 closed: [repair evidence](evidence/b26-c01-repair-2026-11-06.md).
+All gates, both conserved replays and WASM pass; counters/refusals unchanged.
+B26 remains17/30; no open provisional blocker.
+
+S18 declared before implementation: fresh post-repair ranking retains unchanged
+predicate21/22 at named-child descendant-string comparison iteration. Admit only
+existing <=4096-byte named child predicates comparing descendant::* with a plain
+string literal using = or != in either order. Reuse the existing admission helper,
+selected legacy path parser and repaired shared evaluator. Exclude named descendant
+tests, numeric/variable operands, Boolean composition, chained paths, construction,
+new ownership and broader dispatch/copy support. Stop on focused controls and full
+dual replay/WASM evidence, or any early trigger. No adjacent expansion.
+
+
+S18 complete18/30 (2026-11-06): selected1068->1070, predicate21/22 exact.
+Initialization failures2053->2051; successes1106->1108. No regression or other
+first-refusal changes; ordinary report byte-identical2504. Focused291/1 ignored,
+full verification, both replays and WASM passed. C01 closed.
+[Selected report](evidence/b26-s18-selected-report-2026-11-06.txt),
+[ordinary report](evidence/b26-s18-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s18-run-identity-2026-11-06.json).
+
+S19 declared before implementation: fresh unchanged predicate58 first refuses
+count(a[@ex='']). Admit only count around the existing child_attribute_equality
+selection: unqualified named child and attribute, quoted literal equality,
+<=4096 bytes and optional XML space around the inner selection. Reuse shared
+count lowering and attribute predicate semantics. Exclude inequality, negation,
+string-length predicates, wildcard/namespaced names, composition, other functions
+and construction. Stop after focused controls, full dual replay and WASM; later
+predicate58 guards remain explicit and are not included merely to finish the case.
+
+
+S19 complete19/30: selected1070/ordinary2504 unchanged, ordinary byte-identical.
+Only predicate58 refusal advances from attribute-equality count to attribute
+string-length count. Named blocker closed; no regression. Focused292/1 ignored,
+full verification, both conserved replays and WASM pass.
+[Selected](evidence/b26-s19-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s19-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s19-run-identity-2026-11-06.json).
+
+S20 declared: unchanged predicate58 now first refuses count(a[string-length(@ex)=0]).
+Admit count of an unqualified named child filtered by string-length of an
+unqualified named attribute equal to a decimal integer0..1024, either operand
+order, <=4096 bytes. Reuse shared attribute-string-length predicate and count.
+Exclude inequalities, other functions, negative/fractional lengths, namespaces,
+wildcards, Boolean/negated predicates, suffix paths and construction. Missing
+attributes convert to empty strings for this function, unlike direct equality.
+Pin Unicode scalar counting, missing/empty distinction, controls and reuse.
+Stop after focused gates and full dual replay/WASM; no automatic expansion.
+
+
+S20 complete20/30 (2026-11-06): selected1070/ordinary2504 unchanged; ordinary
+byte-identical. Only predicate58 advances to count(a[@ex!='']); the declared
+string-length equality guard is closed. No regressions or other disposition
+changes. Focused293 passed/1 ignored; workspace2618 passed/105 ignored; full
+verification, both conserved replays and WASM pass. C01 stays closed.
+[Selected](evidence/b26-s20-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s20-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s20-run-identity-2026-11-06.json).
+
+Current checkpoint: B26 complete20/30, selected1039->1070 (+31), ordinary2504.
+S18 gained2; S19/S20 each closed a named first-refusal guard without exact gain.
+No unresolved provisional blocker; no review trigger. S21 not declared or started.
+Next: re-rank S20 value/iteration refusals; count attribute inequality is a named
+candidate, not permission to widen all predicate58 expressions together.
+Carry20/30 across sessions; review at30 or an earlier trigger. R0 remains9/9.
+[Continuation evidence](evidence/b26-continuation-2026-11-06.md).
+
+
+S21 declared2026-11-06: fresh S20 ranking confirms unchanged predicate58 first
+refuses count(a[@ex!='']). Admit only count over an unqualified named child
+filtered by an unqualified named attribute != a quoted string literal, <=4096
+bytes. Reuse shared attribute_not_equal and count lowering. Exclude reversed
+operands, negation, relational comparisons, compound predicates, namespaces,
+wildcards, other functions and path suffixes. Pin absent versus empty attributes,
+Unicode payloads, exact/one-less limits, cancellation, reuse and zero element
+string-value work. Stop after full dual replay/WASM; no automatic widening.
+
+
+S21 complete21/30: selected1070/ordinary2504 unchanged; ordinary byte-identical.
+Only predicate58 moves to count(a[string-length(@ex)>0]); attribute inequality
+count guard closed. Focused294/1 ignored; workspace2619/105 ignored; all gates,
+both conserved replays and WASM pass. No regression or open blocker.
+[Selected](evidence/b26-s21-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s21-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s21-run-identity-2026-11-06.json).
+
+S22 declared: fresh S21 ranking confirms predicate58's length-greater-than count.
+Extend only the existing count(A[string-length(@B)=N]) admission to the forward
+operator > with the same unqualified names, decimal N0..1024 and4096-byte bound.
+Shared attribute-string-length comparator/count remain authoritative. Exclude
+reversed relational operands, >=/<, negative/fractional lengths, negation,
+variables, broader paths and construction. Pin empty/missing values, Unicode
+scalar length and exact/one-less traversal/operation/result controls. Stop after
+full dual replay/WASM and classify the next refusal independently.
+
+
+S22 complete22/30: selected1070/ordinary2504 unchanged; ordinary byte-identical.
+Only predicate58 advances to count(a[not(@ex)]). Length-relation guard closed;
+no regression. Focused295/1 ignored; workspace2620/105 ignored; full verification,
+both conserved replays and WASM pass.
+[Selected](evidence/b26-s22-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s22-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s22-run-identity-2026-11-06.json).
+
+S23 declared: unchanged predicate58 now refuses count(a[not(@ex)]); the same
+unchanged fixture also uses single negation of named-attribute literal equality
+and attribute-string-length equality. Admit one not layer over only those three
+already-admitted count predicate families. Preserve4096-byte expression limit,
+unqualified names and length0..1024. A bounded lexical positive-form reconstruction
+may reuse the existing admission recognizers; actual unmodified XPath is lowered
+and evaluated through shared Not semantics. No evaluator or expression rewriting.
+Exclude nested not, and/or, inequality/relation negation, wildcard/namespace names,
+other functions and suffix paths. Pin missing versus empty behavior and that
+not(@x='') differs from @x!=''; controls/cancellation/reuse and full dual replay/
+WASM are required. Stop when this declared single-negation objective is complete.
+
+
+S23 complete23/30: selected1070->1071, predicate58 exact. Initialized1119->1120,
+execution successes1108->1109, initial failures2051->2050; no other trace changes.
+Ordinary2504 byte-identical. Focused296/1 ignored; workspace2621/105 ignored;
+full verification, both conserved replays and WASM pass. No open blocker.
+[Selected](evidence/b26-s23-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s23-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s23-run-identity-2026-11-06.json).
+
+S24 declared: fresh S23 ranking confirms unchanged select21 at div +3. Admit only
+one unqualified named child plus one signed32-bit integer literal, either order,
+<=4096 bytes, no unary plus on the literal. Shared selected numeric compiler and
+runtime own first-node conversion, NaN and addition. Exclude wildcard/attribute/
+namespaced/compound paths, fractional literals, other operators, chains and
+variables. Pin keyword-looking names, multiple nodes, invalid/missing source,
+nested text and namespace exclusion, budgets/cancellation/reuse across declared
+versions. Stop on full dual replay/WASM or an early trigger.
+
+S24 verification note: full suite exposed an obsolete unsupported-expression
+witness12 + item in the forward-deferral guard test. This is within the declared
+addition scope, not a changed error-timing rule. Replace that witness with still-
+excluded12 + item/@value; preserve all assertions and re-run all gates. Focused
+execution already pins admitted addition under declared1/2/3 versions.
+
+
+S24 complete24/30: selected1071->1072, select21 exact. Initialized1120->1121,
+successes1109->1110, initial failures2050->2049. No other trace/counter changes;
+ordinary2504 report byte-identical. Focused297/1 ignored; workspace2622/105 ignored;
+all repository gates, both conserved replays and WASM pass. No open blocker.
+[Selected](evidence/b26-s24-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s24-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s24-run-identity-2026-11-06.json).
+
+Current checkpoint24/30: B26 selected1039->1072 (+33), ordinary2504 unchanged.
+This continuation S21-S24 gained2 exact (predicate58, select21); S21/S22 closed
+named intermediate guards. No unexplained regressions or early review trigger.
+No process active. S25 not declared/started; fresh S24 ranking records select22
+at * +3 as one possible next bounded candidate. Re-rank before choosing; wildcard
+addition is not silently covered by S24. Carry24/30, review at30 or early trigger.
+R0 stays9/9, C01 closed, no public/default/profile claim change. Work uncommitted.
+
+
+S25 declared2026-11-06: fresh S24 replay confirms unchanged select22 at * +3.
+Extend only child/integer addition to wildcard child * on either side of one
+signed32-bit literal. Preserve4096-byte bound and no unary plus. Reuse shared
+numeric path selection/conversion/addition. Exclude attributes, namespace tests,
+compound paths, fractional literals, multiplication and chains. Pin first-child
+order, namespace wildcard coverage, non-element exclusion, empty/invalid source,
+limits/cancellation and reuse. Stop on full dual replay/WASM or early trigger.
+
+
+S25 complete25/30: selected1072->1073, select22 exact; initialized1122,
+successes1111, initial failures2048. No other trace/counter change; ordinary2504
+byte-identical. Focused298/1 ignored; workspace2623/105 ignored; all gates,
+both replays and WASM pass. No blocker.
+[Selected](evidence/b26-s25-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s25-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s25-run-identity-2026-11-06.json).
+
+S26 declared: fresh S25 replay confirms select23/24 at @div - 5 / @div -5.
+Admit one unqualified named attribute minus one signed32-bit integer, <=4096
+bytes, no unary plus/parentheses. Existing shared arithmetic splitter decides
+operator boundaries; preserve hyphenated attribute names. Exclude reversed
+operands, wildcard/namespaced attributes, compound paths, fractional literals,
+other operators/chains/variables. Shared conversion/arithmetic and controls remain
+unchanged. Pin keyword-looking and hyphenated names, missing/invalid values,
+limits/cancellation/reuse; stop after full dual replay/WASM or early trigger.
+
+
+S26 complete26/30: selected1073->1075, select23/24 exact; initialized1124,
+successes1113, initial failures2046. No other trace/counter change; ordinary2504
+byte-identical. Focused299/1 ignored; workspace2624/105 ignored; full verification,
+both replays and WASM pass. No blocker.
+[Selected](evidence/b26-s26-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s26-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s26-run-identity-2026-11-06.json).
+
+S27 declared: fresh S26 confirms select26 at @*-5. Extend only the attribute-left
+integer subtraction family to wildcard @*, with unchanged signed32-bit/4096-byte
+bounds and shared lexical splitting. Namespace bindings are not attributes;
+preserve the shared attribute-order choice without promising normative ordering.
+Exclude reverse subtraction, namespace-specific wildcard tests, paths, other
+operators, fractions and chains. Pin empty/invalid attributes, namespace matching,
+budgets/cancellation/reuse. Stop after full dual replay/WASM or early trigger.
+
+
+S27 complete27/30: selected1075->1076, select26 exact; initialized1125,
+successes1114, initial failures2045. No other trace/counter change; ordinary2504
+byte-identical. Focused300/1 ignored; workspace2625/105 ignored; full verification,
+both replays and WASM pass. No blocker.
+[Selected](evidence/b26-s27-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s27-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s27-run-identity-2026-11-06.json).
+
+S28 declared: fresh S27 ranking confirms select33/34 at16-div and25-*.
+Admit one signed32-bit integer minus one unqualified named/wildcard child,
+<=4096 bytes, no unary plus or parentheses. Shared splitting/conversion/arithmetic
+remain authoritative. Exclude attribute/namespace/compound paths, fractional
+literals, other operators and chains. Pin keyword names, first-child conversion,
+missing/invalid sources, limits/cancellation/reuse; stop after dual replay/WASM.
+
+ADR-0004 cohesion review: arithmetic tests reached1004 lines after S27. Extract
+the four recent B26 literal/node-operand tests into a private literal_operand_tests
+module under source_arithmetic_tests/. Retain helpers in the parent; only sibling
+source_numbers references gain one qualification level. No production boundary or
+new corpus scope; full gates after extraction. value_admission remains a cohesive
+private lexical admission owner below2000 lines, with no runtime evaluator.
+
+S28 focused-test correction:16-div-2 is correctly16 minus child named div-2,
+not a two-operation chain. Pin it as positive with a div-2 source child and use
+16-div -2 as the excluded chain. Shared parser behavior stays unchanged.
+
+
+S28 complete28/30: selected1076->1078, select33/34 exact; initialized1127,
+successes1116, initial failures2043. No other trace/counter changes; ordinary2504
+byte-identical. Focused301/1 ignored; workspace2626/105 ignored; full verification,
+both replays and WASM pass. Test extraction leaves parent674/private module416
+lines, same helpers and no new production dependency. No blocker.
+[Selected](evidence/b26-s28-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s28-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s28-run-identity-2026-11-06.json).
+
+S29 declared: fresh S28 confirms select35 at54 div*. Admit one signed32-bit
+integer divided by one named/wildcard child, <=4096 bytes, no unary plus or
+parentheses. Existing arithmetic splitter and selected shared numeric evaluator
+own conversion and division, including zero/NaN outcomes. Exclude reversed
+operands, attribute/namespace/compound paths, fractions, modulo and chains.
+Pin first-node conversion, finite/nonfinite division, empty/invalid source,
+controls/cancellation/reuse. Stop on parity defect or full dual replay/WASM.
+
+
+S29 complete29/30: selected1078->1079, select35 exact; initialized1128,
+successes1117, initial failures2042. No other trace/counter changes; ordinary2504
+byte-identical. Focused302/1 ignored; workspace2627/105 ignored; full verification,
+both replays and WASM pass. No blocker.
+[Selected](evidence/b26-s29-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s29-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s29-run-identity-2026-11-06.json).
+
+S30 declared: fresh S29 ranking confirms select29 at attribute*(div - 4).
+Admit exactly A*(B-N): unqualified named child A/B, signed32-bit literal N,
+4096-byte ceiling, one parenthesized subtraction on the right of multiplication.
+Shared arithmetic splitting/lowering/evaluation owns the two operations; no
+constant shortcut or second evaluator. Exclude wildcard/attribute/namespaced/
+compound paths, reversed products, other inner operators, extra parentheses,
+fractions, variables and chains. Pin precedence, keyword names, first-node
+conversion, NaN/missing operands, budgets/cancellation/reuse. Stop at full dual
+replay/WASM and return for maintainer review at30/30; do not start B27.
+
+S30 guard correction: shared split_paths removes grouping parentheses from its
+returned operands. Check raw product grouping before invoking the shared inner
+splitter; otherwise the declared positive shape is incorrectly refused. This
+changes only the new lexical guard, not shared parsing/evaluation or slice scope.
+
+
+S30 complete30/30 (2026-11-06): selected1079->1080, select29 exact; initialized1129,
+successes1118, initial failures2041. No other trace/counter change; ordinary2504
+byte-identical. Focused303/1 ignored; workspace2628/105 ignored; full verification,
+both conserved replays and WASM pass. All478 source identities match final capture.
+[Selected](evidence/b26-s30-selected-report-2026-11-06.txt),
+[ordinary](evidence/b26-s30-baseline-report-2026-11-06.txt),
+[identity](evidence/b26-s30-run-identity-2026-11-06.json).
+
+## B26 completion30/30: maintainer review required
+
+Selected1039->1080 (+41); ordinary2504 unchanged across30 byte-identical reports.
+C01 closed after explicit approval and repaired accounting. No unresolved
+provisional blocker, unexplained regression or new architecture decision.
+R0 remains9/9; no promotion, public/default/authority change. Stop at this approved
+review boundary. B27 is not declared or authorized by this batch.
+[Completion review](evidence/b26-completion-review-2026-11-06.md) records scopes,
+cases, disposition changes, gates and recommended continuation. Checkpoint64349c38
+is committed; repair/S18-S30 remain uncommitted. No processes remain active.

@@ -1004,6 +1004,7 @@ fn selected_child_iteration(
         && !value_admission::child_following_numeric_comparison(select)
         && !value_admission::child_following_numeric_relation(select)
         && !value_admission::child_following_boolean(select)
+        && !value_admission::child_descendant_string_comparison(select)
         && !value_admission::explicit_named_child_step(select)
         && !value_admission::explicit_child_kind_step(select)
         && !value_admission::named_child_descendants(select)
@@ -1061,6 +1062,7 @@ fn selected_child_iteration(
                 lookup,
             ))
         } else if value_admission::child_following_boolean(select)
+            || value_admission::child_descendant_string_comparison(select)
             || value_admission::explicit_named_child_step(select)
             || value_admission::explicit_child_kind_step(select)
             || value_admission::named_child_descendants(select)

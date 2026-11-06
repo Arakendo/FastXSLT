@@ -140,7 +140,6 @@ fn selected_b19_child_arithmetic() {
             "a+b+c",
             "(a+b)",
             "a/@v+b",
-            "a+2",
             "p:a+b",
             "a+number(b)",
             "$a+b",
@@ -670,3 +669,6 @@ fn selected_b24_axis_attribute_counts() {
         }
     }
 }
+
+#[path = "source_arithmetic_tests/literal_operand_tests.rs"]
+mod literal_operands;

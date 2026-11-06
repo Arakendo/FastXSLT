@@ -591,6 +591,10 @@ pub(super) fn child_attribute_name(expression: &str) -> bool {
 pub(super) fn source_count(expression: &str) -> bool {
     named_child_count(expression)
         || named_attribute_presence_count(expression)
+        || named_attribute_equality_count(expression)
+        || named_attribute_inequality_count(expression)
+        || named_attribute_length_count(expression)
+        || named_attribute_negation_count(expression)
         || root_descendant_count(expression)
         || child_kind_count(expression)
         || child_attribute_count(expression)
@@ -765,6 +769,11 @@ pub(super) fn bounded_arithmetic(expression: &str) -> bool {
         || attribute_arithmetic(expression)
         || finite_integer_arithmetic(expression)
         || child_arithmetic(expression)
+        || child_integer_addition(expression)
+        || attribute_integer_subtraction(expression)
+        || integer_child_subtraction(expression)
+        || integer_child_division(expression)
+        || child_product_integer_difference(expression)
         || nan_arithmetic(expression)
         || nan_integral(expression)
 }
@@ -1549,7 +1558,7 @@ pub(super) fn bounded_constant_position(expression: &str) -> bool {
         .is_ok_and(|n| (1..=1024).contains(&n))
 }
 
-fn child_descendant_string_comparison(expression: &str) -> bool {
+pub(super) fn child_descendant_string_comparison(expression: &str) -> bool {
     expression.len() <= 4096
         && expression
             .strip_suffix(']')
@@ -1718,4 +1727,183 @@ fn named_attribute_presence_count(expression: &str) -> bool {
             .and_then(|s| s.trim_matches([' ', '\t', '\r', '\n']).strip_suffix(']'))
             .and_then(|s| s.split_once("[@"))
             .is_some_and(|(child, attribute)| is_ascii_ncname(child) && is_ascii_ncname(attribute))
+}
+
+fn named_attribute_equality_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("count(")
+            .and_then(|s| s.strip_suffix(')'))
+            .is_some_and(|s| child_attribute_equality(s.trim_matches([' ', '\t', '\r', '\n'])))
+}
+
+fn named_attribute_length_count(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some(path) = expression
+        .strip_prefix("count(")
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return false;
+    };
+    let Some((child, predicate)) = path
+        .trim_matches([' ', '\t', '\r', '\n'])
+        .strip_suffix(']')
+        .and_then(|s| s.split_once('['))
+    else {
+        return false;
+    };
+    let operands = predicate
+        .split_once('=')
+        .map(|(l, r)| (l, r, true))
+        .or_else(|| predicate.split_once('>').map(|(l, r)| (l, r, false)));
+    let Some((left, right, reversible)) = operands else {
+        return false;
+    };
+    let operand = |function: &str, integer: &str| {
+        function
+            .trim()
+            .strip_prefix("string-length(@")
+            .and_then(|s| s.strip_suffix(')'))
+            .is_some_and(is_ascii_ncname)
+            && !integer.trim().is_empty()
+            && integer.trim().bytes().all(|b| b.is_ascii_digit())
+            && integer.trim().parse::<u32>().is_ok_and(|n| n <= 1024)
+    };
+    is_ascii_ncname(child) && (operand(left, right) || (reversible && operand(right, left)))
+}
+
+fn named_attribute_inequality_count(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some(path) = expression
+        .strip_prefix("count(")
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return false;
+    };
+    let Some((child, predicate)) = path
+        .trim_matches([' ', '\t', '\r', '\n'])
+        .strip_suffix(']')
+        .and_then(|s| s.split_once("[@"))
+    else {
+        return false;
+    };
+    let Some((attribute, literal)) = predicate.split_once("!=") else {
+        return false;
+    };
+    is_ascii_ncname(child)
+        && is_ascii_ncname(attribute)
+        && xpath_string_literal(literal).is_some()
+        && literal.len() >= 2
+        && !literal[1..literal.len() - 1].contains(char::from(literal.as_bytes()[0]))
+}
+
+fn named_attribute_negation_count(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some(path) = expression
+        .strip_prefix("count(")
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return false;
+    };
+    let Some((child, predicate)) = path
+        .trim_matches([' ', '\t', '\r', '\n'])
+        .strip_suffix(")]")
+        .and_then(|s| s.split_once("[not("))
+    else {
+        return false;
+    };
+    if !is_ascii_ncname(child) {
+        return false;
+    }
+    // Lexical admission only; compile the original expression through shared Not.
+    // Removing one not wrapper keeps this temporary bounded below the input size.
+    let positive = format!("count({child}[{predicate}])");
+    named_attribute_presence_count(&positive)
+        || named_attribute_equality_count(&positive)
+        || (!predicate.contains('>') && named_attribute_length_count(&positive))
+}
+
+fn child_integer_addition(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some((left, right)) = expression.split_once('+') else {
+        return false;
+    };
+    let integer = |s: &str| !s.trim().starts_with('+') && s.trim().parse::<i32>().is_ok();
+    let child = |s: &str| s.trim() == "*" || is_ascii_ncname(s.trim());
+    (child(left) && integer(right)) || (integer(left) && child(right))
+}
+
+fn attribute_integer_subtraction(expression: &str) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator, split_paths};
+    expression.len() <= 4096
+        && !expression.contains(['(', ')'])
+        && split_paths(expression).is_some_and(|(left, operator, right)| {
+            operator == BinaryNumericOperator::Subtract
+                && left
+                    .strip_prefix('@')
+                    .is_some_and(|name| name == "*" || is_ascii_ncname(name))
+                && !right.starts_with('+')
+                && right.parse::<i32>().is_ok()
+        })
+}
+
+fn integer_child_subtraction(expression: &str) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator, split_paths};
+    expression.len() <= 4096
+        && !expression.contains(['(', ')'])
+        && split_paths(expression).is_some_and(|(left, operator, right)| {
+            operator == BinaryNumericOperator::Subtract
+                && !left.starts_with('+')
+                && left.parse::<i32>().is_ok()
+                && (right == "*" || is_ascii_ncname(right))
+        })
+}
+
+fn integer_child_division(expression: &str) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator, split_paths};
+    expression.len() <= 4096
+        && !expression.contains(['(', ')'])
+        && split_paths(expression).is_some_and(|(left, operator, right)| {
+            operator == BinaryNumericOperator::Divide
+                && !left.starts_with('+')
+                && left.parse::<i32>().is_ok()
+                && (right == "*" || is_ascii_ncname(right))
+        })
+}
+
+fn child_product_integer_difference(expression: &str) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator, split_paths};
+    if expression.len() > 4096 {
+        return false;
+    }
+    // The shared splitter removes grouping parentheses. Inspect the raw product
+    // spelling first so this guard admits exactly one grouped right operand.
+    let Some((left, right)) = expression.split_once('*') else {
+        return false;
+    };
+    if !is_ascii_ncname(left.trim()) {
+        return false;
+    }
+    let Some(inner) = right
+        .trim()
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return false;
+    };
+    !inner.contains(['(', ')'])
+        && split_paths(inner).is_some_and(|(child, op, integer)| {
+            op == BinaryNumericOperator::Subtract
+                && is_ascii_ncname(child)
+                && !integer.starts_with('+')
+                && integer.parse::<i32>().is_ok()
+        })
 }

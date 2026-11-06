@@ -7,23 +7,16 @@ standards scope are decided.
 ## Current critical path
 
 Current operation: [bounded breadth campaign](../Campaigns/processor-edition-profile/breadth-workflow.md),
-**B26 held: 17/30 completed; C01 resource-control review**.
-B25 accepted and committed as `a3668428`. Selected1068/3173 (+29 in B26);
-ordinary2504 byte-identical after every slice. Named child counts, literal key
-iteration, text/comment counts, rooted descendant counts and bounded numeric/
-Boolean sibling-predicate iteration are integrated. Explicit child axes and
-bounded constant positional iteration add four exact cases; relative descendants,
-rooted-descendant unions and literal-conversion predicates add another four.
-Chained literal predicates and named self-union dispatch add four more.
-Attribute absence adds one; attribute-presence count advances predicate58 to
-its next guarded predicate without an exact-case gain.
-Later construction, parameter and complex-predicate guards remain explicit.
-[Progress](../Campaigns/processor-edition-profile/evidence/b26-progress-2026-11-05.md)
-records both profiles, movements and source identities. All repository, corpus
-and WASM gates passed for S17. Subsequent investigation confirmed
-[C01](../Campaigns/processor-edition-profile/evidence/b26-c01-descendant-string-control-review-2026-11-05.md):
-uncharged descendant string-value work. Source was restored to S17; breadth is
-held for maintainer disposition of the proposed bounded repair. B26 is uncommitted.
+**B26 complete30/30; awaiting maintainer review**.
+Selected1039->1080/3173 (+41); ordinary2504/3173 byte-identical across all30 reports.
+The batch integrated bounded counts, key iteration, path/Boolean predicates and
+node/literal arithmetic through shared semantics. Approved C01 repair closed the
+descendant string-accounting defect; no unresolved provisional blocker remains.
+[Completion review](../Campaigns/processor-edition-profile/evidence/b26-completion-review-2026-11-06.md)
+records per-slice movement, dispositions, controls and artifacts. Full repository,
+both conserved corpus and official WASM gates pass. Stop at the reviewed batch
+boundary; B27 has not started. No public/default/promotion change is authorized.
+S1-S17 checkpoint64349c38 is committed; repair/S18-S30 remain uncommitted.
 Literal/source-path ID iteration is complete; copy54 now stops at xsl:copy.
 [Progress](../Campaigns/processor-edition-profile/evidence/b25-progress-2026-11-04.md).
 B24 historical result: **986 / 3,173 (+33)**; ordinary **2,504 / 3,173** unchanged.

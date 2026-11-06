@@ -850,3 +850,80 @@ fn sibling_string_runtime_controls(compiled: &StylesheetProgram, reference: &Sty
         "prefix:target"
     );
 }
+
+#[test]
+fn selected_b26_c01_descendant_string_controls() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (predicate, matches) in [
+                ("descendant::*='absent'", false),
+                ("'absent'=descendant::*", false),
+                ("descendant::*!='payloadnested'", true),
+                ("'payloadnested'!=descendant::*", true),
+                ("descendant::*='payloadnested'", true),
+                ("'payloadnested'=descendant::*", true),
+            ] {
+                let sheet = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:text>prefix:</xsl:text><xsl:value-of select="a[{predicate}]"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+                let source = super::super::source_numbers::input(
+                    "<r> <a><b>payload<!--ignored--><?pi ignored?><c>nested</c></b></a> </r>",
+                );
+                let expected = if matches {
+                    "prefix:payloadnested"
+                } else {
+                    "prefix:"
+                };
+                super::super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[
+                        WorkDomain::XPathNodeVisit,
+                        WorkDomain::XdmStringValueNode,
+                        WorkDomain::ResultNode,
+                    ],
+                );
+                let error = execute(
+                    &compiled,
+                    &source,
+                    "zero-string",
+                    &mut InvocationControl::new(
+                        CancellationToken::new(),
+                        WorkLimits {
+                            xdm_string_value_nodes: 0,
+                            ..WorkLimits::unbounded()
+                        },
+                    ),
+                )
+                .unwrap_err();
+                assert!(error.contains("FXCT0002"), "{error}");
+                assert!(error.contains("XdmStringValueNode"), "{error}");
+                for at in [0, 1, 2] {
+                    let error = execute(
+                        &compiled,
+                        &source,
+                        "mid-string",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XdmStringValueNode, at),
+                    )
+                    .unwrap_err();
+                    assert!(error.contains("FXCT0001"), "{error}");
+                    assert!(error.contains("mid-string"), "{error}");
+                    assert!(error.contains("XdmStringValueNode"), "{error}");
+                }
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+    }
+}

@@ -1,6 +1,7 @@
 # B26-C01: descendant string-value control bypass
 
-Date: 2026-11-05. **Provisional resource-control blocker; maintainer review required.**
+Date: 2026-11-05. **Historical review; approved and repaired2026-11-06.**
+See [closure evidence](b26-c01-repair-2026-11-06.md). The original finding follows.
 B26 remains17/30, selected1068/3173 and ordinary2504/3173. No S18 was started.
 No new architecture decision or public/default change is proposed.
 
