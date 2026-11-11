@@ -7,16 +7,14 @@ standards scope are decided.
 ## Current critical path
 
 Current operation: [bounded breadth campaign](../Campaigns/processor-edition-profile/breadth-workflow.md),
-**B26 complete30/30; awaiting maintainer review**.
-Selected1039->1080/3173 (+41); ordinary2504/3173 byte-identical across all30 reports.
-The batch integrated bounded counts, key iteration, path/Boolean predicates and
-node/literal arithmetic through shared semantics. Approved C01 repair closed the
-descendant string-accounting defect; no unresolved provisional blocker remains.
-[Completion review](../Campaigns/processor-edition-profile/evidence/b26-completion-review-2026-11-06.md)
-records per-slice movement, dispositions, controls and artifacts. Full repository,
-both conserved corpus and official WASM gates pass. Stop at the reviewed batch
-boundary; B27 has not started. No public/default/promotion change is authorized.
-S1-S17 checkpoint64349c38 is committed; repair/S18-S30 remain uncommitted.
+**B27 accepted; B28 complete30/30; review required; S20 scope blocker closed**.
+Selected1137→1180/3173 (+43 exact); ordinary2504/3173 unchanged. S1-S30
+include predicate, name, literal-conversion, indexed-value and current() gains.
+S3's blocker closure and S7's uncredited unusable-reference result remain separate. All gates, both conserved replays and WASM pass.
+[Completion review](../Campaigns/processor-edition-profile/evidence/b28-completion-review-2026-11-11.md) and
+[B28 progress](../Campaigns/processor-edition-profile/evidence/b28-progress-2026-11-09.md)
+and the live register preserve scope/count. No slices remain; maintainer review required. Changes remain uncommitted.
+No public/default/promotion change is authorized.
 Literal/source-path ID iteration is complete; copy54 now stops at xsl:copy.
 [Progress](../Campaigns/processor-edition-profile/evidence/b25-progress-2026-11-04.md).
 B24 historical result: **986 / 3,173 (+33)**; ordinary **2,504 / 3,173** unchanged.
@@ -6931,7 +6929,7 @@ host lifecycle.
   - [x] Evaluate `position()` and `last()` as explicit leaves in the shared
     checked numeric-expression plan, threading real sequence focus through
     value, variable, argument, copy, and computed-attribute consumers while
-    retaining `XPDY0002` for focusless evaluation. Two additional unchanged
+    retaining `XPDY0002` for focusless evaluation. Three additional unchanged
     cases initialize and execute, including Microsoft `Variables__84636`,
     which now reaches a separate HTML comparison boundary. Initialization rises
     to 2,132 and successful execution to 2,043; exact matches remain 1,910

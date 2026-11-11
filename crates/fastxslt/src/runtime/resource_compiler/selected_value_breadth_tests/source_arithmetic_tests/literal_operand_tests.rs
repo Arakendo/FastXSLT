@@ -572,3 +572,437 @@ fn selected_b26_child_product_integer_difference() {
         }
     }
 }
+
+#[test]
+fn selected_b27_wildcard_difference_product() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (xml, expected) in [
+            ("<r><a>6</a><a>99</a></r>", "12"),
+            ("<r xmlns:p='urn:p'><p:a>6</p:a></r>", "12"),
+            ("<r><a>0</a></r>", "0"),
+            ("<r><a>bad</a></r>", "NaN"),
+            ("<r a='6'>6<!--ignore--></r>", "NaN"),
+        ] {
+            let source = super::super::source_numbers::input(xml);
+            for expression in ["(* - 4)**", "( * -4 ) * *"] {
+                let compiled = selected_child_program(version, expression).unwrap();
+                measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[
+                        WorkDomain::XPathNodeVisit,
+                        WorkDomain::XPathOperation,
+                        WorkDomain::ResultNode,
+                    ],
+                );
+                if xml.contains("<a>") || xml.contains("<p:a>") {
+                    measured_controls(
+                        &compiled,
+                        &source,
+                        expected,
+                        &[WorkDomain::XdmStringValueNode],
+                    );
+                }
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathOperation, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        let source = super::super::source_numbers::input("<r><a>6</a></r>");
+        assert_eq!(
+            execute(
+                &selected_child_program(version, "(* - -4)**").unwrap(),
+                &source,
+                "signed",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            "60"
+        );
+        for excluded in [
+            "(* +4)**",
+            "(* -4)*a",
+            "(a -4)**",
+            "(@* -4)**",
+            "((* -4))**",
+            "(* -4.5)**",
+            "(* -2147483648)**",
+            "(* -+4)**",
+            "(* -4)**+1",
+        ] {
+            assert_eq!(
+                selected_child_program(version, excluded)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b27_wildcard_difference_division() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (xml, expression, expected) in [
+            ("<r><a>6</a><a>99</a></r>", "(* - 4) div 2", "1"),
+            ("<r xmlns:p='urn:p'><p:a>6</p:a></r>", "(* - 4) div 2", "1"),
+            ("<r><a>6</a></r>", "(* - -4) div 2", "5"),
+            ("<r><a>6</a></r>", "(* - 4) div 0", "Infinity"),
+            ("<r><a>2</a></r>", "(* - 4) div 0", "-Infinity"),
+            ("<r><a>4</a></r>", "(* - 4) div 0", "NaN"),
+            ("<r><a>5</a></r>", "(* - 4) div 3", "0.3333333333333333"),
+            ("<r><a>bad</a></r>", "(* - 4) div 2", "NaN"),
+            ("<r a='6'>6</r>", "(* - 4) div 2", "NaN"),
+        ] {
+            let source = super::super::source_numbers::input(xml);
+            let compiled = selected_child_program(version, expression).unwrap();
+            measured_controls(
+                &compiled,
+                &source,
+                expected,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XPathOperation,
+                    WorkDomain::ResultNode,
+                ],
+            );
+            if xml.contains("<a>") || xml.contains("<p:a>") {
+                measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[WorkDomain::XdmStringValueNode],
+                );
+            }
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathOperation, 1)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for excluded in [
+            "(* + 4) div 2",
+            "(a - 4) div 2",
+            "(@* - 4) div 2",
+            "((* - 4)) div 2",
+            "(* - 4) div 2 div 2",
+            "(* - 4.5) div 2",
+            "(* - 4) div 2.5",
+            "(* - 4) div +2",
+            "(* - 2147483648) div 2",
+        ] {
+            assert_eq!(
+                selected_child_program(version, excluded)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b27_string_integer_division() {
+    let source = super::super::source_numbers::input("<r/>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("' 6 ' div 2", "3"),
+            ("' -6 ' div 2", "-3"),
+            ("'6' div -2", "-3"),
+            ("'1' div 3", "0.3333333333333333"),
+            ("'1' div 0", "Infinity"),
+            ("'-1' div 0", "-Infinity"),
+            ("'0' div 0", "NaN"),
+            ("'&#x9;6&#xA;' div 2", "3"),
+        ] {
+            let compiled = selected_child_program(version, expression).unwrap();
+            measured_controls(&compiled, &source, expected, &[WorkDomain::ResultNode]);
+        }
+        for excluded in [
+            "'+6' div 2",
+            "'&#xA0;6' div 2",
+            "'bad' div 2",
+            "'6.5' div 2",
+            "'6' div 2.5",
+            "'6' div a",
+            "('6' div 2)",
+            "'6' div 2 div 2",
+            "'6' div +2",
+            "'2147483648' div 2",
+        ] {
+            assert_eq!(
+                selected_child_program(version, excluded)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b27_string_child_product() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (xml, expected) in [
+            ("<r><div>3</div><div>99</div></r>", "18"),
+            ("<r><div>-2</div></r>", "-12"),
+            ("<r><div> &#x9;3&#xA; </div></r>", "18"),
+            ("<r><div>+3</div></r>", "NaN"),
+            ("<r><div>&#xA0;3</div></r>", "NaN"),
+            ("<r><div>bad</div></r>", "NaN"),
+            ("<r div='3'><p:div xmlns:p='urn:p'>3</p:div></r>", "NaN"),
+        ] {
+            let source = super::super::source_numbers::input(xml);
+            let compiled = selected_child_program(version, "' 6 '*div").unwrap();
+            measured_controls(
+                &compiled,
+                &source,
+                expected,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XPathOperation,
+                    WorkDomain::ResultNode,
+                ],
+            );
+            if xml.contains("<div>") {
+                measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[WorkDomain::XdmStringValueNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XdmStringValueNode, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        for excluded in [
+            "'6' * *",
+            "'6' * @div",
+            "'6' * p:div",
+            "div * '6'",
+            "'6.5' * div",
+            "'+6' * div",
+            "'&#xA0;6' * div",
+            "'bad' * div",
+            "'6' * div * div",
+            "('6' * div)",
+            "'2147483648' * div",
+        ] {
+            assert_eq!(
+                selected_child_program(version, excluded)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b27_decimal_integer_context_product() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (xml, expected) in [
+            ("<r>6</r>", "30"),
+            ("<r> &#x9;6&#xA; </r>", "30"),
+            ("<r a='999'>1<!--99--><?pi 99?><b>2</b></r>", "60"),
+            ("<r>-2</r>", "-10"),
+            ("<r>+6</r>", "NaN"),
+            ("<r>&#xA0;6</r>", "NaN"),
+            ("<r a='6'/>", "NaN"),
+        ] {
+            let source = super::super::source_numbers::input(xml);
+            let compiled = selected_child_program(version, "5.*.").unwrap();
+            measured_controls(
+                &compiled,
+                &source,
+                expected,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XPathOperation,
+                    WorkDomain::XdmStringValueNode,
+                    WorkDomain::ResultNode,
+                ],
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XdmStringValueNode, 0)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        let source = super::super::source_numbers::input("<r>6</r>");
+        for (expression, expected) in [("-5. * .", "-30"), ("0.*.", "0")] {
+            let compiled = selected_child_program(version, expression).unwrap();
+            measured_controls(&compiled, &source, expected, &[WorkDomain::XPathOperation]);
+        }
+        for excluded in [
+            "5.5*.",
+            "+5.*.",
+            "5.*a",
+            "5.*@a",
+            ".*5.",
+            "(5.*.)",
+            "5.*.*.",
+            "2147483648.*.",
+        ] {
+            assert_eq!(
+                selected_child_program(version, excluded)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b27_decimal_integer_wildcard_addition() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (xml, expected) in [
+            ("<r><a>6</a><b>99</b></r>", "11"),
+            ("<r xmlns:p='urn:p'><p:a>6</p:a></r>", "11"),
+            ("<r x='99'>99<a>1<!--99--><?pi 99?><b>2</b></a></r>", "17"),
+            ("<r><a> &#x9;-2&#xA; </a></r>", "3"),
+            ("<r><a>+6</a></r>", "NaN"),
+            ("<r><a>&#xA0;6</a></r>", "NaN"),
+            ("<r a='6'>6</r>", "NaN"),
+        ] {
+            let source = super::super::source_numbers::input(xml);
+            let compiled = selected_child_program(version, "5.+*").unwrap();
+            measured_controls(
+                &compiled,
+                &source,
+                expected,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XPathOperation,
+                    WorkDomain::ResultNode,
+                ],
+            );
+            if xml.contains("<a>") || xml.contains("<p:a>") {
+                measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[WorkDomain::XdmStringValueNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XdmStringValueNode, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        let source = super::super::source_numbers::input("<r><a>6</a></r>");
+        let compiled = selected_child_program(version, "-5. + *").unwrap();
+        measured_controls(&compiled, &source, "1", &[WorkDomain::XPathOperation]);
+        for excluded in [
+            "5.5+*",
+            "+5.+*",
+            "5.+a",
+            "5.+@a",
+            "*+5.",
+            "(5.+*)",
+            "5.+*+*",
+            "2147483648.+*",
+        ] {
+            assert_eq!(
+                selected_child_program(version, excluded)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}

@@ -200,7 +200,6 @@ fn selected_b13_atomic_string_conversion() {
             "string(not(false()))",
             "string(fn:true())",
             "string($v)",
-            "string()",
             "fn:string(1)",
             "string(1,2)",
         ] {

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::xdm::atomic_value_experiment::AtomicValue;
+use crate::xdm::atomic_value_experiment::{AtomicValue, BuiltinAtomicType};
 use crate::xdm::owned_tree_experiment::SourceLocation;
 use crate::xml::quick_xml_experiment::{ExpandedName, NamespaceBinding};
 use crate::xpath::binary_numeric_experiment::ExactRational;
@@ -339,9 +339,42 @@ pub(crate) fn evaluate_with_path_values(
                 .ok_or(FormatNumberEvaluationFailure::InvalidDecimalFormatName)
         })
         .transpose()?;
+    // XSLT 1.0 deliberately uses the JDK 1.1 DecimalFormat pattern language
+    // from before currency-sign support was added. The Recommendation makes
+    // U+00A4 invalid anywhere in the picture, including quoted literals.
+    if expression.xslt10_compatibility && picture.contains('\u{00a4}') {
+        return Err(FormatNumberEvaluationFailure::InvalidPicture);
+    }
+    let numeric_value = if number_is_expression {
+        evaluate_source_free_number(number, expression.xslt10_compatibility).ok_or(
+            FormatNumberEvaluationFailure::Unsupported(FormatNumberUnsupported::Number),
+        )?
+    } else if expression.xslt10_compatibility {
+        match &expression.number {
+            Operand::Path(_) => legacy_string_number(number),
+            Operand::Variable(name) => match variables[name].atomic_type() {
+                BuiltinAtomicType::String | BuiltinAtomicType::UntypedAtomic => {
+                    legacy_string_number(number)
+                }
+                BuiltinAtomicType::Boolean => {
+                    if matches!(number, "true" | "1") {
+                        1.0
+                    } else {
+                        0.0
+                    }
+                }
+                _ => number.trim().parse().unwrap_or(f64::NAN),
+            },
+            // Supplied expressions and sums have already undergone numeric evaluation.
+            _ => number.trim().parse().unwrap_or(f64::NAN),
+        }
+    } else {
+        number.trim().parse().unwrap_or(f64::NAN)
+    };
     format_decimal(
         number,
         number_is_expression,
+        numeric_value,
         picture,
         dynamic_format.unwrap_or(&expression.decimal_format),
         expression.xslt10_compatibility,
@@ -427,7 +460,16 @@ fn parse_number(
         .strip_prefix("number(")
         .and_then(|value| value.strip_suffix(')'))
     {
-        quoted(inner.trim()).map(|value| Operand::Literal(value.to_owned()))
+        quoted(inner.trim()).map(|value| {
+            Operand::Literal(
+                if admit_xslt10_paths {
+                    inner.trim()
+                } else {
+                    value
+                }
+                .to_owned(),
+            )
+        })
     } else if admit_xslt10_paths && is_ascii_ncname(expression) {
         parse_xslt10_location_path(expression, location.clone())
             .ok()
@@ -480,23 +522,11 @@ fn variable(value: &str) -> Option<&str> {
 fn format_decimal(
     value: &str,
     value_is_expression: bool,
+    number: f64,
     picture: &str,
     format: &DecimalFormat,
     xslt10_compatibility: bool,
 ) -> Result<String, FormatNumberEvaluationFailure> {
-    // XSLT 1.0 deliberately uses the JDK 1.1 DecimalFormat pattern language
-    // from before currency-sign support was added. The Recommendation makes
-    // U+00A4 invalid anywhere in the picture, including quoted literals.
-    if xslt10_compatibility && picture.contains('\u{00a4}') {
-        return Err(FormatNumberEvaluationFailure::InvalidPicture);
-    }
-    let number = if value_is_expression {
-        evaluate_source_free_number(value).ok_or(FormatNumberEvaluationFailure::Unsupported(
-            FormatNumberUnsupported::Number,
-        ))?
-    } else {
-        value.trim().parse().unwrap_or(f64::NAN)
-    };
     if xslt10_compatibility && picture.is_empty() && !number.is_finite() {
         return Ok(if number.is_nan() {
             format.nan.clone()
@@ -798,17 +828,21 @@ fn placeholders_are_ordered(
     true
 }
 
-fn evaluate_source_free_number(value: &str) -> Option<f64> {
+fn legacy_string_number(value: &str) -> f64 {
+    super::constant_boolean_experiment::parse_xpath10_numeric_string(value).unwrap_or(f64::NAN)
+}
+
+fn evaluate_source_free_number(value: &str, legacy: bool) -> Option<f64> {
     let value = value.trim();
     if let Some(inner) = value
         .strip_prefix('(')
         .and_then(|value| value.strip_suffix(')'))
     {
-        return evaluate_source_free_number(inner);
+        return evaluate_source_free_number(inner, legacy);
     }
     if let Some((left, operator, right)) = split_top_level_additive(value) {
-        let left = evaluate_source_free_number(left)?;
-        let right = evaluate_source_free_number(right)?;
+        let left = evaluate_source_free_number(left, legacy)?;
+        let right = evaluate_source_free_number(right, legacy)?;
         return Some(if operator == '+' {
             left + right
         } else {
@@ -816,13 +850,17 @@ fn evaluate_source_free_number(value: &str) -> Option<f64> {
         });
     }
     if let Some(quoted) = quoted(value) {
-        return Some(quoted.trim().parse().unwrap_or(f64::NAN));
+        return Some(if legacy {
+            legacy_string_number(quoted)
+        } else {
+            quoted.trim().parse().unwrap_or(f64::NAN)
+        });
     }
     if let Some(inner) = value
         .strip_prefix("round(")
         .and_then(|inner| inner.strip_suffix(')'))
     {
-        let number = evaluate_source_free_number(inner)?;
+        let number = evaluate_source_free_number(inner, legacy)?;
         return Some(if (-0.5..0.0).contains(&number) {
             -0.0
         } else {
@@ -841,8 +879,8 @@ fn evaluate_source_free_number(value: &str) -> Option<f64> {
     ] {
         if let Some((left, right)) = value.split_once(operator) {
             return Some(operation(
-                evaluate_source_free_number(left)?,
-                evaluate_source_free_number(right)?,
+                evaluate_source_free_number(left, legacy)?,
+                evaluate_source_free_number(right, legacy)?,
             ));
         }
     }
@@ -1160,6 +1198,110 @@ mod tests {
         SourceLocation {
             resource: "memory:format-number".to_owned(),
             span: 0..1,
+        }
+    }
+
+    #[test]
+    fn legacy_formatter_preserves_string_and_numeric_ingress() {
+        use crate::xdm::atomic_value_experiment::BuiltinAtomicType;
+        for (input, expected) in [
+            ("+1", "NaN"),
+            ("1e2", "NaN"),
+            ("Infinity", "NaN"),
+            ("\u{a0}1\u{a0}", "NaN"),
+            (" 1 ", "1"),
+            ("-2", "-2"),
+            ("foo", "NaN"),
+        ] {
+            for operand in [format!("'{input}'"), format!("number('{input}')")] {
+                let call = format!("format-number({operand}, '0')");
+                let legacy = parse_with_path_operands(&call, &location(), true).unwrap();
+                assert_eq!(
+                    evaluate(&legacy, &BTreeMap::new()),
+                    Ok(expected.to_owned()),
+                    "{call}"
+                );
+            }
+            let legacy =
+                parse_with_path_operands("format-number($n,'0')", &location(), true).unwrap();
+            for value in [AtomicValue::string(input), AtomicValue::untyped(input)] {
+                assert_eq!(
+                    evaluate(&legacy, &BTreeMap::from([("n".to_owned(), value)])),
+                    Ok(expected.to_owned())
+                );
+            }
+            let path = parse_with_path_operands("format-number(v,'0')", &location(), true).unwrap();
+            assert_eq!(
+                evaluate_with_path_values(&path, &BTreeMap::new(), Some(input), None),
+                Ok(expected.to_owned())
+            );
+        }
+        for (kind, lexical, expected) in [
+            (BuiltinAtomicType::Double, "1e2", "100"),
+            (BuiltinAtomicType::Double, "Infinity", "Infinity"),
+            (BuiltinAtomicType::Double, "-Infinity", "-Infinity"),
+            (BuiltinAtomicType::Double, "NaN", "NaN"),
+            (BuiltinAtomicType::Boolean, "true", "1"),
+            (BuiltinAtomicType::Boolean, "false", "0"),
+        ] {
+            let legacy =
+                parse_with_path_operands("format-number($n,'0')", &location(), true).unwrap();
+            let variables = BTreeMap::from([(
+                "n".to_owned(),
+                AtomicValue::from_validated_lexical(kind, lexical),
+            )]);
+            assert_eq!(evaluate(&legacy, &variables), Ok(expected.to_owned()));
+        }
+        for (operand, expected) in [
+            ("1 div 0", "Infinity"),
+            ("0 div 0", "NaN"),
+            ("'1e2'", "100"),
+            ("number('1e2')", "100"),
+        ] {
+            let modern = parse(&format!("format-number({operand},'0')"), &location()).unwrap();
+            assert_eq!(evaluate(&modern, &BTreeMap::new()), Ok(expected.to_owned()));
+        }
+        for (operand, expected) in [
+            ("1 div 0", "Infinity"),
+            ("0 div 0", "NaN"),
+            ("'1e2' + 1", "NaN"),
+        ] {
+            let legacy = parse_with_path_operands(
+                &format!("format-number({operand},'0')"),
+                &location(),
+                true,
+            )
+            .unwrap();
+            assert_eq!(evaluate(&legacy, &BTreeMap::new()), Ok(expected.to_owned()));
+        }
+    }
+
+    #[test]
+    fn legacy_formatter_preserves_failure_precedence() {
+        for (call, expected) in [
+            (
+                "format-number(unknown(), $p)",
+                FormatNumberEvaluationFailure::UnboundVariable("p".to_owned()),
+            ),
+            (
+                "format-number(unknown(), '0', $f)",
+                FormatNumberEvaluationFailure::UnboundVariable("f".to_owned()),
+            ),
+            (
+                "format-number(unknown(), '\u{00a4}0')",
+                FormatNumberEvaluationFailure::InvalidPicture,
+            ),
+            (
+                "format-number('foo', '0.0.0')",
+                FormatNumberEvaluationFailure::InvalidPicture,
+            ),
+        ] {
+            let expression = parse_with_path_operands(call, &location(), true).unwrap();
+            assert_eq!(
+                evaluate(&expression, &BTreeMap::new()),
+                Err(expected),
+                "{call}"
+            );
         }
     }
 

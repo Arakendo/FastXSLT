@@ -9,7 +9,7 @@ ordinary fix. Campaigns do not introduce another architectural approval layer.
 
 | Campaign | Status | Next boundary |
 | --- | --- | --- |
-| [Processor-edition profile](processor-edition-profile/README.md) | R0 promoted9/9; B26 complete30/30, awaiting review | [Completion review](processor-edition-profile/evidence/b26-completion-review-2026-11-06.md): selected1080 (+41) / ordinary2504 unchanged; C01 closed; all gates/dual replay/WASM pass |
+| [Processor-edition profile](processor-edition-profile/README.md) | R0 promoted9/9; B27 accepted; B28 complete30/30; review required | [B28 progress](processor-edition-profile/evidence/b28-progress-2026-11-09.md): selected1180 (+43) / ordinary2504 unchanged; S20 blocker closed; gates/WASM pass |
 
 ## Historical campaign collections
 

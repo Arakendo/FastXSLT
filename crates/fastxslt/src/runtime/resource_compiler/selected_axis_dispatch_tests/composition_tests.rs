@@ -997,3 +997,6 @@ fn selected_b25_descendant_pi_iteration() {
         }
     }
 }
+
+#[path = "composition_tests/union_tests.rs"]
+mod unions;

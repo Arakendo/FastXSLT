@@ -450,7 +450,14 @@ fn selected_b26_named_child_descendant_iteration() {
                 );
             }
             for selection in [
-                "a//a[1]", "a//*", "*//a", "a//p:a", "a//a/b", "a/b//a", "a///a", "/a//a",
+                "a//a[129]",
+                "a//*",
+                "*//a",
+                "a//p:a",
+                "a//a/b",
+                "a/b//a",
+                "a///a",
+                "/a//a",
             ] {
                 assert_eq!(
                     iteration_program(version, strip, selection)
@@ -792,3 +799,82 @@ fn selected_b26_descendant_string_iteration() {
         }
     }
 }
+
+#[test]
+fn selected_b27_child_integer_iteration() {
+    let source = super::super::source_numbers::input(
+        "<r xmlns:p='urn:p'> <a id='A'><b>bad</b><b>9</b></a><a id='B'><b>0<!--x--><?pi x?><c>9</c></b></a><a id='C'>9</a><a id='D'><p:b>9</p:b></a><a id='E'><b>+9</b></a><a id='F'><b>-2</b></a></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (selection, expected) in [
+                ("a[*=9]", "1/3:A;2/3:B;3/3:D;!r"),
+                ("a[9=*]", "1/3:A;2/3:B;3/3:D;!r"),
+                ("a[b=9]", "1/2:A;2/2:B;!r"),
+                ("a[9=b]", "1/2:A;2/2:B;!r"),
+                ("a[*=-2]", "1/1:F;!r"),
+                ("a[b=99]", "!r"),
+            ] {
+                let compiled = iteration_program(version, strip, selection).unwrap();
+                super::super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[
+                        WorkDomain::XPathNodeVisit,
+                        WorkDomain::XdmStringValueNode,
+                        WorkDomain::ResultNode,
+                    ],
+                );
+                for at in [0, 2] {
+                    let error = execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XdmStringValueNode, at),
+                    )
+                    .unwrap_err();
+                    assert!(error.contains("FXCT0001"), "{error}");
+                }
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+            for selection in [
+                "a[*!=9]",
+                "a[*=9.5]",
+                "a[*=+9]",
+                "a[*=2147483648]",
+                "a[p:b=9]",
+                "a[@b=9]",
+                "a[*=9]/b",
+                "*[b=9]",
+            ] {
+                assert_eq!(
+                    iteration_program(version, strip, selection)
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{selection}"
+                );
+            }
+        }
+    }
+}
+
+#[path = "iteration_predicate_tests/attribute_boolean_tests.rs"]
+mod attribute_boolean_tests;
+
+#[path = "iteration_predicate_tests/name_tests.rs"]
+mod name_tests;
+
+#[path = "iteration_predicate_tests/descendant_tests.rs"]
+mod descendant_tests;

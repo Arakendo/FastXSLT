@@ -902,3 +902,96 @@ fn selected_b25_preceding_last_name() {
         }
     }
 }
+
+#[test]
+fn selected_b28_root_descendant_indexed_value() {
+    let source = super::super::source_numbers::input(
+        "<r xmlns:p='urn:p'> <group><p:TEXT>wrong</p:TEXT><TEXT>zero</TEXT></group><group><TEXT>one</TEXT><TEXT>two</TEXT></group><group><TEXT>three</TEXT><TEXT>four</TEXT><TEXT>five</TEXT></group></r>",
+    );
+    let program = |version: &str, strip: &str, expression: &str| {
+        selected(&[(
+            PRINCIPAL,
+            &format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r">!<xsl:value-of select="{expression}"/>|<xsl:value-of select="name()"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            ),
+        )])
+    };
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (index, expected) in [
+                (0, "!|r"),
+                (1, "!zero|r"),
+                (2, "!two|r"),
+                (3, "!five|r"),
+                (128, "!|r"),
+            ] {
+                let compiled = program(version, strip, &format!("//TEXT[{index}]")).unwrap();
+                let domains: &[WorkDomain] = if matches!(index, 0 | 128) {
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode]
+                } else {
+                    &[
+                        WorkDomain::XPathNodeVisit,
+                        WorkDomain::XdmStringValueNode,
+                        WorkDomain::ResultNode,
+                    ]
+                };
+                super::super::source_arithmetic::measured_controls(
+                    &compiled, &source, expected, domains,
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+            let empty_first = super::super::source_numbers::input(
+                "<r><g><TEXT>first</TEXT><TEXT/></g><g><TEXT>later</TEXT><TEXT>must-not-use</TEXT></g></r>",
+            );
+            let compiled = program(version, strip, "//TEXT[2]").unwrap();
+            super::super::source_arithmetic::measured_controls(
+                &compiled,
+                &empty_first,
+                "!|r",
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XdmStringValueNode,
+                    WorkDomain::ResultNode,
+                ],
+            );
+            for expression in [
+                "//*[1]",
+                "//p:TEXT[1]",
+                "(//TEXT)[1]",
+                "//TEXT[129]",
+                "//TEXT[-1]",
+                "//TEXT[+1]",
+                "//TEXT[1.0]",
+                "//TEXT[$v]",
+                "//TEXT[1]/a",
+                "//TEXT[1][1]",
+            ] {
+                assert_eq!(
+                    program(version, strip, expression).unwrap_err().category,
+                    FailureCategory::Unsupported,
+                    "{expression}"
+                );
+            }
+        }
+    }
+}

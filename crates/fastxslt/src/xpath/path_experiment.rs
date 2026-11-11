@@ -1128,11 +1128,45 @@ fn parse_complete_path_position_filter(
     }
     let close = matching_path_parenthesis(expression, 0)?;
     let suffix = expression[close + 1..].trim();
-    let predicate = match suffix {
-        "[last()]" => PositionPredicate::Last,
-        _ => return None,
-    };
     let inner = expression[1..close].trim();
+    let predicate = if suffix == "[last()]" {
+        PositionPredicate::Last
+    } else {
+        // Numeric sequence filters are admitted only for simple location paths.
+        // Do not steal parenthesized arithmetic/sequences from their compiler.
+        if !inner.split('/').all(|step| {
+            step.is_empty()
+                || matches!(step, "." | ".." | "*")
+                || is_ncname(step.strip_prefix('@').unwrap_or(step))
+                || step.split_once("::").is_some_and(|(axis, test)| {
+                    matches!(
+                        axis,
+                        "child"
+                            | "descendant"
+                            | "descendant-or-self"
+                            | "ancestor"
+                            | "ancestor-or-self"
+                            | "following"
+                            | "following-sibling"
+                            | "preceding"
+                            | "preceding-sibling"
+                            | "self"
+                            | "parent"
+                            | "attribute"
+                    ) && (test == "*" || is_ncname(test))
+                })
+        }) {
+            return None;
+        }
+        let index = suffix.strip_prefix('[')?.strip_suffix(']')?.trim();
+        if index.is_empty() || !index.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        match index.parse::<usize>().ok()? {
+            0 => PositionPredicate::Never,
+            value => PositionPredicate::Select(value),
+        }
+    };
     (!inner.is_empty() && !matches!(inner, "." | "/" | "()")).then_some((inner, Some(predicate)))
 }
 

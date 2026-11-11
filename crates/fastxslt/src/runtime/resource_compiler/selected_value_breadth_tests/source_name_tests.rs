@@ -773,3 +773,58 @@ fn selected_b24_named_child_identity_equality() {
         }
     }
 }
+
+#[test]
+fn selected_b28_parent_name_values() {
+    let input = super::source_numbers::input(
+        "<r xmlns:p='urn:p'> <a id='x'>text<!--c--></a><p:b id='y'/><c xmlns='urn:default' id='z'/> </r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="name(..)"/>|<xsl:for-each select="r"><xsl:value-of select="name(..)"/>|<xsl:for-each select="*"><xsl:value-of select="name(..)"/>;</xsl:for-each><xsl:for-each select="a"><xsl:for-each select="text()"><xsl:value-of select="name(..)"/></xsl:for-each>:<xsl:for-each select="comment()"><xsl:value-of select="name(..)"/></xsl:for-each></xsl:for-each>!<xsl:value-of select="name()"/></xsl:for-each>|<xsl:for-each select="(r//@id)[1]"><xsl:value-of select="name(..)"/></xsl:for-each>:<xsl:for-each select="(r//@id)[2]"><xsl:value-of select="name(..)"/></xsl:for-each>:<xsl:for-each select="(r//@id)[3]"><xsl:value-of select="name(..)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            let expected = "||r;r;r;a:a!r|a:p:b:c";
+            super::source_arithmetic::measured_controls(
+                &compiled,
+                &input,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &input,
+                    "cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        for expression in [
+            "name(../..)",
+            "name(parent::*)",
+            "local-name(..)",
+            "namespace-uri(..)",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}

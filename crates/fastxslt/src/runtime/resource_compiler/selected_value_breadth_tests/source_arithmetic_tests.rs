@@ -672,3 +672,6 @@ fn selected_b24_axis_attribute_counts() {
 
 #[path = "source_arithmetic_tests/literal_operand_tests.rs"]
 mod literal_operands;
+
+#[path = "source_arithmetic_tests/axis_text_count_tests.rs"]
+mod axis_text_counts;

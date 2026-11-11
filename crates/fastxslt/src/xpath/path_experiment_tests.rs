@@ -3068,3 +3068,6 @@ mod numeric_conversion;
 
 #[path = "path_sibling_string_control_tests.rs"]
 mod sibling_string_control;
+
+#[path = "path_sequence_position_tests.rs"]
+mod sequence_position;

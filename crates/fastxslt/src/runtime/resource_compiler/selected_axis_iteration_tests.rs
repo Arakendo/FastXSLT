@@ -78,7 +78,7 @@ fn selected_b18_sibling_iteration() {
                     "preceding-sibling::node()",
                     "preceding-sibling::p:r",
                     "preceding-sibling::r/e",
-                    "ancestor::*",
+                    "ancestor::*[1]",
                 ] {
                     let error =
                         selected(&[(PRINCIPAL, &xml.replace("preceding-sibling::*", excluded))])

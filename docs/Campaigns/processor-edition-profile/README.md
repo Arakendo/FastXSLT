@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete9/9; B26 complete30/30, awaiting review; selected1080; ordinary2504**.
+Status: **R0 complete9/9; B27 accepted; B28 complete30/30; review required; selected1180; ordinary2504**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -9,13 +9,25 @@ accounting. No public selector, default change or conformance claim is authorize
 
 ## Current work
 
-- **B26 complete30/30; awaiting maintainer review:** selected1080 (+41),
+- **B28 complete30/30; review required:** selected1137→1180 (+43), ordinary2504 unchanged.
+  Latest: ancestor/rooted wildcard iteration adds four exact cases; no unresolved blocker. Full gates,
+  both conserved replays and WASM pass. No slices remain; maintainer review required.
+  [Completion review](evidence/b28-completion-review-2026-11-11.md),
+  [B28 progress](evidence/b28-progress-2026-11-09.md),
+  [live register](breadth-workflow.md#live-b28-register-2026-11-09).
+
+- **B26 complete30/30; accepted for continuation:** selected1080 (+41),
   ordinary2504 byte-identical across all30 reports. C01 closed; no unresolved
   blocker or unexplained regression. Full gates, both conserved replays and WASM pass.
   [Completion review](evidence/b26-completion-review-2026-11-06.md),
   [final slices](evidence/b26-final-slices-2026-11-06.md),
   [live register](breadth-workflow.md#b26-completion3030-maintainer-review-required).
-  Checkpoint64349c38 committed; repair/S18-S30 uncommitted. B27 not started.
+  Completed B26 committed as884efa7c. B27 is complete30/30: selected1137 (+57),
+  ordinary2504 unchanged across all30 reports; all gates and WASM pass.
+  [B27 completion review](evidence/b27-completion-review-2026-11-09.md),
+  [per-slice progress](evidence/b27-progress-2026-11-06.md),
+  [final tranche](evidence/b27-final-slices-2026-11-09.md).
+  C01 is verified closed. Maintainer accepted B27 and authorized B28 on2026-11-09.
 
 - **B25 complete30/30; accepted:** selected1039 (+53 from batch start),
   ordinary2504 byte-identical. Approved C03 repair passed without corpus movement;
@@ -46,7 +58,7 @@ accounting. No public selector, default change or conformance claim is authorize
   in [workflow](breadth-workflow.md). No blocker.
 
 
-- **B21 complete 10/10; accepted for continuation:** selected 915 (+28), ordinary 2,504 unchanged; all gates/WASM pass, no blocker. B20 accepted for continuation. [Review](evidence/b21-completion-review-2026-11-03.md); [progress](evidence/b21-progress-2026-10-29.md); current count and scope in [workflow](breadth-workflow.md). Ten-slice boundary and early stops persist.
+- **B21 complete 10/10; accepted for continuation:** selected 915 (+43), ordinary 2,504 unchanged; all gates/WASM pass, no blocker. B20 accepted for continuation. [Review](evidence/b21-completion-review-2026-11-03.md); [progress](evidence/b21-progress-2026-10-29.md); current count and scope in [workflow](breadth-workflow.md). Ten-slice boundary and early stops persist.
 
 - **B20 complete 10/10:** selected 887 (+33), ordinary 2,504 unchanged; all gates/WASM pass, no blocker. [Completion review](evidence/b20-completion-review-2026-10-29.md). Accepted for continuation 2026-10-29; no S11. [progress](evidence/b20-progress-2026-10-29.md), persistent count and scopes in [workflow](breadth-workflow.md). B19 accepted and committed as `0fe1f0eb`; B20 authority is exhausted at ten completed slices.
 

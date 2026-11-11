@@ -286,7 +286,6 @@ fn selected_b13_source_string() {
         );
     }
     excluded(&[
-        "string()",
         "string(.)",
         "string(r/@a)",
         "string(/r)",
@@ -914,3 +913,12 @@ mod counts;
 
 #[path = "source_string_tests/iteration_predicate_tests.rs"]
 mod iteration_predicates;
+
+#[path = "source_string_tests/literal_conversion_tests.rs"]
+mod literal_conversions;
+
+#[path = "source_string_tests/current_tests.rs"]
+mod current_values;
+
+#[path = "source_string_tests/context_conversion_tests.rs"]
+mod context_conversions;

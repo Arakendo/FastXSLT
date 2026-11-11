@@ -43,6 +43,11 @@ pub(super) fn refuses(select: &str) -> bool {
         && !named_child_composition(select)
         && !sibling_union(select)
         && !named_self_union(select)
+        && !named_child_path_union(select)
+        && !named_ancestral_union(select)
+        && !named_forward_union(select)
+        && !named_sibling_union(select)
+        && !named_root_descendant_union(select)
         && !preceding_parent_following(select)
         && !following_parent_child(select)
         && !indexed_sibling_chain(select)
@@ -185,4 +190,70 @@ fn named_self_union(expression: &str) -> bool {
                 .strip_prefix("self::")
                 .is_some_and(is_ascii_ncname)
         })
+}
+
+fn named_child_path_union(select: &str) -> bool {
+    if select.len() > 4096 {
+        return false;
+    }
+    let mut alternatives = select.split('|');
+    (2..=8).contains(&alternatives.clone().count())
+        && alternatives.all(|path| {
+            let path = path.trim();
+            let path = path.strip_prefix('/').unwrap_or(path);
+            let mut steps = path.split('/');
+            (1..=8).contains(&steps.clone().count()) && steps.all(is_ascii_ncname)
+        })
+}
+
+fn named_ancestral_union(select: &str) -> bool {
+    if select.len() > 4096 {
+        return false;
+    }
+    let mut alternatives = select.split('|');
+    (2..=8).contains(&alternatives.clone().count())
+        && alternatives.all(|path| {
+            let path = path.trim();
+            path.strip_prefix("ancestor::")
+                .or_else(|| path.strip_prefix("ancestor-or-self::"))
+                .is_some_and(is_ascii_ncname)
+        })
+}
+
+fn named_forward_union(select: &str) -> bool {
+    if select.len() > 4096 {
+        return false;
+    }
+    let mut alternatives = select.split('|');
+    (2..=8).contains(&alternatives.clone().count())
+        && alternatives.all(|path| {
+            let path = path.trim();
+            path.strip_prefix("child::")
+                .or_else(|| path.strip_prefix("descendant::"))
+                .or_else(|| path.strip_prefix("descendant-or-self::"))
+                .is_some_and(is_ascii_ncname)
+        })
+}
+
+fn named_sibling_union(select: &str) -> bool {
+    if select.len() > 4096 {
+        return false;
+    }
+    let mut alternatives = select.split('|');
+    (2..=8).contains(&alternatives.clone().count())
+        && alternatives.all(|path| {
+            let path = path.trim();
+            path.strip_prefix("preceding-sibling::")
+                .or_else(|| path.strip_prefix("following-sibling::"))
+                .is_some_and(is_ascii_ncname)
+        })
+}
+
+fn named_root_descendant_union(select: &str) -> bool {
+    if select.len() > 4096 {
+        return false;
+    }
+    let mut alternatives = select.split('|');
+    (2..=8).contains(&alternatives.clone().count())
+        && alternatives.all(|path| path.trim().strip_prefix("//").is_some_and(is_ascii_ncname))
 }

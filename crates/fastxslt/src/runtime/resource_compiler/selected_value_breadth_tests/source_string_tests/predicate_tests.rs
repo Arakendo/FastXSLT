@@ -400,7 +400,7 @@ fn selected_b25_numeric_string_predicate() {
                 }
             }
             for excluded in [
-                "a[3=b]",
+                "a[3=b/c]",
                 "a[3=$v]",
                 "a[3='3' and true()]",
                 "a[3='3']/b",
@@ -922,6 +922,88 @@ fn selected_b26_c01_descendant_string_controls() {
                     )
                     .unwrap(),
                     expected
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b27_named_child_integer_predicate() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (xml, expected) in [
+                (
+                    "<r><a><div>bad</div><div>9</div></a><a><div>9</div></a></r>",
+                    "bad9",
+                ),
+                ("<r><a><div>0<b>9</b></div></a></r>", "09"),
+                ("<r><a><div>9<!--ignore--><?pi ignore?></div></a></r>", "9"),
+                ("<r><a><div>+9</div></a></r>", ""),
+                ("<r><a><div>8</div></a></r>", ""),
+                ("<r><a/><a xmlns:p='urn:p'><p:div>9</p:div></a></r>", ""),
+            ] {
+                for expr in ["a[div=9]", "a[9 = div]"] {
+                    let sheet = format!(
+                        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:text>prefix:</xsl:text><xsl:value-of select="{expr}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                    );
+                    let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+                    let source = super::super::source_numbers::input(xml);
+                    let expected = format!("prefix:{expected}");
+                    super::super::source_arithmetic::measured_controls(
+                        &compiled,
+                        &source,
+                        &expected,
+                        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                    );
+                    if xml.contains("<div>") {
+                        super::super::source_arithmetic::measured_controls(
+                            &compiled,
+                            &source,
+                            &expected,
+                            &[WorkDomain::XdmStringValueNode],
+                        );
+                        assert!(
+                            execute(
+                                &compiled,
+                                &source,
+                                "string-cancel",
+                                &mut InvocationControl::unbounded()
+                                    .cancelling_on_charge(WorkDomain::XdmStringValueNode, 0)
+                            )
+                            .unwrap_err()
+                            .contains("FXCT0001")
+                        );
+                    }
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            &source,
+                            "reuse",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                }
+            }
+            for expr in [
+                "a[*=9]",
+                "a[div!=9]",
+                "a[div=9.5]",
+                "a[div=+9]",
+                "a[div=2147483648]",
+                "a[p:div=9]",
+                "a[@div=9]",
+                "a[div=9]/b",
+            ] {
+                let sheet = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:template match="/"><xsl:value-of select="{expr}"/></xsl:template></xsl:stylesheet>"#
+                );
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &sheet)]).unwrap_err().category,
+                    FailureCategory::Unsupported,
+                    "{expr}"
                 );
             }
         }

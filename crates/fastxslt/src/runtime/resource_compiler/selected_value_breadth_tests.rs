@@ -1001,3 +1001,6 @@ mod source_ids;
 
 #[path = "selected_value_breadth_tests/source_key_tests.rs"]
 mod source_keys;
+
+#[path = "selected_value_breadth_tests/format_number_tests.rs"]
+mod format_numbers;

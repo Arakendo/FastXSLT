@@ -971,19 +971,26 @@ fn selected_child_iteration(
                         .and_then(xpath_string_literal)
                         .is_some_and(is_ascii_ncname)
             });
+    let comment_selection = select.len() <= 4096
+        && super::super::value_expression_compiler::is_zero_argument_function(select, "comment");
     // Relative/rooted named child paths with optional final wildcard, or one root-descendant name. No variable/atomic/
     // secondary-document/namespace selection or sorting is implied.
     if !matches!(
         select,
-        "*" | "node()"
+        "*" | "current()"
+            | ".."
+            | "node()"
             | "text()"
             | "comment()"
             | "processing-instruction()"
+            | "//*"
             | "//comment()"
             | "//processing-instruction()"
             | "/descendant::*"
             | "descendant-or-self::*"
             | "ancestor-or-self::*"
+            | "ancestor::*"
+            | "ancestor::node()"
             | "following::*"
     ) && !select
         .strip_prefix("//processing-instruction(")
@@ -997,6 +1004,7 @@ fn selected_child_iteration(
             .is_some_and(|(name, predicate)| {
                 is_ascii_ncname(name) && value_admission::language(predicate)
             })
+        && !comment_selection
         && !descendant_pi
         && !path_id_selection
         && !literal_id_selection
@@ -1005,12 +1013,23 @@ fn selected_child_iteration(
         && !value_admission::child_following_numeric_relation(select)
         && !value_admission::child_following_boolean(select)
         && !value_admission::child_descendant_string_comparison(select)
+        && !value_admission::child_integer_predicate(select, true)
         && !value_admission::explicit_named_child_step(select)
         && !value_admission::explicit_child_kind_step(select)
         && !value_admission::named_child_descendants(select)
         && !value_admission::named_descendant_union(select)
         && !value_admission::child_ordered_literal_conversion(select)
         && !value_admission::child_chained_literal_comparison(select)
+        && !value_admission::child_attribute_conjunction(select)
+        && !value_admission::child_attribute_disjunction(select)
+        && !value_admission::child_attribute_mixed(select)
+        && !value_admission::child_attribute_grouped(select)
+        && !value_admission::child_attribute_existence_boolean(select)
+        && !value_admission::child_name_prefix(select)
+        && !value_admission::descendant_name_length(select)
+        && !value_admission::child_descendant_indexed_iteration(select)
+        && !value_admission::child_descendant_or_attribute(select)
+        && !value_admission::descendant_child_count_filter(select)
         && !value_admission::child_without_attributes(select)
         && !value_admission::bounded_constant_position(select)
         && !value_admission::child_position_comparison(select)
@@ -1061,8 +1080,11 @@ fn selected_child_iteration(
             crate::xslt::golden_semantics_experiment::ApplySelection::Xslt10KeyLookup(Box::new(
                 lookup,
             ))
-        } else if value_admission::child_following_boolean(select)
+        } else if select == "current()"
+            || value_admission::child_descendant_indexed_iteration(select)
+            || value_admission::child_following_boolean(select)
             || value_admission::child_descendant_string_comparison(select)
+            || value_admission::child_integer_predicate(select, true)
             || value_admission::explicit_named_child_step(select)
             || value_admission::explicit_child_kind_step(select)
             || value_admission::named_child_descendants(select)
@@ -1888,6 +1910,8 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::child_selection_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::current_context_value(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::focus_equality(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && finite_numeric_value(path)
@@ -1896,6 +1920,8 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_pair_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_number_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_string_boolean_value(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::literal_boolean_string_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_delimiter_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::concatenation(path)
@@ -1909,6 +1935,8 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::substring(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::context_string(path)
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && value_admission::literal_default_format(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::source_string(path)
         || !matches!(version, LocalVersion::ModernWitness(_))

@@ -110,3 +110,5 @@ No new AR/ADR is needed for continuation within the accepted boundaries.
 active. Checkpoint64349c38 contains S1-S17 and the C01 finding; the approved repair
 and S18-S30 changes remain uncommitted. This review authorizes no public/default
 change, conformance claim or profile promotion.
+
+Maintainer disposition2026-11-06: accepted; commit and continued bounded work authorized. B27 register carries the thirty-slice interval.

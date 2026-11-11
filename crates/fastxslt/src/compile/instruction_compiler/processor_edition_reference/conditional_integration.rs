@@ -34,6 +34,22 @@ pub(super) fn compile(
                 Box::new(lookup),
             ));
         }
+        if is_if
+            && !matches!(version, LocalVersion::ModernWitness(_))
+            && expression.len() <= 4096
+            && expression
+                .strip_prefix("following-sibling::")
+                .is_some_and(super::super::is_ascii_ncname)
+        {
+            return super::boolean_expression_compiler::compile(
+                document,
+                element,
+                expression,
+                location,
+                crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+                true,
+            );
+        }
         boolean_call_timing::condition(
             expression,
             version,
