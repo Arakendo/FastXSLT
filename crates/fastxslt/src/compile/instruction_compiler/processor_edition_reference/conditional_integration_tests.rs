@@ -1039,7 +1039,7 @@ fn selected_b14_literal_numeric_conditions() {
             );
         }
         for expression in [
-            "2+2=4",
+            "2+2+2=6",
             "2!=3",
             "2 &lt; 3",
             "2 &gt;= 1",

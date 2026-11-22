@@ -9,7 +9,7 @@ ordinary fix. Campaigns do not introduce another architectural approval layer.
 
 | Campaign | Status | Next boundary |
 | --- | --- | --- |
-| [Processor-edition profile](processor-edition-profile/README.md) | R0 promoted9/9; B27 accepted; B28 complete30/30; review required | [B28 progress](processor-edition-profile/evidence/b28-progress-2026-11-09.md): selected1180 (+43) / ordinary2504 unchanged; S20 blocker closed; gates/WASM pass |
+| [Processor-edition profile](processor-edition-profile/README.md) | R0 promoted9/9; B30 accepted; B31 blocked16/30 | [Progress](processor-edition-profile/evidence/b31-progress-2026-11-18.md): selected1321 (+31), ordinary2504 unchanged; [C02 review](processor-edition-profile/evidence/b31-c02-empty-template-name-classification-stop-2026-11-21.md); S17 withdrawn |
 
 ## Historical campaign collections
 
@@ -78,3 +78,5 @@ does not retrofit ADR-0026's pilot governance onto historical campaigns.
 At closure, mark the campaign complete, deferred or abandoned, record the
 disposition and remaining work in its README, and preserve its ledger/evidence
 at the same paths. Update this index; do not delete the paper trail.
+
+B29 C01 is closed after authorized repair: [parent-name comparison stop](processor-edition-profile/evidence/b29-c01-parent-name-correctness-stop-2026-11-12.md). S19 resumed and completed; both profiles and WASM verified.

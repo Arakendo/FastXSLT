@@ -878,3 +878,6 @@ mod name_tests;
 
 #[path = "iteration_predicate_tests/descendant_tests.rs"]
 mod descendant_tests;
+
+#[path = "iteration_predicate_tests/conditional_tests.rs"]
+mod conditional_tests;

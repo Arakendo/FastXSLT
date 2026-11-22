@@ -1,0 +1,3 @@
+frontier-trace	Microsoft/NamedTemplates__84027#1	phase=initialization	frontier=unsupported/FXST1013/FXST1013	expected-error=true	detail=unsupported named-template name: my:book at https://oasis.invalid/Microsoft_NamedTemplates__84027_1/84027.xsl:128..163
+frontier-trace	Microsoft/NamedTemplates__84040#1	phase=initialization	frontier=unsupported/FXST1013/FXST1013	expected-error=true	detail=unsupported named-template name:  at https://oasis.invalid/Microsoft_NamedTemplates__84040_1/84040.xsl:246..276
+frontier-trace	Microsoft/NamedTemplates__84041#1	phase=initialization	frontier=unsupported/FXST1013/FXST1013	expected-error=true	detail=unsupported named-template name:  at https://oasis.invalid/Microsoft_NamedTemplates__84041_1/84041.xsl:246..275

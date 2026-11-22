@@ -1,0 +1,85 @@
+--- a/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/matched_integration.rs
++++ b/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/matched_integration.rs
+@@ -159,7 +159,8 @@
+                 let (compiled, _) = compiler::compile_match_pattern(document, child, part)?;
+                 if !selected_pattern_admitted(part, &compiled, edition)
+                     || (matches!(part, "@*" | "attribute::*" | "child::*")
+-                        || selected_named_attribute_pattern(part))
++                        || selected_named_attribute_pattern(part)
++                        || selected_qualified_element_pattern(part))
+                         && optional_attribute(document, child, None, "match").map(str::trim)
+                             != Some(part)
+                         && !optional_attribute(document, child, None, "match")
+@@ -418,6 +419,7 @@
+             | "comment()"
+             | "processing-instruction()"
+     ) || selected_named_attribute_pattern(lexical)
++        || selected_qualified_element_pattern(lexical)
+         || lexical
+             .strip_prefix('/')
+             .unwrap_or(lexical)
+@@ -450,6 +452,13 @@
+                     | "processing-instruction()"
+             )
+         })
++}
++
++fn selected_qualified_element_pattern(lexical: &str) -> bool {
++    lexical.len() <= 4096
++        && lexical
++            .split_once(':')
++            .is_some_and(|(prefix, local)| is_ascii_ncname(prefix) && is_ascii_ncname(local))
+ }
+ 
+ fn selected_named_attribute_pattern(lexical: &str) -> bool {
+--- a/crates/fastxslt/src/runtime/resource_compiler/selected_axis_dispatch_tests/composition_tests.rs
++++ b/crates/fastxslt/src/runtime/resource_compiler/selected_axis_dispatch_tests/composition_tests.rs
+@@ -1633,3 +1633,48 @@
+         }
+     }
+ }
++
++#[test]
++fn selected_b31_qualified_element_pattern() {
++    let source = input(
++        "<r xmlns:q='urn:one' xmlns:d='urn:one' xmlns:z='urn:two'><q:n>A</q:n><d:n>B</d:n><n>C</n><z:n>D</z:n></r>",
++    );
++    for version in ["1.0", "2.0", "3.0"] {
++        let style = format!(
++            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:one" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r/*" mode="visit"/></xsl:template><xsl:template match="p:n" mode="visit"><xsl:value-of select="."/></xsl:template><xsl:template match="*" mode="visit">W</xsl:template><xsl:template match="p:n">wrong-mode</xsl:template></xsl:stylesheet>"#
++        );
++        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
++        controls(&compiled, &source, "ABWW");
++        controls(
++            &selected(&[(PRINCIPAL, &style.replace("urn:one", "urn:two"))]).unwrap(),
++            &source,
++            "WWWD",
++        );
++        assert!(
++            execute(
++                &compiled,
++                &source,
++                "active-cancel",
++                &mut InvocationControl::unbounded()
++                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
++            )
++            .unwrap_err()
++            .contains("FXCT0001")
++        );
++        assert_eq!(
++            selected(&[(PRINCIPAL, &style.replace("p:n", "absent:n"))])
++                .unwrap_err()
++                .category,
++            FailureCategory::Invalid
++        );
++        for excluded in ["p:*", "@p:n", "p:n[1]", "p:n|text()", "r/p:n"] {
++            assert_eq!(
++                selected(&[(PRINCIPAL, &style.replace("p:n", excluded))])
++                    .unwrap_err()
++                    .category,
++                FailureCategory::Unsupported,
++                "{excluded}"
++            );
++        }
++    }
++}

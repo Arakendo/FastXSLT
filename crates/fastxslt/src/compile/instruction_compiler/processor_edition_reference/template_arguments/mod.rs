@@ -21,6 +21,7 @@ pub(super) fn compile(
     element: NodeId,
     version: LocalVersion,
     bindings: &[String],
+    globals: &[String],
 ) -> Result<Instruction, CompileFailure> {
     if is_xslt_element(document, element, "apply-imports") {
         // Legacy apply-imports has no parameters or body. Modern with-param
@@ -68,6 +69,29 @@ pub(super) fn compile(
             return Err(refusal(document, element));
         }
     }
+    if !named && let Some(instruction) = super::selected_sorting::compile_apply(document, element)?
+    {
+        return Ok(instruction);
+    }
+    validate_arguments(document, element, named, bindings, globals)?;
+    if named {
+        template_invocation_compiler::compile_call_template_with_content(
+            document,
+            element,
+            &mut |document, argument| compile_content(document, argument, version, bindings),
+        )
+    } else {
+        compile_apply_templates(document, element)
+    }
+}
+
+fn validate_arguments(
+    document: &Document,
+    element: NodeId,
+    named: bool,
+    bindings: &[String],
+    globals: &[String],
+) -> Result<(), CompileFailure> {
     for child in meaningful_children(document, element) {
         if !is_xslt_element(document, child, "with-param") {
             return Err(refusal(document, child));
@@ -99,6 +123,9 @@ pub(super) fn compile(
         };
         if let Some(variable) = select.strip_prefix('$').filter(|v| is_ascii_ncname(v)) {
             if !bindings.iter().any(|binding| binding == variable) {
+                if globals.iter().any(|binding| binding == variable) {
+                    return Err(refusal(document, child));
+                }
                 return Err(invalid(
                     "XPST0008",
                     "unbound template argument variable",
@@ -114,15 +141,7 @@ pub(super) fn compile(
         }
         ensure_no_meaningful_children(document, child, "xsl:with-param")?;
     }
-    if named {
-        template_invocation_compiler::compile_call_template_with_content(
-            document,
-            element,
-            &mut |document, argument| compile_content(document, argument, version, bindings),
-        )
-    } else {
-        compile_apply_templates(document, element)
-    }
+    Ok(())
 }
 
 fn compile_content(

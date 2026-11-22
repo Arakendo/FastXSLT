@@ -828,3 +828,220 @@ fn selected_b28_parent_name_values() {
         }
     }
 }
+
+#[test]
+fn selected_b29_qualified_child_values() {
+    let input = super::source_numbers::input(
+        "<r xmlns:q='urn:p' xmlns:p='urn:other'> <q:a>A<b>雪</b></q:a><a>plain</a><p:a>X</p:a><a xmlns='urn:p'>second</a> </r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (uri, expected) in [("urn:p", "!A雪"), ("urn:other", "!X"), ("urn:absent", "!")] {
+                let style = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:unused" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r">!<xsl:value-of xmlns:p="{uri}" select="p:a"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+                super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &input,
+                    expected,
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        let failure = program(version, "unbound:a").unwrap_err();
+        assert_eq!(failure.category, FailureCategory::Invalid);
+        assert!(format!("{failure:?}").contains("XPST0081"));
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+        for expression in [
+            "p:a/b",
+            "r/p:a",
+            "//p:a",
+            "p:*",
+            "*:a",
+            "p:a[1]",
+            "child::p:a",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_named_ancestor_first_attribute() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="//leaf">!<xsl:value-of select="ancestor::a[1]/@id"/>;<xsl:value-of select="ancestor::leaf[1]/@id"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            for (source, expected) in [
+                (
+                    "<a id='outer'><a id='inner'><leaf id='self'/></a></a>",
+                    "!inner;",
+                ),
+                ("<a id='outer'><a><leaf/></a></a>", "!;"),
+                (
+                    "<a id='outer' xmlns:p='urn:p'><p:a id='wrong'><leaf/></p:a></a>",
+                    "!outer;",
+                ),
+                (
+                    "<a id='outer' xmlns:p='urn:p'><a p:id='wrong'><leaf/></a></a>",
+                    "!;",
+                ),
+                ("<r><leaf/></r>", "!;"),
+            ] {
+                let input = super::source_numbers::input(source);
+                super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &input,
+                    expected,
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        for expression in [
+            "ancestor::a[2]/@id",
+            "ancestor::*[1]/@id",
+            "ancestor::p:a[1]/@id",
+            "ancestor::a[1]/@p:id",
+            "(ancestor::a)[2]/@id",
+            "(ancestor::a[2])/@id",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_grouped_ancestor_attribute() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (expression, nearest) in [
+                ("(ancestor::a[1])/@id", true),
+                ("(ancestor::a)[1]/@id", false),
+                ("((ancestor::a))[1]/@id", false),
+                ("(((ancestor::a)[1])/@id)", false),
+            ] {
+                let style = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="//leaf">!<xsl:value-of select="{expression}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+                for (source, near, first) in [
+                    (
+                        "<a id='outer'> <a id='inner'> <leaf/> </a> </a>",
+                        "!inner",
+                        "!outer",
+                    ),
+                    ("<a id='outer'><a><leaf/></a></a>", "!", "!outer"),
+                    ("<a><a id='inner'><leaf/></a></a>", "!inner", "!"),
+                    (
+                        "<a id='outer' xmlns:p='urn:p'><p:a id='wrong'><leaf/></p:a></a>",
+                        "!outer",
+                        "!outer",
+                    ),
+                    (
+                        "<a id='outer' xmlns:p='urn:p'><a p:id='wrong'><leaf/></a></a>",
+                        "!",
+                        "!outer",
+                    ),
+                    ("<r><leaf id='self'/></r>", "!", "!"),
+                ] {
+                    let expected = if nearest { near } else { first };
+                    let input = super::source_numbers::input(source);
+                    super::source_arithmetic::measured_controls(
+                        &compiled,
+                        &input,
+                        expected,
+                        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                    );
+                    assert!(
+                        execute(
+                            &compiled,
+                            &input,
+                            "cancel",
+                            &mut InvocationControl::unbounded()
+                                .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                        )
+                        .unwrap_err()
+                        .contains("FXCT0001")
+                    );
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            &input,
+                            "reuse",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                }
+            }
+        }
+        for expression in [
+            "(ancestor::a)[2]/@id",
+            "(ancestor::*)[1]/@id",
+            "(ancestor::p:a)[1]/@id",
+            "(ancestor::a)[1]/@p:id",
+            "(((ancestor::a)))[1]/@id",
+            "(ancestor::a)[1]/@id[1]",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}

@@ -1,0 +1,84 @@
+--- a/crates\fastxslt\src\compile\instruction_compiler\processor_edition_reference\matched_integration.rs
++++ b/crates\fastxslt\src\compile\instruction_compiler\processor_edition_reference\matched_integration.rs
+@@ -157,7 +157,11 @@
+                 .flat_map(|pattern| pattern.split('|').map(str::trim))
+             {
+                 let (compiled, _) = compiler::compile_match_pattern(document, child, part)?;
+-                if !selected_pattern_admitted(part, &compiled, edition) {
++                if !selected_pattern_admitted(part, &compiled, edition)
++                    || part == "@*"
++                        && optional_attribute(document, child, None, "match").map(str::trim)
++                            != Some("@*")
++                {
+                     return Err(refusal(document, child).into());
+                 }
+             }
+@@ -404,7 +408,7 @@
+     }
+     matches!(
+         lexical,
+-        "*" | "node()" | "comment()" | "processing-instruction()"
++        "*" | "@*" | "node()" | "comment()" | "processing-instruction()"
+     ) || lexical
+         .strip_prefix('/')
+         .unwrap_or(lexical)
+--- a/crates\fastxslt\src\runtime\resource_compiler\selected_axis_dispatch_tests\composition_tests.rs
++++ b/crates\fastxslt\src\runtime\resource_compiler\selected_axis_dispatch_tests\composition_tests.rs
+@@ -1045,3 +1045,46 @@
+         }
+     }
+ }
++
++#[test]
++fn selected_b31_wildcard_attribute_pattern() {
++    let source = input("<r xmlns:p='urn:p'><n a='A'/><n p:a='B'/><n/><n a='C'/></r>");
++    for version in ["1.0", "2.0", "3.0"] {
++        let style = format!(
++            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="n/@a" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="*" mode="visit" priority="10">wrong-element</xsl:template><xsl:template match="node()" mode="visit" priority="10">wrong-node</xsl:template><xsl:template match="@*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name(.)"/>=<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*">wrong-mode</xsl:template></xsl:stylesheet>"#
++        );
++        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
++        controls(&compiled, &source, "1/2:a=A;2/2:a=C;|r");
++        let qualified = style
++            .replace("select=\"r\"", "select=\".//@*\"")
++            .replace("select=\"n/@a\"", "select=\".\"");
++        controls(
++            &selected(&[(PRINCIPAL, &qualified)]).unwrap(),
++            &source,
++            "1/1:a=A;|a1/1:p:a=B;|p:a1/1:a=C;|a",
++        );
++        assert!(
++            execute(
++                &compiled,
++                &source,
++                "active-cancel",
++                &mut InvocationControl::unbounded()
++                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
++            )
++            .unwrap_err()
++            .contains("FXCT0001")
++        );
++        for pattern in ["@a", "@p:a", "@*|*", "@*[1]"] {
++            assert_eq!(
++                selected(&[(
++                    PRINCIPAL,
++                    &style.replace("match=\"@*\"", &format!("match=\"{pattern}\""))
++                )])
++                .unwrap_err()
++                .category,
++                FailureCategory::Unsupported,
++                "{pattern}"
++            );
++        }
++    }
++}
+--- a/crates\fastxslt\src\runtime\resource_compiler\selected_pattern_tests.rs
++++ b/crates\fastxslt\src\runtime\resource_compiler\selected_pattern_tests.rs
+@@ -183,7 +183,7 @@
+             "NCPN"
+         );
+         for excluded in [
+-            "@*",
++            "@a",
+             "processing-instruction('pi')",
+             "node()[1]",
+             "comment()[1]",

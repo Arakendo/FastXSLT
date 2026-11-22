@@ -188,7 +188,7 @@ fn selected_wildcard_iteration_uses_element_children_and_restores_focus() {
                 expected
             );
         }
-        for select in ["r/*/a", "*/a", "@*", "namespace::*", "*[1]"] {
+        for select in ["r/*/a", "*/a", "@*[1]", "namespace::*", "*[1]"] {
             let error = program(version, select, false).unwrap_err();
             assert_eq!(error.category, FailureCategory::Unsupported);
             assert_eq!(error.location.unwrap().resource, PRINCIPAL);

@@ -884,7 +884,7 @@ fn selected_b25_preceding_last_name() {
             }
             for excluded in [
                 "name(preceding::*[1])",
-                "name(preceding-sibling::*[last()])",
+                "name(preceding-sibling::*[last()-1])",
                 "name(preceding::node()[last()])",
                 "name(preceding::a[last()])",
                 "name((preceding::*)[last()])",

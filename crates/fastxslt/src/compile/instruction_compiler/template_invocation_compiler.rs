@@ -53,6 +53,56 @@ pub(super) fn compile_apply_templates_with_selection(
         SourceLocation,
     ) -> Result<ApplySelection, CompileFailure>,
 ) -> Result<Instruction, CompileFailure> {
+    compile_apply_templates_with_lowerers(
+        document,
+        element,
+        lower_selection,
+        &mut super::compile_sort_keys,
+    )
+}
+
+pub(super) fn compile_apply_templates_with_sorts(
+    document: &Document,
+    element: NodeId,
+    lower_sorts: &mut impl FnMut(
+        &Document,
+        NodeId,
+    ) -> Result<
+        (
+            Vec<crate::xslt::golden_semantics_experiment::SortKey>,
+            Vec<NodeId>,
+        ),
+        CompileFailure,
+    >,
+) -> Result<Instruction, CompileFailure> {
+    compile_apply_templates_with_lowerers(
+        document,
+        element,
+        &mut parse_apply_selection,
+        lower_sorts,
+    )
+}
+
+fn compile_apply_templates_with_lowerers(
+    document: &Document,
+    element: NodeId,
+    lower_selection: &mut impl FnMut(
+        &Document,
+        NodeId,
+        &str,
+        SourceLocation,
+    ) -> Result<ApplySelection, CompileFailure>,
+    lower_sorts: &mut impl FnMut(
+        &Document,
+        NodeId,
+    ) -> Result<
+        (
+            Vec<crate::xslt::golden_semantics_experiment::SortKey>,
+            Vec<NodeId>,
+        ),
+        CompileFailure,
+    >,
+) -> Result<Instruction, CompileFailure> {
     ensure_only_attributes(
         document,
         element,
@@ -60,7 +110,7 @@ pub(super) fn compile_apply_templates_with_selection(
         "xsl:apply-templates",
     )?;
     let location = document.location(element).clone();
-    let (sorts, sort_nodes) = super::compile_sort_keys(document, element)?;
+    let (sorts, sort_nodes) = lower_sorts(document, element)?;
     let select = optional_attribute(document, element, None, "select")
         .map(|expression| lower_selection(document, element, expression, location.clone()))
         .transpose()?;

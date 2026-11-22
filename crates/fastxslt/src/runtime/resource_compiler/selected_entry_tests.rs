@@ -267,3 +267,63 @@ fn non_test_selected_entry_preserves_budget_cancel_and_recovery() {
         );
     }
 }
+
+#[path = "selected_sort_tests.rs"]
+mod selected_sort_tests;
+
+#[test]
+fn selected_b31_c01_argument_binding_classification() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for kind in ["param", "variable"] {
+            for call in [
+                r#"<xsl:call-template name="sink">"#,
+                r#"<xsl:apply-templates select="r">"#,
+            ] {
+                let close = if call.contains("call-template") {
+                    "</xsl:call-template>"
+                } else {
+                    "</xsl:apply-templates>"
+                };
+                let style = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:{kind} name="request" select="'global'"/><xsl:template match="/">{call}<xsl:with-param name="p" select="$request"/>{close}</xsl:template><xsl:template name="sink" match="r"><xsl:param name="p" select="'default'"/><xsl:value-of select="$p"/></xsl:template></xsl:stylesheet>"#
+                );
+                let error = selected(&[(PRINCIPAL, &style)]).unwrap_err();
+                assert_eq!(error.category, FailureCategory::Unsupported);
+                assert_eq!(error.code, "FXAR0031");
+                assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+                let missing = style.replace("select=\"$request\"", "select=\"$absent\"");
+                let error = selected(&[(PRINCIPAL, &missing)]).unwrap_err();
+                assert_eq!(error.category, FailureCategory::Invalid);
+                assert_eq!(error.code, "XPST0008");
+                let shadow = style.replace(
+                    r#"<xsl:template match="/">"#,
+                    r#"<xsl:template match="/"><xsl:param name="request" select="'local'"/>"#,
+                );
+                let program = selected(&[(PRINCIPAL, &shadow)]).unwrap();
+                let source = Document::from_parsed(
+                    parse_document("urn:c01", b"<r/>", super::super::XML_LIMITS).unwrap(),
+                )
+                .unwrap();
+                assert_eq!(
+                    execute_compiled_stylesheet_for_test(&program, &source, "local").unwrap(),
+                    "local"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_c01_dependency_global_argument_is_not_unbound() {
+    let dependency = "https://example.invalid/global.xsl";
+    for relation in ["include", "import"] {
+        let module = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:param name="request" select="'global'"/></xsl:stylesheet>"#;
+        let principal = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="2.0"><xsl:{relation} href="global.xsl"/><xsl:template match="/"><xsl:call-template name="sink"><xsl:with-param name="p" select="$request"/></xsl:call-template></xsl:template><xsl:template name="sink"/></xsl:stylesheet>"#
+        );
+        let error = selected(&[(PRINCIPAL, &principal), (dependency, module)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported);
+        assert_eq!(error.code, "FXAR0031");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}

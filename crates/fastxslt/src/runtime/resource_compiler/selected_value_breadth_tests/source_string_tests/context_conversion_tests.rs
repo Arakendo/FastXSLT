@@ -283,3 +283,231 @@ fn selected_b28_comment_iteration_lexical_whitespace() {
         }
     }
 }
+
+#[test]
+fn selected_b29_contains_bounded_concatenations() {
+    let input = super::super::source_numbers::input("<r>A<b>雪</b>😀,</r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (expression, expected) in [
+                ("contains(concat(.,'BC'),concat('雪','😀,B'))", "true"),
+                ("contains(concat(.,''),concat('',''))", "true"),
+                ("contains(concat(.,'Z'),concat('Z','missing'))", "false"),
+                (
+                    "contains(concat(.,'12345678'),concat('1','2','3','4','5','6','7','8'))",
+                    "true",
+                ),
+            ] {
+                let style = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{expression}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+                super::super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &input,
+                    expected,
+                    &[
+                        WorkDomain::XPathNodeVisit,
+                        WorkDomain::XdmStringValueNode,
+                        WorkDomain::ResultNode,
+                    ],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XdmStringValueNode, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        for expression in [
+            "contains(concat('x',.),concat('a','b'))",
+            "contains(concat(.,'x'),concat('a',.))",
+            "contains(concat(.,'x'),concat('1','2','3','4','5','6','7','8','9'))",
+            "starts-with(concat(.,'x'),concat('a','b'))",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_root_filtered_concat() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for expression in ["concat(/*, /*[@id='x'])", "concat(/*[@id='x'], /*)"] {
+                let style = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/b"><xsl:value-of select="{expression}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+                for (source, expected) in [
+                    ("<r id='x'>A<b>雪</b></r>", "A雪A雪"),
+                    ("<r id='y'>A<b>雪</b></r>", "A雪"),
+                    ("<r id=''>A<b>雪</b></r>", "A雪"),
+                    ("<r>A<b>雪</b></r>", "A雪"),
+                    ("<r xmlns:p='urn:p' p:id='x'>A<b>雪</b></r>", "A雪"),
+                    (
+                        "<r id='x'> <b>雪</b> </r>",
+                        if strip.is_empty() {
+                            " 雪  雪 "
+                        } else {
+                            "雪雪"
+                        },
+                    ),
+                ] {
+                    let input = super::super::source_numbers::input(source);
+                    super::super::source_arithmetic::measured_controls(
+                        &compiled,
+                        &input,
+                        expected,
+                        &[
+                            WorkDomain::XPathNodeVisit,
+                            WorkDomain::XdmStringValueNode,
+                            WorkDomain::ResultNode,
+                        ],
+                    );
+                    assert!(
+                        execute(
+                            &compiled,
+                            &input,
+                            "cancel",
+                            &mut InvocationControl::unbounded()
+                                .cancelling_on_charge(WorkDomain::XdmStringValueNode, 0)
+                        )
+                        .unwrap_err()
+                        .contains("FXCT0001")
+                    );
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            &input,
+                            "reuse",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                }
+            }
+        }
+        for expression in [
+            "concat(/*, /*[@p:id='x'])",
+            "concat(/*, /*[@*='x'])",
+            "concat(/*, /*[@id=1])",
+            "concat(/*, /*[@id='x'][1])",
+            "concat(/*, /*[@id='x'], 'extra')",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_root_descendant_value() {
+    let source = super::super::source_numbers::input(
+        "<r xmlns:p='urn:p'><p:v>wrong</p:v><v>A<b>B</b></v><n><v>later</v></n><n/></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="//v"/>;<xsl:for-each select="r/n"><xsl:value-of select="//v"/>:<xsl:value-of select="//missing"/>;</xsl:for-each></xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        super::super::source_arithmetic::measured_controls(
+            &compiled,
+            &source,
+            "AB;AB:;AB:;",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XdmStringValueNode,
+                WorkDomain::ResultNode,
+            ],
+        );
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XdmStringValueNode, 0)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for key in [".//v", "//p:v", "//v/b"] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &style.replace("select=\"//v\"", &format!("select=\"{key}\""))
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_named_ancestor_attribute_value() {
+    let source = super::super::source_numbers::input(
+        "<r xmlns:p='urn:p'><f a='outer'><f a='near'><n/></f></f><f p:a='wrong'><n/></f><n/><f><f a='present'><n/></f></f></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="//n"><xsl:value-of select="ancestor::f/@a"/>:<xsl:value-of select="name(.)"/>;</xsl:for-each>!<xsl:value-of select="name(.)"/></xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        super::super::source_arithmetic::measured_controls(
+            &compiled,
+            &source,
+            "outer:n;:n;:n;present:n;!",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XdmStringValueNode,
+                WorkDomain::ResultNode,
+            ],
+        );
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XdmStringValueNode, 0)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for key in ["ancestor::p:f/@a", "ancestor::f/@p:a", "ancestor::f/g/@a"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("ancestor::f/@a", key))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}

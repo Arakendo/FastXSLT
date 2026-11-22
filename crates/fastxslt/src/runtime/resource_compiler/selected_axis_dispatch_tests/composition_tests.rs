@@ -1000,3 +1000,636 @@ fn selected_b25_descendant_pi_iteration() {
 
 #[path = "composition_tests/union_tests.rs"]
 mod unions;
+
+#[test]
+fn selected_b31_child_attribute_dispatch() {
+    let source =
+        input("<r xmlns:p='urn:p'><n a='A'/><n p:a='wrong'/><n/><n a='B'/><p:n a='wrong'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="n/@a" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="*" mode="visit">wrong-element</xsl:template><xsl:template match="node()" mode="visit" priority="1"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template><xsl:template match="node()">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&compiled, &source, "AB|r");
+        let explicit = style.replace(
+            "match=\"node()\" mode=\"visit\"",
+            "match=\"@a\" mode=\"visit\"",
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &explicit)]).unwrap(),
+            &source,
+            "1/2:A;2/2:B;|r",
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("n/@a", "n/@missing"))]).unwrap(),
+            &source,
+            "|r",
+        );
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for key in ["g/n/@a", "n/@p:a", "p:n/@a", "n/@*", "n/@a[1]"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("n/@a", key))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_wildcard_attribute_pattern() {
+    let source = input("<r xmlns:p='urn:p'><n a='A'/><n p:a='B'/><n/><n a='C'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="n/@a" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="*" mode="visit" priority="10">wrong-element</xsl:template><xsl:template match="node()" mode="visit" priority="10">wrong-node</xsl:template><xsl:template match="@*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name(.)"/>=<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&compiled, &source, "1/2:a=A;2/2:a=C;|r");
+        let qualified = style
+            .replace("select=\"r\"", "select=\".//@*\"")
+            .replace("select=\"n/@a\"", "select=\".\"");
+        controls(
+            &selected(&[(PRINCIPAL, &qualified)]).unwrap(),
+            &source,
+            "1/1:a=A;|a1/1:p:a=B;|p:a1/1:a=C;|a",
+        );
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for pattern in ["@a[1]", "@p:a", "@*|n", "@*[1]"] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &style.replace("match=\"@*\"", &format!("match=\"{pattern}\""))
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported,
+                "{pattern}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_wildcard_attribute_dispatch() {
+    let source = input("<r xmlns:p='urn:p'><n a='A'/><n p:a='B'/><n/><n a='X' b='X'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for selection in ["@*", "attribute::*"] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/n"><xsl:apply-templates select="{selection}" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="*" mode="visit" priority="10">wrong-element</xsl:template><xsl:template match="node()" mode="visit" priority="10">wrong-node</xsl:template><xsl:template match="@*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*">wrong-mode</xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            controls(&compiled, &source, "1/1:A;|n1/1:B;|n|n1/2:X;2/2:X;|n");
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "active-cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            for excluded in [
+                "@a[1]",
+                "attribute::a[1]",
+                "@*[last()]",
+                "attribute::*[last()]",
+                "@*|n",
+                "@*/self::node()[1]",
+            ] {
+                assert_eq!(
+                    selected(&[(
+                        PRINCIPAL,
+                        &style.replace(
+                            &format!("select=\"{selection}\""),
+                            &format!("select=\"{excluded}\"")
+                        )
+                    )])
+                    .unwrap_err()
+                    .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_named_attribute_dispatch() {
+    let source = input("<r xmlns:p='urn:p'><n a='A'/><n p:a='B'/><n/><n a='X' b='X'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for selection in ["@a", "attribute::a"] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/n"><xsl:apply-templates select="{selection}" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="*" mode="visit" priority="10">wrong-element</xsl:template><xsl:template match="node()" mode="visit" priority="10">wrong-node</xsl:template><xsl:template match="@*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*">wrong-mode</xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            controls(&compiled, &source, "1/1:A;|n|n|n1/1:X;|n");
+            let builtin = style.replace(
+                r#"<xsl:template match="@*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template>"#,
+                "",
+            );
+            controls(
+                &selected(&[(PRINCIPAL, &builtin)]).unwrap(),
+                &source,
+                "A|n|n|nX|n",
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "active-cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            for excluded in [
+                "@a[1]",
+                "attribute::a[1]",
+                "@*[last()]",
+                "attribute::*[last()]",
+                "@a|*",
+                "@*/self::node()[1]",
+            ] {
+                assert_eq!(
+                    selected(&[(
+                        PRINCIPAL,
+                        &style.replace(
+                            &format!("select=\"{selection}\""),
+                            &format!("select=\"{excluded}\"")
+                        )
+                    )])
+                    .unwrap_err()
+                    .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_explicit_wildcard_patterns() {
+    let source = input("<r xmlns:p='urn:p' a='A' p:a='B'><n>N</n><p:n>P</p:n><!--ignored--></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (pattern, abbreviation, selection, expected) in [
+            ("attribute::*", "@*", "@a", "1/1:a=A;|r"),
+            ("child::*", "*", "*", "1/2:n=N;2/2:p:n=P;|r"),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="{selection}" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="{abbreviation}" mode="visit">earlier</xsl:template><xsl:template match="{pattern}" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name(.)"/>=<xsl:value-of select="."/>;</xsl:template><xsl:template match="{pattern}">wrong-mode</xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            controls(&compiled, &source, expected);
+            let abbreviated = style.replace(pattern, abbreviation);
+            controls(
+                &selected(&[(PRINCIPAL, &abbreviated)]).unwrap(),
+                &source,
+                expected,
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "active-cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            for excluded in [
+                format!("{pattern}[1]"),
+                format!("{pattern}|n"),
+                "attribute::a".to_owned(),
+            ] {
+                assert_eq!(
+                    selected(&[(
+                        PRINCIPAL,
+                        &style.replace(
+                            &format!("match=\"{pattern}\""),
+                            &format!("match=\"{excluded}\"")
+                        )
+                    )])
+                    .unwrap_err()
+                    .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_named_attribute_pattern() {
+    let source = input("<r xmlns:p='urn:p'><n a='A'/><n p:a='B'/><n b='C'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/n"><xsl:apply-templates select="@*" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="@a" mode="visit">named:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*" mode="visit">wild:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@a">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&compiled, &source, "named:A;|nwild:B;|nwild:C;|n");
+        let priority = style.replace(
+            r#"match="@*" mode="visit""#,
+            r#"match="@*" mode="visit" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "wild:A;|nwild:B;|nwild:C;|n",
+        );
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for excluded in ["@a[1]", "@p:a", "@p:*", "attribute::a", "@a|text()", "n/@a"] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &style.replace(r#"match="@a""#, &format!("match=\"{excluded}\""))
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_rooted_child_dispatch() {
+    let source = input(
+        "<r xmlns:p='urn:p'><n>A</n><p:n>wrong</p:n><n>B</n><focus><r><n>wrong</n></r></focus></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/focus"><xsl:apply-templates select="/r/n" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="n" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template><xsl:template match="n">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&compiled, &source, "1/2:A;2/2:B;|focus");
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("/r/n", "/r/absent"))]).unwrap(),
+            &source,
+            "|focus",
+        );
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for excluded in [
+            "/",
+            "/r/*",
+            "/r/p:n",
+            "/r/n[1]",
+            "/r/@n",
+            "/r/n|/r/@a",
+            "/r/a/b/c/d/e/f/g/h",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("/r/n", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_rooted_descendant_attribute_dispatch() {
+    let source = input("<r xmlns:p='urn:p' a='A'><n p:a='B'/><n a='C'/><focus/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (selection, expected) in [
+            ("//@a", "1/2:a=A;2/2:a=C;|focus"),
+            ("//@*", "1/3:a=A;2/3:p:a=B;3/3:a=C;|focus"),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/focus"><xsl:apply-templates select="{selection}" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="@*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name(.)"/>=<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*">wrong-mode</xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            controls(&compiled, &source, expected);
+            controls(
+                &selected(&[(PRINCIPAL, &style.replace(selection, "//@missing"))]).unwrap(),
+                &source,
+                "|focus",
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "active-cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            for excluded in ["//@p:a", "//@a[1]", "//@*/self::node()", "//@a|/r"] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace(selection, excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_last_sibling_name() {
+    let source = input("<r xmlns:p='urn:p'><first/><near/><focus/><after/><p:last/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/focus"><xsl:value-of select="name(preceding-sibling::*[last()])"/>|<xsl:value-of select="name(following-sibling::*[last()])"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&compiled, &source, "first|p:last|focus");
+        controls(&compiled, &input("<r><focus/></r>"), "||focus");
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for excluded in [
+            "name(preceding-sibling::*[last()-1])",
+            "name(following-sibling::*[last()-1])",
+        ] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &style.replace("name(preceding-sibling::*[last()])", excluded)
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_kind_pattern_union() {
+    let source = input("<r a='A'><n>N</n><!--C--><?pi P?>T</r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for pattern in [
+            "@*|*|text()|comment()|processing-instruction()",
+            "@* | node() | *",
+            "attribute::*|child::*|node()",
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="@*" mode="visit"/><xsl:apply-templates select="node()" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="{pattern}" mode="visit"><xsl:value-of select="."/>;</xsl:template><xsl:template match="n" mode="visit">named;</xsl:template><xsl:template match="{pattern}">wrong-mode</xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            controls(&compiled, &source, "A;named;C;P;T;|r");
+            let priority = style.replace(
+                &format!("match=\"{pattern}\" mode=\"visit\""),
+                &format!("match=\"{pattern}\" mode=\"visit\" priority=\"1\""),
+            );
+            controls(
+                &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+                &source,
+                "A;N;C;P;T;|r",
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "active-cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            for excluded in ["@a|*", "@*|n", "@*|text()[1]", "@*|*|*|*|*|*|*|*|*"] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace(pattern, excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_kind_selection_union() {
+    let source = input("<r a='A'><n>N</n><!--C--><?pi P?>T</r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for selection in [
+            "*|@*|comment()|processing-instruction()|text()",
+            "node()|@*|*",
+            "attribute::*|child::*|node()",
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="{selection}" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="@*|node()" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*|node()">wrong-mode</xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            controls(&compiled, &source, "1/5:A;2/5:N;3/5:C;4/5:P;5/5:T;|r");
+            controls(&compiled, &input("<r/>"), "|r");
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "active-cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            for excluded in ["@a|node()", "@*|node()[1]", "@*|r/n", "@*|*|*|*|*|*|*|*|*"] {
+                let refused = style.replace(
+                    &format!("select=\"{selection}\""),
+                    &format!("select=\"{excluded}\""),
+                );
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &refused)]).unwrap_err().category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_indexed_attribute_dispatch() {
+    let source = input("<r xmlns:p='urn:p' a='X' p:b='X' c='X'/>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for prefix in ["@*", "attribute::*"] {
+            for (index, expected) in [
+                (0, "|r"),
+                (1, "1/1:X;|r"),
+                (2, "1/1:X;|r"),
+                (3, "1/1:X;|r"),
+                (4, "|r"),
+            ] {
+                let selection = format!("{prefix}[{index}]");
+                let style = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="{selection}" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="@*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*">wrong-mode</xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+                controls(&compiled, &source, expected);
+                controls(&compiled, &input("<r/>"), "|r");
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "active-cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                for excluded in [
+                    "@*[last()]",
+                    "@*[1+1]",
+                    "@a[1]",
+                    "@*[1][1]",
+                    "@*[4294967296]",
+                ] {
+                    assert_eq!(
+                        selected(&[(PRINCIPAL, &style.replace(&selection, excluded))])
+                            .unwrap_err()
+                            .category,
+                        FailureCategory::Unsupported,
+                        "{excluded}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_attribute_self_dispatch() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for selection in ["@*/self::node()", "@*/.", "@*/descendant-or-self::node()"] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="{selection}" mode="visit"/>|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template><xsl:template match="@*" mode="visit"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name(.)"/>=<xsl:value-of select="."/>:<xsl:value-of select="name(..)"/>;</xsl:template><xsl:template match="@*">wrong-mode</xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            let source =
+                input("<r xmlns:p='urn:p' p:a='A'><n>not-a-descendant-of-attribute</n></r>");
+            controls(&compiled, &source, "1/1:p:a=A:r;|r");
+            controls(&compiled, &input("<r xmlns:p='urn:p'><n/></r>"), "|r");
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "active-cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            for excluded in [
+                "@*/self::node()[1]",
+                "@*/descendant-or-self::node()[1]",
+                "@*/self::node()/..",
+            ] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace(selection, excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_self_axis_conditions() {
+    let source = input("<r a='A'>T</r>");
+    let checks = r#"<xsl:if test="self::node()">N</xsl:if><xsl:if test="self::*">E</xsl:if><xsl:if test="self::r">R</xsl:if><xsl:choose><xsl:when test="self::text()">T</xsl:when><xsl:otherwise>-</xsl:otherwise></xsl:choose>;"#;
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="{version}"><xsl:output method="text"/><xsl:template match="/">{checks}<xsl:for-each select="r">{checks}<xsl:apply-templates select="@*|text()" mode="visit"/></xsl:for-each></xsl:template><xsl:template match="@*|text()" mode="visit">{checks}</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&compiled, &source, "N-;NER-;N-;NT;");
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for excluded in [
+            "self::p:r",
+            "self::node()[1]",
+            "self::comment()",
+            "self::r/a",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("self::node()", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}

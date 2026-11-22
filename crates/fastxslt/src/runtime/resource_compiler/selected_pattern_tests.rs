@@ -183,7 +183,7 @@ fn selected_b17_simple_node_kind_patterns() {
             "NCPN"
         );
         for excluded in [
-            "@*",
+            "@a[1]",
             "processing-instruction('pi')",
             "node()[1]",
             "comment()[1]",
@@ -272,7 +272,7 @@ fn selected_b17_child_kind_dispatch() {
                     "node()[1]",
                     "processing-instruction('pi')",
                     "r/node()",
-                    "@*",
+                    "@*[last()]",
                     "namespace::*",
                     "$t",
                 ] {
@@ -369,7 +369,7 @@ fn selected_b17_child_kind_iteration() {
                     "processing-instruction('pi')",
                     "//comment()[1]",
                     "r/node()",
-                    "@*",
+                    "@*[1]",
                     "namespace::*",
                     "$t",
                 ] {

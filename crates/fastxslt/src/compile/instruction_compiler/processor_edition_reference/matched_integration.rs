@@ -30,6 +30,9 @@ use compiler::stylesheet_preprocessing::stylesheet_visibility_view;
 #[path = "boolean_call_timing.rs"]
 mod boolean_call_timing;
 
+#[path = "selected_sorting.rs"]
+mod selected_sorting;
+
 #[path = "conditional_integration.rs"]
 mod conditional_integration;
 
@@ -154,7 +157,14 @@ fn validate_selected_module(
                 .flat_map(|pattern| pattern.split('|').map(str::trim))
             {
                 let (compiled, _) = compiler::compile_match_pattern(document, child, part)?;
-                if !selected_pattern_admitted(part, &compiled, edition) {
+                if !selected_pattern_admitted(part, &compiled, edition)
+                    || (matches!(part, "@*" | "attribute::*" | "child::*")
+                        || selected_named_attribute_pattern(part))
+                        && optional_attribute(document, child, None, "match").map(str::trim)
+                            != Some(part)
+                        && !optional_attribute(document, child, None, "match")
+                            .is_some_and(selected_kind_pattern_union)
+                {
                     return Err(refusal(document, child).into());
                 }
             }
@@ -401,12 +411,18 @@ fn selected_pattern_admitted(
     }
     matches!(
         lexical,
-        "*" | "node()" | "comment()" | "processing-instruction()"
-    ) || lexical
-        .strip_prefix('/')
-        .unwrap_or(lexical)
-        .split('/')
-        .all(is_ascii_ncname)
+        "*" | "@*"
+            | "attribute::*"
+            | "child::*"
+            | "node()"
+            | "comment()"
+            | "processing-instruction()"
+    ) || selected_named_attribute_pattern(lexical)
+        || lexical
+            .strip_prefix('/')
+            .unwrap_or(lexical)
+            .split('/')
+            .all(is_ascii_ncname)
         || lexical
             .strip_prefix('/')
             .and_then(|path| path.strip_suffix("/*"))
@@ -417,6 +433,27 @@ fn selected_pattern_admitted(
             MatchPattern::ElementWithAttribute { .. } | MatchPattern::AnyElementNumberEquals(_)
         )
         || matches!(pattern, MatchPattern::AnyElementBooleanPredicate(predicate) if selected_match_boolean_admitted(predicate))
+}
+
+fn selected_kind_pattern_union(pattern: &str) -> bool {
+    pattern.len() <= 4096
+        && (2..=8).contains(&pattern.split('|').count())
+        && pattern.split('|').all(|part| {
+            matches!(
+                part.trim(),
+                "*" | "@*"
+                    | "child::*"
+                    | "attribute::*"
+                    | "node()"
+                    | "text()"
+                    | "comment()"
+                    | "processing-instruction()"
+            )
+        })
+}
+
+fn selected_named_attribute_pattern(lexical: &str) -> bool {
+    lexical.len() <= 4096 && lexical.strip_prefix('@').is_some_and(is_ascii_ncname)
 }
 
 fn selected_match_boolean_admitted(
@@ -796,6 +833,7 @@ fn lower_sequence_element(
                     child,
                     child_version,
                     bindings,
+                    globals,
                 )?);
                 return Ok(());
             }
@@ -975,28 +1013,12 @@ fn selected_child_iteration(
         && super::super::value_expression_compiler::is_zero_argument_function(select, "comment");
     // Relative/rooted named child paths with optional final wildcard, or one root-descendant name. No variable/atomic/
     // secondary-document/namespace selection or sorting is implied.
-    if !matches!(
-        select,
-        "*" | "current()"
-            | ".."
-            | "node()"
-            | "text()"
-            | "comment()"
-            | "processing-instruction()"
-            | "//*"
-            | "//comment()"
-            | "//processing-instruction()"
-            | "/descendant::*"
-            | "descendant-or-self::*"
-            | "ancestor-or-self::*"
-            | "ancestor::*"
-            | "ancestor::node()"
-            | "following::*"
-    ) && !select
-        .strip_prefix("//processing-instruction(")
-        .and_then(|tail| tail.strip_suffix(')'))
-        .and_then(xpath_string_literal)
-        .is_some_and(is_ascii_ncname)
+    if !value_admission::simple_axis_iteration(select)
+        && !select
+            .strip_prefix("//processing-instruction(")
+            .and_then(|tail| tail.strip_suffix(')'))
+            .and_then(xpath_string_literal)
+            .is_some_and(is_ascii_ncname)
         && !select
             .strip_prefix("//")
             .and_then(|path| path.strip_suffix(']'))
@@ -1005,6 +1027,7 @@ fn selected_child_iteration(
                 is_ascii_ncname(name) && value_admission::language(predicate)
             })
         && !comment_selection
+        && !value_admission::named_child_attribute_path(select)
         && !descendant_pi
         && !path_id_selection
         && !literal_id_selection
@@ -1016,6 +1039,8 @@ fn selected_child_iteration(
         && !value_admission::child_integer_predicate(select, true)
         && !value_admission::explicit_named_child_step(select)
         && !value_admission::explicit_child_kind_step(select)
+        && !value_admission::grandparent_child_first(select)
+        && !value_admission::qualified_child_step(select)
         && !value_admission::named_child_descendants(select)
         && !value_admission::named_descendant_union(select)
         && !value_admission::child_ordered_literal_conversion(select)
@@ -1030,11 +1055,17 @@ fn selected_child_iteration(
         && !value_admission::child_descendant_indexed_iteration(select)
         && !value_admission::child_descendant_or_attribute(select)
         && !value_admission::descendant_child_count_filter(select)
+        && !value_admission::descendant_child_presence(select)
+        && !value_admission::descendant_parent_attribute(select)
         && !value_admission::child_without_attributes(select)
         && !value_admission::bounded_constant_position(select)
         && !value_admission::child_position_comparison(select)
         && !value_admission::named_child_position(select)
         && !value_admission::child_attribute_equality(select)
+        && !(select.len() <= 4096
+            && select
+                .strip_prefix("//")
+                .is_some_and(value_admission::child_attribute_equality))
         && !select
             .strip_prefix('/')
             .unwrap_or(select)
@@ -1059,6 +1090,11 @@ fn selected_child_iteration(
                 is_ascii_ncname(descendant)
                     && matches!(axis, "preceding::node()" | "following::node()")
             })
+        && !(select.len() <= 4096
+            && select
+                .strip_prefix("//")
+                .and_then(|s| s.strip_suffix("/text()"))
+                .is_some_and(is_ascii_ncname))
         && !select.strip_prefix("//").is_some_and(is_ascii_ncname)
         && !select.strip_prefix(".//").is_some_and(is_ascii_ncname)
         && !select
@@ -1075,12 +1111,14 @@ fn selected_child_iteration(
     {
         return Err(refusal(document, element));
     }
+    let (sorts, sort_nodes) = selected_sorting::compile(document, element)?;
     Ok(Instruction::ForEachNodes {
         select: if let Some(lookup) = literal_key_selection {
             crate::xslt::golden_semantics_experiment::ApplySelection::Xslt10KeyLookup(Box::new(
                 lookup,
             ))
         } else if select == "current()"
+            || value_admission::grandparent_child_first(select)
             || value_admission::child_descendant_indexed_iteration(select)
             || value_admission::child_following_boolean(select)
             || value_admission::child_descendant_string_comparison(select)
@@ -1110,14 +1148,15 @@ fn selected_child_iteration(
                 true,
             )?
         },
-        sorts: vec![],
-        body: body(
+        sorts,
+        body: body_excluding(
             document,
             element,
             Edition::Legacy,
             version,
             depth + 1,
             scope,
+            &sort_nodes,
         )?,
         location: document.location(element).clone(),
     })
@@ -1899,7 +1938,8 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
             && value_admission::short_circuit(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::source_sum(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && (value_admission::child_attribute_name(path)
+            && (value_admission::qualified_child_step(path)
+                || value_admission::child_attribute_name(path)
                 || value_admission::bounded_path_name(path))
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::source_count(path)
         || !matches!(version, LocalVersion::ModernWitness(_))

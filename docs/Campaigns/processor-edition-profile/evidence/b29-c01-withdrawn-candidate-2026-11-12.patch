@@ -1,0 +1,106 @@
+--- a/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/conditional_integration.rs
++++ b/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/conditional_integration.rs
+@@ -159,7 +159,10 @@
+                 .is_some_and(super::super::is_ascii_ncname))
+             && super::super::xpath_string_literal(literal.trim()).is_some()
+     };
+-    if !operand(left, right) && !operand(right, left) {
++    let parent_name = left.trim() == "name(..)"
++        && super::super::xpath_string_literal(right.trim())
++            .is_some_and(super::super::is_ascii_ncname);
++    if !parent_name && !operand(left, right) && !operand(right, left) {
+         return None;
+     }
+     super::boolean_expression_compiler::compile(
+--- a/crates/fastxslt/src/runtime/resource_compiler/selected_value_breadth_tests/source_string_tests/iteration_predicate_tests/conditional_tests.rs
++++ b/crates/fastxslt/src/runtime/resource_compiler/selected_value_breadth_tests/source_string_tests/iteration_predicate_tests/conditional_tests.rs
+@@ -230,3 +230,89 @@
+         assert!(format!("{failure:?}").contains("XPST0008"));
+     }
+ }
++
++#[test]
++fn selected_b29_parent_name_equality_condition() {
++    for version in ["1.0", "2.0", "3.0"] {
++        for reversed in [false] {
++            for (selection, literal, xml, expected) in [
++                ("//a", "r", "<r><a/></r>", "!yes"),
++                ("//a", "wrong", "<r><a/></r>", "!"),
++                ("//a", "r", "<p:r xmlns:p='urn:r'><a/></p:r>", "!"),
++                ("//a", "r", "<r xmlns='urn:r'><a xmlns=''/></r>", "!yes"),
++                ("//a", "r", "<r><b><a/></b></r>", "!"),
++                ("r", "r", "<r/>", "!"),
++            ] {
++                let test = if reversed {
++                    format!("'{literal}'=name(..)")
++                } else {
++                    format!("name(..)='{literal}'")
++                };
++                let style = format!(
++                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="{selection}">!<xsl:if test="{test}">yes</xsl:if></xsl:for-each></xsl:template></xsl:stylesheet>"#
++                );
++                let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
++                let source = super::super::super::source_numbers::input(xml);
++                super::super::super::source_arithmetic::measured_controls(
++                    &compiled,
++                    &source,
++                    expected,
++                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
++                );
++                assert!(
++                    execute(
++                        &compiled,
++                        &source,
++                        "cancel",
++                        &mut InvocationControl::unbounded()
++                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
++                    )
++                    .unwrap_err()
++                    .contains("FXCT0001")
++                );
++                assert_eq!(
++                    execute(
++                        &compiled,
++                        &source,
++                        "reuse",
++                        &mut InvocationControl::unbounded()
++                    )
++                    .unwrap(),
++                    expected
++                );
++            }
++        }
++        let style = |test: &str, body: &str| {
++            format!(
++                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:template match="/"><xsl:if test="{test}">{body}</xsl:if></xsl:template></xsl:stylesheet>"#
++            )
++        };
++        for test in [
++            "name(../..)='r'",
++            "local-name(..)='r'",
++            "name(..)!='r'",
++            "name(parent::*)='r'",
++            "name(..)='p:r'",
++            "name(..)=''",
++            "'r'=name(..)",
++        ] {
++            assert_eq!(
++                selected(&[(PRINCIPAL, &style(test, "yes"))])
++                    .unwrap_err()
++                    .category,
++                FailureCategory::Unsupported,
++                "{test}"
++            );
++        }
++        let failure = selected(&[(
++            PRINCIPAL,
++            &style(
++                "name(..)='impossible'",
++                r#"<xsl:value-of select="$missing"/>"#,
++            ),
++        )])
++        .unwrap_err();
++        assert_eq!(failure.category, FailureCategory::Invalid);
++        assert!(format!("{failure:?}").contains("XPST0008"));
++    }
++}

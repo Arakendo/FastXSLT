@@ -8,11 +8,18 @@ pub(super) use attribute_predicates::{
 mod selection_predicates;
 pub(super) use selection_predicates::{
     child_descendant_indexed_iteration, child_descendant_or_attribute, child_name_prefix,
-    descendant_child_count_filter, descendant_name_length, named_descendant_union,
+    descendant_child_count_filter, descendant_child_presence, descendant_name_length,
+    descendant_parent_attribute, grandparent_child_first, named_child_attribute_path,
+    named_descendant_union, qualified_child_step, simple_axis_iteration,
 };
 use selection_predicates::{
-    child_kind_count, child_negated_descendant_or_attribute, root_descendant_indexed_value,
+    child_kind_count, child_negated_descendant_or_attribute, following_text_count,
+    last_child_name_count, named_ancestor_attribute, named_ancestor_union_count,
+    qualified_preceding_text_count, root_descendant_indexed_value,
 };
+mod string_composition;
+use string_composition::root_filtered_concat;
+pub(super) use string_composition::source_literal_string_function;
 mod literal_arithmetic;
 use literal_arithmetic::{
     attribute_integer_subtraction, child_integer_addition, child_product_integer_difference,
@@ -59,39 +66,6 @@ pub(super) fn source_string(expression: &str) -> bool {
                         !integer.is_empty() && integer.bytes().all(|byte| byte.is_ascii_digit())
                     }
             })
-}
-
-pub(super) fn source_literal_string_function(expression: &str) -> bool {
-    if expression.len() > 4096 {
-        return false;
-    }
-    let Some(body) = [
-        "contains(",
-        "starts-with(",
-        "substring-before(",
-        "substring-after(",
-    ]
-    .iter()
-    .find_map(|prefix| {
-        expression
-            .trim()
-            .strip_prefix(prefix)
-            .and_then(|body| body.strip_suffix(')'))
-    }) else {
-        return false;
-    };
-    let Some(arguments) = crate::xpath::static_string_experiment::split_arguments(body, 2) else {
-        return false;
-    };
-    let [path, operand] = arguments.as_slice() else {
-        return false;
-    };
-    ((source_string_operand(path)
-        || path.trim() == "." && expression.trim().starts_with("contains("))
-        && xpath_string_literal(operand).is_some())
-        || expression.trim().starts_with("contains(")
-            && path.trim().split('/').all(is_ascii_ncname)
-            && operand.trim().split('/').all(is_ascii_ncname)
 }
 
 fn source_string_operand(path: &str) -> bool {
@@ -161,7 +135,8 @@ pub(super) fn normalize_space(expression: &str) -> bool {
 }
 
 pub(super) fn concatenation(expression: &str) -> bool {
-    quoted_arguments(expression, "concat", 2, 4096).is_some()
+    root_filtered_concat(expression)
+        || quoted_arguments(expression, "concat", 2, 4096).is_some()
         || expression.len() <= 4096
             && expression
                 .trim()
@@ -616,6 +591,9 @@ pub(super) fn child_attribute_name(expression: &str) -> bool {
 pub(super) fn source_count(expression: &str) -> bool {
     named_child_count(expression)
         || following_sibling_text_count(expression)
+        || following_text_count(expression)
+        || qualified_preceding_text_count(expression)
+        || named_ancestor_union_count(expression)
         || expression
             .strip_prefix("count(")
             .and_then(|s| s.strip_suffix(')'))
@@ -627,6 +605,7 @@ pub(super) fn source_count(expression: &str) -> bool {
         || named_attribute_negation_count(expression)
         || root_descendant_count(expression)
         || child_kind_count(expression)
+        || last_child_name_count(expression)
         || child_attribute_count(expression)
         || indexed_child_count(expression)
         || rooted_middle_last_count(expression)
@@ -1006,6 +985,8 @@ pub(super) fn child_selection_value(expression: &str) -> bool {
         || child_descendant_string_comparison(expression)
         || child_negated_descendant_or_attribute(expression)
         || root_descendant_indexed_value(expression)
+        || (expression.len() <= 4096 && expression.strip_prefix("//").is_some_and(is_ascii_ncname))
+        || descendant_child_presence(expression)
         || child_following_numeric_comparison(expression)
         || child_sibling_descendant_equality(expression)
         || child_numeric_string_equality(expression)
@@ -1018,6 +999,7 @@ pub(super) fn child_selection_value(expression: &str) -> bool {
         || ancestor_self_union_attribute_last(expression)
         || axis_attribute_last(expression)
         || ancestor_attribute_first(expression)
+        || named_ancestor_attribute(expression)
         || ancestor_position_text(expression)
         || missing_attribute_last(expression)
         || child_position(expression)
@@ -1214,7 +1196,13 @@ fn child_product_divisions(expression: &str) -> bool {
 }
 
 pub(super) fn bounded_path_name(expression: &str) -> bool {
-    if matches!(expression, "name(preceding::*[last()])" | "name(..)") {
+    if matches!(
+        expression,
+        "name(preceding::*[last()])"
+            | "name(..)"
+            | "name(preceding-sibling::*[last()])"
+            | "name(following-sibling::*[last()])"
+    ) {
         return true;
     }
     if expression.len() > 4096 {

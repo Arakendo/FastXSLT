@@ -96,7 +96,7 @@ fn selected_child_iteration_keeps_other_selections_and_sorting_guarded() {
         r#"<xsl:for-each select="$v"/>"#,
         r#"<xsl:for-each select="1 to 3"/>"#,
         r#"<xsl:for-each select="r/a" default-mode="m"/>"#,
-        r#"<xsl:for-each select="r/a"><xsl:sort select="."/></xsl:for-each>"#,
+        r#"<xsl:for-each select="r/a"><xsl:sort select="@p:v" data-type="text"/></xsl:for-each>"#,
     ] {
         let style = document("urn:iteration-guard", format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="2.0"><xsl:template match="/">{iteration}</xsl:template></xsl:stylesheet>"#).as_bytes());
         assert!(compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).is_err());

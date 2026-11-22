@@ -5295,16 +5295,18 @@ fn node_name_path_equals(
     let (source, context) = required_source_context(inputs, context)?;
     let nodes = evaluate_location_path_controlled(source, context, path, control)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    Ok(nodes.into_iter().any(|node| {
-        source.name(node).is_some_and(|name| {
-            name.namespace.is_none()
-                && match comparison {
-                    StringComparison::Codepoint => name.local == local,
-                    StringComparison::HtmlAsciiCaseInsensitive => {
-                        name.local.eq_ignore_ascii_case(local)
-                    }
+    // The compiler supplies an NCName literal. name(path) uses the first node
+    // in document order, and an unprefixed name may have a default namespace.
+    // Keep full charged selection; do not turn this string comparison into an
+    // existential node-set comparison or allocate a temporary QName string.
+    Ok(nodes.first().is_some_and(|node| {
+        source.prefix(*node).is_none()
+            && source.name(*node).is_some_and(|name| match comparison {
+                StringComparison::Codepoint => name.local == local,
+                StringComparison::HtmlAsciiCaseInsensitive => {
+                    name.local.eq_ignore_ascii_case(local)
                 }
-        })
+            })
     }))
 }
 

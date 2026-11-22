@@ -2404,11 +2404,22 @@ pub(super) fn compile_xslt10_binary_numeric(
     expression: &str,
     location: &SourceLocation,
 ) -> Option<crate::xpath::binary_numeric_experiment::BinaryNumericExpression> {
-    let static_context = ValueStaticContext::for_element(document, element);
-    if static_context.compatibility != ValueCompatibilityMode::Xslt10 {
+    compile_binary_numeric_with_compatibility(
+        expression,
+        location,
+        ValueStaticContext::for_element(document, element).compatibility,
+    )
+}
+
+pub(super) fn compile_binary_numeric_with_compatibility(
+    expression: &str,
+    location: &SourceLocation,
+    compatibility: ValueCompatibilityMode,
+) -> Option<crate::xpath::binary_numeric_experiment::BinaryNumericExpression> {
+    if compatibility != ValueCompatibilityMode::Xslt10 {
         return None;
     }
-    match compile_binary_numeric_path(expression, location, static_context)? {
+    match compile_binary_numeric_path(expression, location, ValueStaticContext { compatibility })? {
         ValueExpression::BinaryNumeric(expression) => Some(*expression),
         _ => None,
     }

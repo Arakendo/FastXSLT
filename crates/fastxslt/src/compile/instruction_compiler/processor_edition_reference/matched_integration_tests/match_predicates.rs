@@ -94,7 +94,7 @@ fn selected_match_predicates_do_not_admit_other_pattern_families() {
         "*[@val &gt; 1]",
         "a[position() &gt; 1]",
         "processing-instruction('pi')",
-        "@val",
+        "@val|text()",
         "//a/b",
     ] {
         let Err(StrictPreprocessingFailure::Compile(error)) = compile(

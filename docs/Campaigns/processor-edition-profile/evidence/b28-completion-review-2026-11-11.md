@@ -1,6 +1,6 @@
 # B28 completion review
 
-Date: 2026-11-11. **30/30 bounded breadth slices complete; awaiting maintainer review.**
+Date: 2026-11-11. **30/30 bounded breadth slices complete; accepted for continuation on 2026-11-11.**
 Authority: [live register](../breadth-workflow.md),
 [ADR-0026](../../../ADR/ADR-0026-evidence-gated-profile-promotion-and-frontier-progress.md).
 R0 remains9/9; no default, public API, supported-profile promotion or conformance claim.
@@ -71,4 +71,4 @@ variables, dispatch, output, sorting and numbering, while smaller value/count
 families remain independently testable. Prefer concrete reusable low-risk
 integration; do not widen construction, ownership or policy to follow a large
 count. The selected profile remains incomplete and separate from the ordinary
-baseline. **Stop here pending maintainer disposition.** Changes remain uncommitted.
+baseline. Maintainer subsequently accepted continuation; work committed as `34b9d44b`. B29 is separately scoped in the live register.

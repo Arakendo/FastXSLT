@@ -691,7 +691,7 @@ fn selected_b15_qualified_attribute() {
         assert_eq!(failure.category, FailureCategory::Invalid);
         assert!(format!("{failure:?}").contains("XPST0081"));
     }
-    excluded(&["@p:*", "@*:id", "r/@p:id", "./@p:id", "@p:id[1]", "p:r"]);
+    excluded(&["@p:*", "@*:id", "r/@p:id", "./@p:id", "@p:id[1]", "p:r/a"]);
 }
 
 #[path = "source_string_tests/predicate_tests.rs"]

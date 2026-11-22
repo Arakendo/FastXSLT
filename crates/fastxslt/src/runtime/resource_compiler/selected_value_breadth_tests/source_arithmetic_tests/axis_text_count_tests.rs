@@ -282,3 +282,436 @@ fn selected_b28_rooted_self_node_parent_count() {
         }
     }
 }
+
+#[test]
+fn selected_b29_following_text_count() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let xml = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r">!<xsl:value-of select="count(a/following::text())"/>;<xsl:value-of select="count(missing/following::text())"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+            for (input, expected) in [
+                (
+                    "<r>before<a>excluded</a>one<a/>two<b>nested</b>three<!--c--><?p d?></r>",
+                    "!4;0",
+                ),
+                (
+                    "<r><a/> <b/> </r>",
+                    if strip.is_empty() { "!2;0" } else { "!0;0" },
+                ),
+                ("<r xmlns:p='urn:p'><p:a/>ignored</r>", "!0;0"),
+                ("<r><a><b>nested</b></a></r>", "!0;0"),
+            ] {
+                let source = super::super::source_numbers::input(input);
+                measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        for expression in [
+            "count(r/a/following::text())",
+            "count(*/following::text())",
+            "count(p:a/following::text())",
+            "count(a/following::node())",
+            "count(a/following::text()[1])",
+            "count(//following::text()[parent::a][1])",
+        ] {
+            assert_eq!(
+                selected_child_program(version, expression)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_rooted_following_text_parent_count() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let xml = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/focus">!<xsl:value-of select="count(//following::text()[parent::a])"/>;<xsl:value-of select="count(//following::text()[parent::missing])"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+            for (input, expected) in [
+                (
+                    "<r><focus/><a>zero<x/>one<b>nested</b>two</a><a>three</a></r>",
+                    "!4;0",
+                ),
+                ("<r><a>before<x/>after</a><focus/></r>", "!1;0"),
+                (
+                    "<r><focus/><a> <b/> </a></r>",
+                    if strip.is_empty() { "!2;0" } else { "!0;0" },
+                ),
+                (
+                    "<r xmlns:p='urn:p'><focus/><p:a>ignored</p:a><a xmlns='urn:d'>ignored</a></r>",
+                    "!0;0",
+                ),
+                ("<r><focus/><a id='x'/></r>", "!0;0"),
+            ] {
+                let source = super::super::source_numbers::input(input);
+                measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        for expression in [
+            "count(following::text()[parent::a])",
+            "count(//following::text()[parent::*])",
+            "count(//following::text()[parent::p:a])",
+            "count(//following::text()[parent::a][1])",
+            "count(//following::node()[parent::a])",
+        ] {
+            assert_eq!(
+                selected_child_program(version, expression)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_qualified_preceding_text_count() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for prefix in ["p", "alias"] {
+                let xml = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:{prefix}="urn:p" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/">!<xsl:value-of select="count(r/{prefix}:a/preceding::text())"/>;<xsl:value-of select="count(r/{prefix}:missing/preceding::text())"/></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                for (input, expected) in [
+                    (
+                        "<r xmlns:q='urn:p'>before<b>nested</b><q:a>own</q:a>between<q:a>last</q:a>after</r>",
+                        "!4;0",
+                    ),
+                    (
+                        "<r xmlns:q='urn:p'> <b/> <q:a/> </r>",
+                        if strip.is_empty() { "!2;0" } else { "!0;0" },
+                    ),
+                    ("<r xmlns:p='urn:other'>text<p:a/><a/></r>", "!0;0"),
+                    (
+                        "<r xmlns='urn:default' xmlns:q='urn:p'>text<q:a/></r>",
+                        "!0;0",
+                    ),
+                    ("<r xmlns:q='urn:p'><q:a>own</q:a></r>", "!0;0"),
+                ] {
+                    let source = super::super::source_numbers::input(input);
+                    measured_controls(
+                        &compiled,
+                        &source,
+                        expected,
+                        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                    );
+                    assert!(
+                        execute(
+                            &compiled,
+                            &source,
+                            "cancel",
+                            &mut InvocationControl::unbounded()
+                                .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                        )
+                        .unwrap_err()
+                        .contains("FXCT0001")
+                    );
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            &source,
+                            "reuse",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                }
+            }
+        }
+        let failure =
+            selected_child_program(version, "count(r/unbound:a/preceding::text())").unwrap_err();
+        assert_eq!(failure.category, FailureCategory::Invalid);
+        assert!(format!("{failure:?}").contains("XPST0081"));
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+        for expression in [
+            "count(r/a/preceding::text())",
+            "count(/r/p:a/preceding::text())",
+            "count(r/p:a/preceding::node())",
+            "count(r/p:a/preceding::text()[1])",
+            "count(r/p:a/following::text())",
+        ] {
+            assert_eq!(
+                selected_child_program(version, expression)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_qualified_preceding_sibling_text_count() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for prefix in ["p", "alias"] {
+                let xml = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:{prefix}="urn:p" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/">!<xsl:value-of select="count(r/{prefix}:a/preceding-sibling::text())"/>;<xsl:value-of select="count(r/{prefix}:missing/preceding-sibling::text())"/></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                for (input, expected) in [
+                    (
+                        "<r xmlns:q='urn:p'>before<b>nested</b><q:a>own</q:a>between<q:a>last</q:a>after</r>",
+                        "!2;0",
+                    ),
+                    (
+                        "<r xmlns:q='urn:p'> <b/> <q:a/> </r>",
+                        if strip.is_empty() { "!2;0" } else { "!0;0" },
+                    ),
+                    ("<r xmlns:p='urn:other'>text<p:a/><a/></r>", "!0;0"),
+                    (
+                        "<r xmlns='urn:default' xmlns:q='urn:p'>text<q:a/></r>",
+                        "!0;0",
+                    ),
+                    ("<r xmlns:q='urn:p'><q:a>own</q:a></r>", "!0;0"),
+                ] {
+                    let source = super::super::source_numbers::input(input);
+                    measured_controls(
+                        &compiled,
+                        &source,
+                        expected,
+                        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                    );
+                    assert!(
+                        execute(
+                            &compiled,
+                            &source,
+                            "cancel",
+                            &mut InvocationControl::unbounded()
+                                .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                        )
+                        .unwrap_err()
+                        .contains("FXCT0001")
+                    );
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            &source,
+                            "reuse",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                }
+            }
+        }
+        let failure =
+            selected_child_program(version, "count(r/unbound:a/preceding-sibling::text())")
+                .unwrap_err();
+        assert_eq!(failure.category, FailureCategory::Invalid);
+        assert!(format!("{failure:?}").contains("XPST0081"));
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+        for expression in [
+            "count(r/a/preceding-sibling::text())",
+            "count(/r/p:a/preceding-sibling::text())",
+            "count(r/p:a/preceding-sibling::node())",
+            "count(r/p:a/preceding-sibling::text()[1])",
+            "count(r/p:a/following::text())",
+        ] {
+            assert_eq!(
+                selected_child_program(version, expression)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_named_ancestor_union_count() {
+    let source = super::super::source_numbers::input(
+        "<r xmlns:p='urn:p'> <a><p:a><a><b><leaf/></b></a></p:a></a> </r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (expression, expected) in [
+                ("count(ancestor::a | ancestor::b)", "!3"),
+                ("count(ancestor::a|ancestor::a)", "!2"),
+                ("count(ancestor::leaf|ancestor::missing)", "!0"),
+                (
+                    "count(ancestor::a|ancestor::b|ancestor::a|ancestor::b|ancestor::r|ancestor::r|ancestor::a|ancestor::b)",
+                    "!4",
+                ),
+            ] {
+                let style = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="//leaf">!<xsl:value-of select="{expression}"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+                measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        for expression in [
+            "count(ancestor::*|ancestor::a)",
+            "count(ancestor::p:a|ancestor::b)",
+            "count(ancestor::a[1]|ancestor::b)",
+            "count(ancestor::a|self::b)",
+            "count(ancestor::a|ancestor::b|ancestor::a|ancestor::b|ancestor::a|ancestor::b|ancestor::a|ancestor::b|ancestor::a)",
+        ] {
+            assert_eq!(
+                selected_child_program(version, expression)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_last_child_name_count() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r">!<xsl:value-of select="count(a/*[last()][name()='z'])"/>;<xsl:value-of select="count(a/*[last()][name()='p:z'])"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            for (xml, expected) in [
+                ("<r><a><x/><z/> <!--c-->text</a><a><z/></a></r>", "!2;0"),
+                ("<r><a><z/><x/></a><a/><a>text</a></r>", "!0;0"),
+                ("<r><a><z/><x/></a><a><x/><z/></a></r>", "!1;0"),
+                (
+                    "<r xmlns:p='urn:p'><a><p:z/></a><p:a><z/></p:a></r>",
+                    "!0;1",
+                ),
+                ("<r><a><z xmlns='urn:z'/></a></r>", "!1;0"),
+                ("<r/>", "!0;0"),
+            ] {
+                let input = super::super::source_numbers::input(xml);
+                measured_controls(
+                    &compiled,
+                    &input,
+                    expected,
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        for expression in [
+            "count(a/*[name()='z'][last()])",
+            "count(a/*[1][name()='z'])",
+            "count(p:a/*[last()][name()='z'])",
+            "count(a/*[last()][local-name()='z'])",
+            "count(a/b/*[last()][name()='z'])",
+            "count(a/*[last()][name()='z'][1])",
+        ] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}

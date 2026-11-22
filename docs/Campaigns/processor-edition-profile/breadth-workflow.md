@@ -4659,3 +4659,1736 @@ was explicitly authorized and closed; its rejected candidate is not a slice.
 dispositions, controls and recommendation. No further slice authorized in B28.
 Stop for maintainer review under the approved thirty-slice interval. Changes
 remain uncommitted; no new default/public/profile-promotion/conformance claim.
+
+## Live B29 register — 2026-11-11
+
+Maintainer instruction to commit and continue accepts B28 and authorizes another
+bounded30-slice batch. B28 committed as34b9d44b with preceding B27 work. Start:
+selected1180/3173, ordinary2504/3173. R0 remains9/9. Existing scope and early-stop
+rules apply; no new architecture, authority, public/default/promotion decision.
+Count persists across sessions and commits. Status0/30; no provisional blockers.
+
+### B29 S1 declared — 2026-11-11 — 0/30 complete
+
+Fresh B28-S30 ranking identifies Whitespaces91437–91440 at
+count(html/following::text()). Admit count(name/following::text()) with one
+unqualified origin name and4096-byte bound, value role only. Reuse shared following
+axis and count; no parser/runtime expansion. Exclude multiple origin steps,
+wildcard/prefixed names, predicates, other node kinds and rooted parent-filter
+query (the fixtures' next guard). Pin descendant exclusion, following subtree
+text inclusion, multiple-origin deduplication, empty sets, namespace distinctions,
+views, versions1/2/3, budgets/cancellation/reuse. Stop after full gates, dual3173
+replay and WASM. Keep eligibility in the existing private selection module.
+
+### B29 S1 complete — 2026-11-11 — 1/30
+
+Selected1180 unchanged; Whitespaces91437–91440 advance to rooted following-text
+parent-filter counts. No other trace/counter change; ordinary2504 byte-identical.
+Focused365/1; workspace2693/105. Full gates, dual3173 replay, WASM and491 source
+identities pass. Named-origin following-count blocker closed; no exact credit.
+[Selected](evidence/b29-s1-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s1-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s1-run-identity-2026-11-11.json).
+
+### B29 S2 declared — 2026-11-11 — 1/30 complete
+
+Fresh S1 ranking confirms the same four cases at
+count(//following::text()[parent::html]). Admit this exact family with one
+unqualified parent name and4096-byte bound, value role only. Existing shared
+following traversal, named-parent predicate and deduplication retain ownership.
+Exclude relative variants, wildcard/prefixed parent names, node() selection,
+extra predicates and other roles. Pin root origin under nested focus, first text
+without a preceding node versus later text, following subtree inclusion,
+multi-origin deduplication, direct-parent filtering, namespaces, views,
+versions1/2/3, exact/one-less limits, cancellation and reuse. No parser/runtime
+expansion. Stop after full gates, dual3173 replay and WASM.
+
+### B29 S2 complete — 2026-11-11 — 2/30
+
+Selected1180->1184 (+4): Whitespaces91437–91440 exact. Initialized1233->1237,
+success1219->1223, initialization failures1937->1933. No other trace/counter
+change; ordinary2504 byte-identical. Focused366/1 ignored; workspace2694/105
+ignored. Full gates, dual3173 replay, WASM and491 source identities pass.
+S1's excluded rooted query is now positively covered by S2; its negative check
+uses an additional predicate that remains excluded. No runtime/parser changes.
+[Selected](evidence/b29-s2-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s2-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s2-run-identity-2026-11-11.json),
+[progress](evidence/b29-progress-2026-11-11.md).
+
+B29 status2/30 complete;28 slices remain authorized. No unexplained regression
+or provisional blocker. No S3 declared; re-rank unchanged refusals first. All
+processes finished. B27/B28 committed as34b9d44b; subsequent B29 work uncommitted.
+No routine approval needed; retain all early-stop and authority boundaries.
+
+### B29 S3 declared — 2026-11-11 — 2/30 complete
+
+Fresh S2 ranking identifies Whitespaces91441–91444 at
+count(html/my:element/preceding::text()). Admit only count(name/prefix:name/
+preceding::text()), two named origin steps, expression bound4096, value role.
+Shared static namespace resolution and XPath traversal/count remain authoritative.
+Exclude wildcard names, extra/rooted steps, predicates, sibling axis and other
+roles. Pin prefix aliases and rebinding, unprefixed/default namespace distinctions,
+undeclared-prefix failure, preceding subtrees and ancestor/self exclusion,
+multi-origin deduplication, views, versions1/2/3, budgets/cancellation/reuse.
+No parser/runtime/authority change intended. Stop after full gates, dual3173
+replay and WASM; any unsupported shared seam requires reassessment.
+
+### B29 S3 complete — 2026-11-11 — 3/30
+
+Selected1184->1186 (+2): Whitespaces91441/91442 exact. All four cases execute;
+91443/91444 have unusable references and remain uncredited (exclusions11->13).
+Initialized1237->1241; success1223->1227; initialization failures1933->1929.
+No other trace/counter change; ordinary2504 byte-identical. Focused367/1;
+workspace2695/105. Full gates, dual3173 replay, WASM and491 identities pass.
+[Selected](evidence/b29-s3-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s3-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s3-run-identity-2026-11-11.json).
+
+### B29 S4 declared — 2026-11-11 — 3/30 complete
+
+Fresh S3 ranking identifies Whitespaces91445–91448 at the sibling variant,
+count(name/prefix:name/preceding-sibling::text()). Admit only that sibling
+alternative under S3's bounded two-step namespace-aware value-count grammar.
+Reuse shared sibling traversal and count. Exclude other axes, predicates,
+rooted/extra origin steps and other roles. Pin direct sibling text versus text
+inside earlier subtrees, multi-origin deduplication, namespaces/aliases and
+undeclared-prefix diagnostics, views, versions1/2/3, limits/cancellation/reuse.
+Stop after full gates, dual3173 replay and WASM; no runtime/parser expansion.
+
+### B29 S4 complete — 2026-11-11 — 4/30
+
+Selected1186->1190 (+4): Whitespaces91445–91448 exact. Initialized1241->1245,
+success1227->1231, initialization failures1929->1925. No other trace/counter
+change; ordinary2504 byte-identical. Focused368/1 ignored; workspace2696/105
+ignored. Full gates, dual3173 replay, WASM and491 source identities pass.
+S3's excluded sibling form is now positively covered by S4; a following-axis
+negative control replaces it. No parser/runtime change or widened ownership.
+[Selected](evidence/b29-s4-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s4-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s4-run-identity-2026-11-11.json),
+[progress](evidence/b29-progress-2026-11-11.md).
+
+B29 status4/30;26 slices remain authorized. Total1180->1190 (+10); ordinary2504
+unchanged. S3/S4 add6 exact and2 additional successful but unusable-reference
+cases, uncredited. No unexplained regression or provisional blocker. No S5
+declared; re-rank first. All processes finished; B29 work remains uncommitted.
+
+### B29 S5 declared — 2026-11-11 — 4/30 complete
+
+Fresh S4 ranking identifies Lotus namespace21 at em:foo iteration. Admit exactly
+one prefix:local child step in selected for-each (two ASCII NCNames,4096-byte
+bound). Shared static namespace resolution and ordinary source-node traversal
+retain ownership. Exclude qualified multi-step/rooted paths, wildcard QNames,
+predicates, axes and other roles; namespace nodes remain guarded. Pin URI-based
+matching despite different source prefixes, differing/rebound bindings, default
+namespace distinctions, undeclared-prefix diagnostics/provenance, child-only
+order/focus/restoration, views, versions1/2/3, exact/one-less limits, cancellation
+and reuse. Stop after full gates, dual3173 replay and WASM. No parser/runtime or
+public/authority changes intended; unexpected missing support returns for review.
+
+### B29 S5 complete — 2026-11-11 — 5/30
+
+Selected1190->1191 (+1): namespace21 exact. Initialized1245->1246;
+success1231->1232; initialization failures1925->1924. No other trace/counter
+change; ordinary2504 byte-identical. Focused369/1; workspace2697/105. Full gates,
+dual3173 replay, WASM and491 source identities pass.
+[Selected](evidence/b29-s5-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s5-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s5-run-identity-2026-11-11.json).
+
+### B29 S6 declared — 2026-11-11 — 5/30 complete
+
+Fresh S5 ranking confirms Import91048/91116 at value-of my:title. Admit one
+prefix:local child step in selected legacy value expressions, under S5's4096-byte
+lexical bound. Reuse shared static resolution and legacy first-node conversion.
+Rename the pure eligibility helper qualified_child_step to reflect its two roles;
+no evaluator/representation change. Exclude qualified multi-step/rooted paths,
+wildcards/predicates/axes and other roles. Pin prefix URI matching/rebinding,
+empty/multiple matches and first-node descendant string value, undeclared-prefix
+Invalid diagnostics/provenance, views, versions1/2/3, budgets/cancellation/reuse.
+Stop after full gates, dual3173 replay and WASM; no parser/runtime expansion.
+
+### B29 S6 complete — 2026-11-11 — 6/30
+
+Selected1191->1193 (+2): Import91048/91116 exact. Initialized1246->1248;
+success1232->1234; initialization failures1924->1922. No other trace/counter
+change; ordinary2504 byte-identical. Focused370/1; workspace2698/105. Full gates,
+dual3173 replay, WASM and491 source identities pass. Existing p:r refusal now
+checks p:r/a, retaining a multi-step guard; S6 owns positive one-step coverage.
+[Selected](evidence/b29-s6-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s6-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s6-run-identity-2026-11-11.json),
+[progress](evidence/b29-progress-2026-11-11.md).
+
+B29 status6/30;24 slices remain authorized. Total1180->1193 (+13); ordinary2504
+unchanged. S5/S6 add3 exact cases without parser/runtime/ownership changes.
+No unexplained regression or provisional blocker. No S7 declared; re-rank first.
+All processes finished; B29 changes remain uncommitted. No routine approval needed.
+
+### B29 S7 declared — 2026-11-11 — 6/30 complete
+
+Fresh S6 ranking identifies Lotus position80 at count of ancestor::section |
+ancestor::simplesect | ancestor::articleinfo. Admit count of2–8 union branches,
+each ancestor::unqualified-name, expression bound4096, value role only. Reuse
+shared axis evaluation/union deduplication/count. Exclude wildcards/prefixes,
+other axes, predicates, grouping, additional steps and other roles. Later indexed
+iteration and attribute construction remain guarded. Pin repeated alternatives,
+nested repeated ancestor names, ancestor versus self, namespace exclusions,
+empty sets, views, versions1/2/3, exact/one-less limits, cancellation and reuse.
+Stop after full gates, dual3173 replay and WASM; no parser/runtime expansion.
+
+### B29 S7 complete — 2026-11-11 — 7/30
+
+Selected1193 unchanged; position80 advances from count to grouped indexed ancestor
+iteration at659..763. No other trace/counter change; ordinary2504 byte-identical.
+Focused371/1; workspace2699/105. Full gates, dual3173 replay, WASM and491 identities
+pass. Named union-count blocker closed; no exact credit claimed.
+[Selected](evidence/b29-s7-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s7-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s7-run-identity-2026-11-11.json).
+
+### B29 S8 declared — 2026-11-11 — 7/30 complete
+
+Fresh S7 ranking retains string57 at contains(concat(.,literal),concat(literals)).
+Admit only that form: left concat has exactly context-node . then one string
+literal; right concat has2–8 string literals; total expression<=4096. Value role
+only. No general recursive strings, variables, other functions, other argument
+order or role. Reuse shared string conversion/concatenation/contains semantics.
+Move the existing source-literal string-function eligibility into a private
+string_composition module before extending it; shared source-string operand
+recognition stays with its current owner. Pin Unicode, embedded commas, empty
+strings, descendant string value, views, versions1/2/3, budgets/cancellation/reuse.
+Stop after full gates, dual3173 replay and WASM; no runtime/parser expansion.
+
+### B29 S8 complete — 2026-11-11 — 8/30
+
+Selected1193->1194 (+1): string57 exact. Initialized1248->1249;
+success1234->1235; initialization failures1922->1921. No other trace/counter
+change; ordinary2504 byte-identical. Focused372/1; workspace2700/105. Full gates,
+dual3173 replay, WASM and492 source identities pass. New private composition
+module54 lines; admission parent1947 lines. Coupling remains lexical eligibility
+and the existing source operand helper, with no runtime state or new authority.
+Preflight corrected Clippy doc backticks and reapplied repository newline style;
+no semantic failures. Existing string-function tests remain in the focused suite.
+[Selected](evidence/b29-s8-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s8-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s8-run-identity-2026-11-11.json),
+[progress](evidence/b29-progress-2026-11-11.md).
+
+B29 status8/30;22 slices remain authorized. Total1180->1194 (+14), ordinary2504
+unchanged. S7 closed the named ancestor count blocker without exact credit; S8
+adds1 exact. No unexplained regression or provisional blocker. No S9 declared;
+re-rank first. All processes finished; B29 changes remain uncommitted.
+
+### B29 S9 declared — 2026-11-11 — 8/30 complete
+
+Fresh S8 ranking identifies Lotus string105 at concat(/*, /*[@attr='whatsup']).
+Admit exactly two concat arguments: one /* and one /*[@name=string-literal],
+either order, unqualified attribute name and4096-byte bound. Shared rooted path,
+attribute equality and legacy string conversion remain authoritative. Exclude
+other paths, wildcard/prefixed attributes, nonliteral comparison, extra arguments
+or predicates and other roles. Pin matching/missing/empty/mismatched attributes,
+namespace distinctions, root origin under nested focus, descendant string value,
+views, versions1/2/3, exact/one-less limits, cancellation and reuse. Stop after
+full gates, dual3173 replay and WASM; no parser/runtime expansion.
+
+### B29 S9 complete — 2026-11-11 — 9/30
+
+Selected1194->1195 (+1): string105 exact. Initialized1249->1250;
+success1235->1236; initialization failures1921->1920. No other trace/counter
+change; ordinary2504 byte-identical. Focused373/1; workspace2701/105. Full gates,
+dual3173 replay, WASM and492 source identities pass.
+[Selected](evidence/b29-s9-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s9-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s9-run-identity-2026-11-11.json).
+
+### B29 S10 declared — 2026-11-11 — 9/30 complete
+
+Fresh S9 ranking retains position85 at ancestor::foo[1]/@att1. Admit exactly
+ancestor::name[1]/@name (unqualified names,4096-byte bound), value role only.
+Existing shared reverse-axis position and ordinary attribute selection own
+semantics. Exclude grouping, other indices, wildcard/prefixed names, extra steps
+and other roles; later grouped variants remain guarded. Pin nearest matching
+ancestor rather than first document-order ancestor, ancestor-not-self, missing
+attribute on nearest owner (no fallback to farther owner), namespace distinctions,
+views, versions1/2/3, limits/cancellation/reuse. Stop after full gates, dual3173
+replay and WASM; unexpected shared behavior requires reassessment.
+
+### B29 S10 complete — 2026-11-11 — 10/30
+
+Selected1195 unchanged; position85 advances from ancestor::foo[1]/@att1 to
+its grouped ancestor expression. No other trace/counter change; ordinary2504
+byte-identical. Focused374/1; workspace2702/105. Full gates, dual3173 replay,
+WASM and492 source identities pass. No unexplained regression or provisional
+blocker. This slice closes the named ungrouped reverse-axis blocker without
+claiming the later grouped forms or an exact-case gain.
+[Selected](evidence/b29-s10-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s10-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s10-run-identity-2026-11-11.json),
+[progress](evidence/b29-progress-2026-11-11.md).
+
+B29 status10/30;20 slices remain authorized. Total1180->1195 (+15), ordinary2504
+unchanged. No S11 declared; re-rank unchanged refusals before continuing.
+All processes finished; B29 changes remain uncommitted.
+
+### B29 S11 declared — 2026-11-11 — 10/30 complete
+
+Fresh S10 ranking confirms position85 at grouped ancestor selection. Admit the
+four bounded value forms (ancestor::name[1])/@name, (ancestor::name)[1]/@name,
+((ancestor::name))[1]/@name and (((ancestor::name)[1])/@name), with unqualified
+names and4096-byte cap. Preserve shared reverse-axis versus grouped document-order
+position semantics; grouping must not be erased as cosmetic. Exclude other
+indices, arbitrary nesting, extra steps/predicates, prefixed/wildcard names and
+other roles. Pin inner/outer owner differences, absent attributes without fallback,
+self exclusion, namespaces, views, versions1/2/3, limits/cancellation/reuse.
+Stop after focused controls, full gates, dual3173 replay and WASM. No shared
+parser/runtime expansion; unexpected semantics require review.
+
+### B29 S11 complete — 2026-11-11 — 11/30
+
+Selected1195->1196 (+1): position85 exact. Initialized1250->1251;
+success1236->1237; initialization failures1920->1919. No other trace/counter
+movement; ordinary2504 byte-identical. Focused375/1; workspace2703/105.
+Full gates, dual3173 replay and WASM pass. Grouped versus reverse-axis position
+uses the unchanged shared evaluator. No regression or provisional blocker.
+[Selected](evidence/b29-s11-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s11-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s11-run-identity-2026-11-11.json).
+
+### B29 S12 declared — 2026-11-11 — 11/30 complete
+
+Fresh S11 ranking retains position82 at count(alpha/*[last()][name()='z']).
+Admit count(name/*[last()][name()=literal]) only, unqualified parent name,
+string literal<=128 bytes and whole expression<=4096 bytes. Value role only.
+Shared per-parent child selection, predicate sequencing, name semantics and
+count remain authoritative. Exclude reversed/additional predicates, other
+indices/functions, extra path steps and other roles. Pin multiple parents,
+empty children, last child mismatches despite an earlier match, namespace names,
+text/comment siblings, views, versions1/2/3, exact/one-less controls, cancellation
+and reuse. Stop after focused tests, full gates, dual3173 replay and WASM.
+
+### B29 S12 complete — 2026-11-11 — 12/30
+
+Selected1196->1197 (+1): position82 exact. Initialized1251->1252;
+success1237->1238; initialization failures1919->1918. No other trace/counter
+movement; ordinary2504 byte-identical. Focused376/1; workspace2704/105.
+Full gates, dual3173 replay and WASM pass; no regressions or provisional blockers.
+[Selected](evidence/b29-s12-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s12-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s12-run-identity-2026-11-11.json).
+
+### B29 S13 declared — 2026-11-11 — 12/30 complete
+
+Fresh S12 ranking retains position10 at foo/a/num/@val. Admit relative paths of
+1–8 unqualified named child steps ending in one unqualified named attribute,
+4096-byte cap, iteration role only. Existing source attribute-node iteration
+already supports //name/@name; reuse the same shared selection and focus model.
+Exclude rooted/descendant paths, predicates, wildcard/prefixed names, variables,
+sorting and construction. The fixture's later sort remains a separate guard.
+Pin order, position/size, attribute name/value, missing attributes, namespaces,
+focus restoration, views, versions1/2/3, limits/cancellation/reuse. Stop after
+full gates, dual3173 replay and WASM. No ownership or shared runtime change.
+
+### B29 S13 complete — 2026-11-11 — 13/30
+
+Selected1197 unchanged; position10 advances from foo/a/num/@val to its sort
+instruction. No other trace/counter movement; ordinary2504 byte-identical.
+Focused377/1; workspace2705/105. Full gates, dual3173 replay, WASM and492 source
+identities pass. No unexplained regression or provisional blocker.
+Preflight replaced B19's obsolete c/@x refusal with positive controlled execution
+(including existing parent/following consumers), retaining c/@x[1] as excluded.
+Clippy's iteration-function size trigger moved the new pure eligibility helper
+to the existing private selection module; no evaluator or ownership change.
+[Selected](evidence/b29-s13-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s13-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s13-run-identity-2026-11-11.json),
+[progress](evidence/b29-progress-2026-11-11.md).
+
+B29 status13/30;17 slices remain authorized. Total1180->1197 (+17), ordinary2504
+unchanged. No S14 declared. Fresh ranking is available; sorting is not implicitly
+approved as the next slice. All processes finished; changes remain uncommitted.
+
+### B29 S14 declared — 2026-11-11 — 13/30 complete
+
+Fresh S13 ranking identifies select69 at attribute::*. Admit exactly that explicit
+axis in iteration, using existing shared attribute-node selection/focus. Exclude
+namespace nodes, predicates, path suffixes, other roles, sorting and attribute
+construction. Pin empty-valued and namespaced attributes, namespace declaration
+exclusion, empty selection, position/size, parent navigation and focus restoration,
+views, versions1/2/3, limits/cancellation/reuse. Attribute order is the existing
+private order, not a new standards guarantee. Stop after focused tests, full
+gates, dual3173 replay and WASM; the later sort stays separately guarded.
+
+### B29 S14 complete — 2026-11-11 — 14/30
+
+Selected1197 unchanged; select69 advances from attribute::* to sorting. No other
+trace/counter movement; ordinary2504 byte-identical. Focused378/1;
+workspace2706/105. Full gates, dual3173 replay and WASM pass. Initial test
+compilation required the existing controlled-execution import; no semantic defect.
+[Selected](evidence/b29-s14-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s14-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s14-run-identity-2026-11-11.json).
+
+### B29 S15 declared — 2026-11-11 — 14/30 complete
+
+Fresh S14 ranking retains position41 at ../../a/b[1]. Admit exactly two parent
+steps, two unqualified named child steps and terminal [1] in iteration,4096-byte
+cap. Use selected legacy shared path parsing regardless of local version.
+Exclude other parent depths/indices, grouping, additional predicates/steps,
+namespace-qualified/wildcard names, sorting and other roles. Pin first matching
+child per parent rather than one global first, document order and position/size,
+empty/missing parents, namespaces, focus restoration, views, versions1/2/3,
+limits/cancellation/reuse. Stop after full gates, dual3173 replay and WASM.
+
+### B29 S15 complete — 2026-11-11 — 15/30
+
+Selected1197 unchanged; position41 advances from ../../a/b[1] to its compound
+positional xsl:if test. No other trace/counter movement; ordinary2504 byte-identical.
+Focused379/1; workspace2707/105. Full gates, dual3173 replay, WASM and492 source
+identities pass. S14/S15 each closes a named unchanged-case blocker despite no
+exact gain; neither widens automatically into the next guarded instruction.
+No unexplained regression or provisional blocker.
+[Selected](evidence/b29-s15-selected-report-2026-11-11.txt),
+[ordinary](evidence/b29-s15-baseline-report-2026-11-11.txt),
+[identity](evidence/b29-s15-run-identity-2026-11-11.json),
+[progress](evidence/b29-progress-2026-11-11.md).
+
+B29 status15/30;15 slices remain authorized. Total1180->1197 (+17), ordinary2504
+unchanged. No S16 declared. Fresh ranking records position41's positional
+condition separately from sorting. All processes finished; changes uncommitted.
+
+### B29 S16 declared — 2026-11-12 — 15/30 complete
+
+Current S15 replay places position41 at position() >= 2 and position() <= 6.
+Admit conditional leaves comparing position() with a u32 unsigned literal using
+<, <=, > or >=, either operand order;4096-byte expression cap. Existing bounded
+Boolean composition and shared lowering remain authoritative. Exclude last()
+ordered comparisons, arithmetic, variables, negative/decimal operands and value
+or selection roles. Pin inclusive/exclusive boundaries, operand reversal,
+compound and/or/not, nested focus/restoration, false-branch static diagnostics,
+versions1/2/3, limits/cancellation/reuse. Stop after focused tests, full gates,
+dual3173 replay and WASM; no parser/runtime expansion.
+
+### B29 S16 complete — 2026-11-12 — 16/30
+
+Selected1197->1198 (+1): position41 exact. Initialized1252->1253;
+success1238->1239; initialization failures1918->1917. No other trace/counter
+movement; ordinary2504 byte-identical. Full gates, dual3173 replay and WASM pass.
+[Selected](evidence/b29-s16-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s16-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s16-run-identity-2026-11-12.json).
+
+### B29 S17 declared — 2026-11-12 — 16/30 complete
+
+Fresh S16 conditional ranking retains conditional17 at foo < 2. Admit conditional
+leaf unqualified-child-name < u32 literal only,4096-byte cap. Shared legacy
+node-set numeric comparison and existing Boolean/choose execution remain owners.
+Exclude other comparison operators/operand orders, attributes, qualified names,
+paths, arithmetic and other roles. Pin existential comparison across children,
+empty/NaN/nonnumeric values, descendant text conversion, namespaces, first matching
+when only, versions1/2/3, exact/one-less budgets, cancellation/reuse and static
+failure in an unexecuted branch. Stop after full gates, dual3173 replay and WASM.
+
+### B29 S17 complete — 2026-11-12 — 17/30
+
+Selected1198->1199 (+1): conditional17 exact. Initialized1253->1254;
+success1239->1240; initialization failures1917->1916. No other trace/counter
+movement; ordinary2504 byte-identical. Focused381/1; workspace2709/105.
+S16 verification totals were380/1 focused and2708/105 workspace.
+Full gates, dual3173 replay, WASM and492 current source identities pass.
+No unexplained regression or provisional blocker. Both slices use shared
+Boolean compilation and execution; no new evaluator or public/default change.
+[Selected](evidence/b29-s17-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s17-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s17-run-identity-2026-11-12.json),
+[progress](evidence/b29-progress-2026-11-11.md).
+
+B29 status17/30;13 slices remain authorized. Total1180->1199 (+19), ordinary2504
+unchanged. No S18 declared; re-rank unchanged cases before further breadth.
+All processes finished; changes remain uncommitted.
+
+### B29 S18 declared — 2026-11-12 — 17/30 complete
+
+Fresh S17 conditional ranking retains conditional18 at 2+2 = 4. Admit conditional
+leaf u32 + u32 = u32 only,4096-byte cap, through shared Boolean compilation.
+Exclude other arithmetic/operators, negative/decimal literals, source/variable
+operands and other roles. Pin true/false equality, maximum-u32 operands, existing
+Boolean composition, nested conditionals, versions1/2/3, limits/cancellation/reuse
+and static failure in unexecuted content. Stop after full gates, dual3173 replay
+and WASM; later name(..) equality stays separately guarded. ADR-0004 review:
+the1216-line descendant test file now mixes selection and conditional tests;
+extract the two recent conditional tests into a private sibling module before
+adding this test. Preserve helper access and unchanged reference semantics.
+
+### B29 S18 complete — 2026-11-12 — 18/30
+
+Selected1199 unchanged; conditional18 advances from literal-sum equality to
+name(..)='letters'. No other trace/counter movement; ordinary2504 byte-identical.
+Full gates, dual3173 replay and WASM pass. Updated obsolete B14 refusal2+2=4 to
+excluded three-term sum; new positive/control coverage replaces it. Test-module
+path corrected during preflight. Descendant tests1216->1061 lines; cohesive
+conditional sibling232 lines. Helpers and evaluator ownership unchanged.
+[Selected](evidence/b29-s18-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s18-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s18-run-identity-2026-11-12.json).
+
+### B29 S19 declared — 2026-11-12 — 18/30 complete
+
+Fresh S18 ranking places conditional18 at name(..)='letters'. Admit name(..)
+equality with a string literal in either operand order, conditional role only,
+through existing source-string conditional/shared Boolean compilation. Exclude
+other axes, name arguments/functions, inequality and other roles. Pin lexical
+prefix spelling versus namespace URI, default namespace names, document parent
+empty name, nested focus, true/false/empty literal comparisons, versions1/2/3,
+limits/cancellation/reuse and static errors in unexecuted branches. Stop after
+full gates, dual3173 replay and WASM. No navigation or ownership changes.
+
+S19 preflight narrowing: shared Boolean lowering supports unqualified name
+literal on the right only. The broader probe returned Unsupported, not an
+incorrect result. Keep only name(..)=NCName-literal; prefixed/empty literals and
+operand reversal remain explicitly unsupported. Test prefix absence versus
+source namespace identity and document-parent false behavior for nonempty names.
+No shared compiler expansion is authorized or performed.
+
+### B29 S19 withdrawn / C01 stop — 2026-11-12 — 18/30 complete
+
+Narrowed S19 exposed incorrect shared name(..) equality for a default-namespaced
+unprefixed parent. Candidate withdrawn; no S19 completion/corpus credit.
+[Correctness stop and reproducer](evidence/b29-c01-parent-name-correctness-stop-2026-11-12.md).
+All493 source/script/catalog hashes restored exactly to verified S18.
+S18 focused382/1; workspace2710/105; full gates, dual3173 replay and WASM pass.
+Selected1199 and ordinary2504 unchanged. B29 is stopped18/30 under the early
+correctness-review rule;12 slices remain in the authorized interval but no
+further breadth proceeds through C01. Request bounded shared correctness repair
+review, not routine slice approval. Changes uncommitted; all processes finished.
+
+### B29 C01 repair authorized — 2026-11-12 — 18/30 complete
+
+Maintainer instructed continuation after the explicit repair recommendation.
+Repair shared name(path)=NCName equality: lexical prefix absence, not namespace
+URI absence; only the first selected node supplies the name. Keep existing
+compiler/admission boundaries, full charged path selection and no new retained
+allocation. Pin default namespaces, prefixed nodes, first-node-only behavior,
+empty/document parents, attribute names, views and controls. Replay both profiles
+before retrying S19; unexpected regressions stop. This is blocker repair, not
+an additional semantic breadth slice or authority/public/default change.
+
+### B29 C01 repaired — 2026-11-12 — 18/30 complete
+
+Shared repair passes focused controls, full repository gates, dual3173 replay
+and WASM. Selected1199 and ordinary2504 reports unchanged; no trace/disposition
+movement. First-node lexical name comparison keeps full charged path selection
+and adds no retained allocation. C01 closed; proceed with narrowed S19 only.
+[Selected](evidence/b29-c01-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-c01-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-c01-run-identity-2026-11-12.json).
+
+### B29 S19 resumed — 2026-11-12 — 18/30 complete
+
+Retain the narrowed scope: name(..)=right-hand NCName literal in conditions.
+Prefixed/empty literals, reversed operands, other axes/functions and roles remain
+guarded. Reuse the repaired shared Boolean helper. Prove selected versions1/2/3,
+default namespaces, prefixed parents, document parents, controls and static
+failure behavior; then full gates, dual3173 replay and WASM. Count S19 once only
+when these gates pass; withdrawn candidate remains historical evidence.
+
+### B29 S19 complete / C01 closed — 2026-11-12 — 19/30
+
+Selected1199->1200 (+1): conditional18 exact. Initialized1254->1255;
+success1240->1241; initialization failures1916->1915. No other trace/counter
+movement; ordinary2504 byte-identical. Focused384/1; workspace2712/105.
+Full gates, dual3173 replay, WASM and493 source identities pass. C01 shared repair
+was independently verified before this slice:383/1 focused,2711/105 workspace,
+no corpus movement. No unexplained regression or provisional blocker remains.
+[Closure](evidence/b29-c01-parent-name-correctness-stop-2026-11-12.md),
+[selected](evidence/b29-s19-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s19-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s19-run-identity-2026-11-12.json).
+
+B29 active19/30;11 slices remain authorized. Total1180->1200 (+20), ordinary2504
+unchanged. S19 counted once; C01 repair does not inflate the slice count.
+No S20 declared; re-rank before continuation. All processes finished; uncommitted.
+
+### B29 S20 declared — 2026-11-12 — 19/30 complete
+
+Fresh S19 conditional ranking identifies conditional21/22 at 9 mod 3 = 0.
+Admit literal u32 mod u32 = u32 conditional leaves only,4096-byte cap, alongside
+already admitted literal addition equality. Shared numeric/Boolean lowering owns
+remainder and zero-divisor behavior. Exclude negative/decimal operands, other
+operators, variables, source operands and other roles. Pin nonzero remainders,
+zero dividend/divisor, maximum-u32, nested if within when/otherwise, composition,
+versions1/2/3, limits/cancellation/reuse and unexecuted-body static failures.
+Stop after full gates, dual3173 replay and WASM; unexpected shared behavior stops.
+
+S20 preflight narrowing: nonzero literal divisors execute correctly; modulo by
+zero remains unsupported in the shared constant-comparison path. Require positive
+u32 divisors for new modulo admission. Zero-divisor forms stay explicitly
+Unsupported, with negative tests; do not expand shared NaN handling for this slice.
+
+### B29 S20 complete — 2026-11-12 — 20/30
+
+Selected1200->1202 (+2): conditional21/22 exact. Initialized1255->1257;
+success1241->1243; initialization failures1915->1913. No other trace/counter
+movement; ordinary2504 byte-identical. Full gates, dual3173 replay and WASM pass.
+Positive literal divisor only; zero remains Unsupported, not a claimed NaN result.
+[Selected](evidence/b29-s20-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s20-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s20-run-identity-2026-11-12.json).
+
+### B29 S21 declared — 2026-11-12 — 20/30 complete
+
+Fresh S20 ranking retains conditional19 at name(following-sibling::*[1])='d'.
+Admit equality between name(PATH) and right-hand NCName literal where PATH is
+following-sibling::*[1], ../following-sibling::*[1], or
+../../following-sibling::*[1]. Conditional role only; reuse C01-repaired shared
+name comparison and existing path evaluator. Exclude other depths/indices/axes,
+reversed operands, prefixed/empty literals, arithmetic and other roles. Pin first
+element sibling rather than later match, text/comment exclusion, default versus
+prefixed namespace names, empty sets, ancestor-relative navigation, focus
+restoration, versions1/2/3, controls and static-error timing. Stop after full
+gates, dual3173 replay and WASM; no compiler/runtime generalization.
+
+### B29 S21 complete — 2026-11-12 — 21/30
+
+Selected1202->1203 (+1): conditional19 exact. Initialized1257->1258;
+success1243->1244; initialization failures1913->1912. No other trace/counter
+movement; ordinary2504 byte-identical. S20 focused385/1, workspace2713/105;
+S21 focused386/1, workspace2714/105. Full gates, dual3173 replay, WASM and493
+source identities pass. No unexplained regression or provisional blocker.
+[Selected](evidence/b29-s21-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s21-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s21-run-identity-2026-11-12.json),
+[progress](evidence/b29-progress-2026-11-11.md).
+
+B29 active21/30;9 slices remain authorized. Total1180->1203 (+23), ordinary2504
+unchanged. No S22 declared; re-rank unchanged refusals before further breadth.
+All processes finished; changes remain uncommitted.
+
+### B29 S22 declared — 2026-11-12 — 21/30 complete
+
+Unchanged conditional23 refuses `(round(3.7) > 3)`. Admit conditional
+round(nonnegative decimal literal) > unsigned u32 literal through the existing
+shared constant comparator. Bound the argument to a u32 integer part and at most
+six fractional digits. Exclude negative/source/variable/nested operands, other
+functions/operators and other expression roles. Pin half ties, below/above ties,
+false outcomes, versions1/2/3, static branch errors, result budgets and cancellation.
+No new evaluator or arithmetic semantics. Stop at focused tests, full gates,
+both conserved3173 replays and WASM; reassess the frontier afterward.
+
+### B29 S22 complete — 2026-11-12 — 22/30
+
+Selected1203->1204 (+1): conditional23 exact. Initialized1258->1259,
+success1244->1245, initialization failures1912->1911. No other trace/counter
+movement; ordinary2504 byte-identical. Focused387/1, workspace2715/105;
+full gates, dual3173 replay, WASM and493 source identities pass.
+[Selected](evidence/b29-s22-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s22-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s22-run-identity-2026-11-12.json).
+
+### B29 S23 declared — 2026-11-12 — 22/30 complete
+
+Fresh S22 ranking: copy42 first refuses iteration doc//a3[../@pick='yes'].
+Admit named-child//named-descendant iteration with one parent named-attribute
+string-literal equality predicate (4096-byte expression ceiling). Existing shared
+path predicate owns navigation/comparison. Exclude sorting (the next visible
+blocker), copying changes, construction, namespace-qualified names, inequality,
+reversed operands, deeper parents and additional predicates. Pin parent versus
+self/grandparent, missing attributes, exact string comparison, namespace behavior,
+document order, effective whitespace views, focus restoration and controls.
+Stop at full gates, both replays and WASM; a sorting refusal is a valid outcome.
+
+### B29 S23 complete — 2026-11-12 — 23/30
+
+Selected1204 unchanged; copy42 advances from iteration refusal to xsl:sort.
+No counter movement, no added/removed refusals, no unexplained regression.
+Ordinary2504 byte-identical. Focused388/1, workspace2716/105; full gates,
+both conserved3173 replays, WASM and493 source identities pass.
+[Selected](evidence/b29-s23-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s23-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s23-run-identity-2026-11-12.json).
+
+B29 active23/30;7 slices remain authorized. Total1180->1204 (+24), ordinary2504
+unchanged. No S24 declared; re-rank unchanged refusals before further breadth.
+No provisional blocker. All processes finished; changes remain uncommitted.
+
+### B29 S24 declared — 2026-11-12 — 23/30 complete
+
+Fresh S23 ranking identifies Miscellaneous83996 at iteration .//@*.
+Admit exactly this relative descendant-or-self attribute iteration through the
+shared path evaluator. Exclude predicates, rooted variants, namespace-node
+selection, new copying/construction and ownership changes. Pin document/element/
+attribute focus, inclusion of starting element attributes, descendant attributes,
+namespace exclusion, value/name/parent, positions, empty sets, whitespace views,
+budgets, cancellation/reuse and versions1/2/3. Stop after focused tests, full
+gates, both3173 replays and WASM. Same-element attribute order is private behavior,
+not an additional standard ordering guarantee.
+
+S24 validation found Clippy function-size pressure. Under ADR-0004, fixed-selector
+eligibility moved to private simple_axis_iteration; no selector or execution
+semantics changed beyond declared .//@*. Full gates restarted after extraction.
+
+### B29 S24 complete — 2026-11-12 — 24/30
+
+Selected1204->1205 (+1): Microsoft Miscellaneous83996 exact.
+Initialized1259->1260, success1245->1246, initialization failures1911->1910.
+No other movement; ordinary2504 byte-identical. Focused389/1, workspace2717/105;
+full gates, dual3173 replay, WASM and493 source identities pass.
+[Selected](evidence/b29-s24-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s24-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s24-run-identity-2026-11-12.json).
+
+### B29 S25 declared — 2026-11-12 — 24/30 complete
+
+Fresh S24 replay retains NamedTemplates84046 at //*[@*]. Admit exactly that
+rooted element iteration with any-attribute existence through shared XPath.
+Exclude named/compound/additional predicates, relative forms, construction,
+namespace-node selection and template changes. Pin root anchoring under nested
+focus, empty-valued and qualified attributes, namespace declarations excluded,
+multiple attributes yielding one element, default-namespace elements, order,
+position/last, effective whitespace views, controls and versions1/2/3.
+Stop after full gates, dual3173 replay and WASM; no adjacent grammar widening.
+
+### B29 S25 complete — 2026-11-12 — 25/30
+
+Selected1205 unchanged; NamedTemplates84046 advances from //*[@*] to @*
+iteration in its named template. No other trace/counter movement; ordinary2504
+byte-identical. Focused390/1, workspace2718/105; full gates, dual3173 replay,
+WASM and493 source identities pass.
+[Selected](evidence/b29-s25-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s25-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s25-run-identity-2026-11-12.json).
+
+### B29 S26 declared — 2026-11-12 — 25/30 complete
+
+S25 unchanged NamedTemplates84046 now refuses @* iteration. Admit exactly this
+abbreviation of already-admitted attribute::* using shared navigation; exclude
+predicates, named/namespace axes, construction/copying, ownership and sorting.
+Differentially test both spellings on document, element, attribute and text focus;
+empty/default/prefixed namespaces, values, parent navigation, same-element
+private order, positions, whitespace views, controls and versions1/2/3.
+Stop after full gates, both conserved replays and WASM; do not widen further.
+
+S26 focused suite found two historical iteration guards expecting @* refusal.
+Replace those obsolete exclusions with still-excluded @*[1]; positive alias
+parity is now pinned by S26. Other-role @* refusals remain unchanged.
+
+### B29 S26 complete — 2026-11-12 — 26/30
+
+Selected1205->1206 (+1): NamedTemplates84046 exact. Initialized1260->1261,
+success1246->1247, initialization failures1910->1909. No other trace/counter
+movement; ordinary2504 byte-identical. Focused391/1, workspace2719/105;
+full gates, dual3173 replay, WASM and493 source identities pass.
+[Selected](evidence/b29-s26-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s26-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s26-run-identity-2026-11-12.json).
+
+B29 active26/30;4 slices remain authorized. Total1180->1206 (+26), ordinary2504
+unchanged. No S27 declared; re-rank unchanged refusals before further breadth.
+No provisional blocker. All processes finished; changes remain uncommitted.
+
+### B29 S27 declared — 2026-11-12 — 26/30 complete
+
+Fresh S26 ranking: Microsoft Elements89281 refuses //item[photo]. Admit rooted
+named-descendant iteration with one direct named-child existence predicate;
+ASCII NCNames, <=4096-byte expression. Reuse shared path selection. Exclude
+qualified names, wildcard/compound/deeper predicates, relative forms, copying,
+construction and ownership changes. Pin empty-valued child existence, direct
+versus deeper child, namespaces, root anchoring, nested matches/deduplication,
+positions/order, whitespace views, versions1/2/3 and controls. Stop after focused
+and full gates, both3173 replays and WASM.
+
+### B29 S27 complete — 2026-11-12 — 27/30
+
+Selected1206->1207 (+1): Elements89281 exact. Initialized1261->1262,
+success1247->1248, initialization failures1909->1908. No other movement;
+ordinary2504 byte-identical. Focused392/1, workspace2720/105; full gates,
+dual3173 replay, WASM and493 source identities pass.
+[Selected](evidence/b29-s27-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s27-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s27-run-identity-2026-11-12.json).
+
+### B29 S28 declared — 2026-11-12 — 27/30 complete
+
+Fresh S27 ranking retains Completeness84359 at //Author/text(). Admit rooted
+named-descendant/direct-text-child iteration; ASCII NCName and <=4096 bytes.
+Shared path evaluator owns navigation. Exclude descendant text, other node kinds,
+predicates, qualified names, copying changes, construction and ownership.
+Pin direct text versus nested text, comment/PI splitting, root anchoring under
+nested focus, parent/name/value, namespace exclusion, empty sets, positions/order,
+whitespace views, budgets/cancellation/reuse and versions1/2/3. Stop after full
+gates, both3173 replays and WASM; do not widen copy semantics for this case.
+
+### B29 S28 complete — 2026-11-12 — 28/30
+
+Selected1207 unchanged; Completeness84359 advances to xsl:copy refusal.
+No other trace/counter movement; ordinary2504 byte-identical. Focused393/1,
+workspace2721/105; full gates, dual3173 replay, WASM and493 identities pass.
+[Selected](evidence/b29-s28-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s28-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s28-run-identity-2026-11-12.json).
+
+### B29 S29 declared — 2026-11-12 — 28/30 complete
+
+Fresh S28 ranking: Elements89713 refuses value-of //item[photo]. Reuse the S27
+bounded selector guard for the existing selected first-node value lowering.
+Same selector grammar/exclusions, no new conversion or iteration semantics.
+Pin first matching node only, descendant string content, empty first match versus
+later nonempty match, no match, namespaces, root anchoring, whitespace views,
+versions1/2/3, budgets and cancellation/reuse. Exclude count/sum/Boolean roles,
+new copying/construction/ownership and predicate widening. Stop after focused
+and full gates, both3173 replays and WASM.
+
+### B29 S29 complete — 2026-11-12 — 29/30
+
+Selected1207->1208 (+1): Elements89713 exact. Initialized1262->1263,
+success1248->1249, initialization failures1908->1907. No other movement;
+ordinary2504 byte-identical. Focused394/1, workspace2722/105; full gates,
+dual3173 replay, WASM and493 source identities pass.
+[Selected](evidence/b29-s29-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s29-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s29-run-identity-2026-11-12.json).
+
+### B29 S30 declared — 2026-11-12 — 29/30 complete
+
+Fresh S29 ranking retains AVTs77575 at //book[@style='textbook']. Admit rooted
+named-descendant iteration with existing child_attribute_equality grammar after
+removing //, capped4096 bytes. No new predicate semantics. Exclude inequality,
+qualified names, compound/additional predicates, relative variants, AVT changes,
+construction/copying/ownership and other expression roles. Pin empty versus
+missing attributes, namespaces, exact comparison, root anchoring, nested matches,
+positions/order, views, versions1/2/3 and controls. Stop after full gates,
+dual3173 replay and WASM, then return at30/30 for maintainer review.
+
+### B29 S30 complete — 2026-11-12 — 30/30
+
+Selected1208 unchanged; AVTs77575 advances to literal-result AVT firstName={*}.
+No other trace/counter movement; ordinary2504 byte-identical. Focused395/1,
+workspace2723/105; full gates, dual3173 replay, WASM and493 identities pass.
+[Selected](evidence/b29-s30-selected-report-2026-11-12.txt),
+[ordinary](evidence/b29-s30-baseline-report-2026-11-12.txt),
+[identity](evidence/b29-s30-run-identity-2026-11-12.json).
+
+### B29 completion30/30 — maintainer review required
+
+Selected1180->1208 (+28); ordinary2504 unchanged across30 byte-identical reports.
+Initialized1233->1263, successful1219->1249, initialization failures1937->1907.
+Expected-error credits122, execution failures14 and mismatches5 unchanged;
+unusable-reference exclusions11->13 remain uncredited. C01 closed; no unresolved
+provisional blocker or unexplained regression. S29 focused394/1, workspace2722/105;
+S30 focused395/1, workspace2723/105. All required gates and WASM pass.
+No B30 declared or authorized. Stop breadth pending maintainer review under the
+approved thirty-slice interval. All processes finished; changes uncommitted.
+[Completion review](evidence/b29-completion-review-2026-11-12.md).
+
+## Live B30 register — 2026-11-12
+
+Maintainer accepted continuation after B29 via "continue on, work autonomously
+for a while". B29 accepted; B30 authorized for up to30 semantic slices, with all
+early-stop rules retained. Baselines selected1208/3173, ordinary2504/3173.
+No default/public/promotion change. B29 changes remain uncommitted.
+
+### B30 S1 declared — 2026-11-12 — 0/30 complete
+
+Fresh final-B29 ranking has108 xsl:sort first refusals. Concrete unchanged
+Lotus sort01 needs one numeric context-node key in for-each. Admit exactly one
+leading sort with data-type="number", select absent or ".", order absent,
+"ascending" or "descending". Exclude text/language/case/collation, AVTs, multiple
+keys, child/attribute/variable/key expressions and apply-templates sorting.
+Preflight selected eligibility, then shared compile_sort_keys with an explicit
+legacy-conversion input; ordinary wrapper retains its local-version selection.
+Shared sequence compilation excludes only returned sort nodes. No second sort
+compiler/runtime. Pin stable ties/NaNs, empty and negative values, direction,
+post-sort focus positions, original selection order on ties, version1/2/3,
+misplaced sort/static errors, unsupported boundaries, budgets/cancel/reuse.
+Stop after focused/full gates, dual3173 replay and WASM; stop early if accepted
+ownership or selected error timing cannot be preserved.
+
+### B30 S1 complete — 2026-11-12 — 1/30
+
+Selected1208->1222 (+14); initialized1263->1277, successful1249->1263,
+initialization failures1907->1893. Exact: Lotus sort01/09/12/13/38 and nine
+Microsoft numeric sorting cases listed in the progress record. err092 remains
+Unsupported and uncredited, advancing to a later unsupported shape. Ordinary2504
+byte-identical; focused396/1, workspace2724/105, full gates, dual3173 replay,
+WASM and495 identities pass. No unexplained regression or blocker.
+[Selected](evidence/b30-s1-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s1-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s1-run-identity-2026-11-12.json).
+
+### B30 S2 declared — 2026-11-12 — 1/30 complete
+
+Fresh S1 ranking: copy42 and sort28 refuse numeric sort keys @ordering/@size.
+Extend the single numeric-key sort only to one unqualified named attribute
+(ASCII NCName, <=4096-byte select). Reuse shared sort select compilation with
+selected legacy conversion; no added comparator/runtime. Exclude qualified,
+compound/path/variable keys, multiple keys, text/collation and all construction.
+Pin missing/empty/invalid numeric attributes, qualified attributes excluded,
+stable ties, both directions, source values untouched, sorted focus, versions1/2/3
+and controls. Update S1's now-obsolete @v refusal to a qualified attribute guard.
+Stop after full gates, both3173 replays and WASM.
+
+### B30 S2 complete — 2026-11-12 — 2/30
+
+Selected1222->1225 (+3): copy42, Microsoft Sorting77548/77559 exact.
+Initialized1277->1280, success1263->1266, initialization failures1893->1890.
+Sorting84186 advances to xsl:copy; no added refusals or other movement.
+Ordinary2504 byte-identical. Focused397/1, workspace2725/105; full gates,
+dual3173 replay, WASM and495 identities pass. No unexplained regression/blocker.
+[Selected](evidence/b30-s2-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s2-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s2-run-identity-2026-11-12.json).
+
+B30 active2/30;28 slices remain authorized. Total1208->1225 (+17), ordinary2504
+unchanged. No S3 declared; re-rank unchanged cases before selecting further
+scope. Fresh first-refusal ranking still has97 sorts, with text, compound keys,
+multiple keys and apply-templates sorting explicitly guarded. All processes
+finished; changes remain uncommitted. [Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S3 declared — 2026-11-12 — 2/30 complete
+
+Fresh S2 ranking retains position48 at numeric sort z[1]. Admit exactly one
+unqualified named child with [1] as a single numeric key, <=4096 bytes. Reuse
+shared sort-path compilation, selection and legacy numeric conversion. Exclude
+other indices, unindexed/multistep/qualified paths, multiple keys, text/collation,
+construction and other roles. Pin first child versus later children, direct
+versus deeper child, namespaces, missing/empty/invalid values, stable NaNs/ties,
+both directions, post-sort positions, versions1/2/3 and controls. Stop after
+focused/full gates, both3173 replays and WASM.
+
+### B30 S3 complete — 2026-11-12 — 3/30
+
+Selected1225->1226 (+1): position48 exact. Initialized1280->1281,
+success1266->1267, initialization failures1890->1889. No other trace/counter
+movement; ordinary2504 byte-identical. Focused398/1, workspace2726/105;
+full gates, dual3173 replay, WASM and495 identities pass.
+[Selected](evidence/b30-s3-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s3-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s3-run-identity-2026-11-12.json).
+
+### B30 S4 declared — 2026-11-12 — 3/30 complete
+
+Fresh S3 ranking retains sort21 at numeric position() sort. Admit exactly this
+zero-argument context position as the one numeric key, reusing shared SortSelect.
+Exclude last(), arithmetic, arguments, multiple keys, text and other roles.
+Pin original unsorted selection focus for key evaluation versus sorted body
+position/last, nested groups of different lengths, outer-focus restoration,
+ascending/descending, whitespace views, versions1/2/3 and controls. Stop after
+focused/full gates, both3173 replays and WASM.
+
+### B30 S4 complete — 2026-11-12 — 4/30
+
+Selected1226->1227 (+1): sort21 exact. Initialized1281->1282,
+success1267->1268, initialization failures1889->1888. No other movement;
+ordinary2504 byte-identical. Focused399/1, workspace2727/105; full gates,
+dual3173 replay, WASM and495 identities pass.
+[Selected](evidence/b30-s4-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s4-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s4-run-identity-2026-11-12.json).
+
+### B30 S5 declared — 2026-11-12 — 4/30 complete
+
+Fresh S4 ranking retains sort24 at numeric string-length(.) sort. Admit only
+that exact context-string key through shared SortSelect and charged string-value
+visitor. Exclude other arguments/zero-argument spelling, arithmetic, multiple
+keys, text/collation and other roles. Pin Unicode scalar rather than byte/UTF16
+length, combining characters, descendant text, empty keys, stable ties, effective
+whitespace views, both directions, versions1/2/3 and controls. Preserve archival
+expectations regardless of the fixture's historical comment. Stop after focused/
+full gates, dual3173 replay and WASM.
+
+### B30 S5 complete — 2026-11-12 — 5/30
+
+Selected1227->1228 (+1): sort24 exact against unchanged reference.
+Initialized1282->1283, success1268->1269, initialization failures1888->1887.
+No other trace/counter movement; ordinary2504 byte-identical. Focused400/1,
+workspace2728/105; full gates, dual3173 replay, WASM and495 identities pass.
+Decomposed test text uses an explicit Unicode escape to preserve its scalar
+sequence while satisfying Clippy; no normalization or lint suppression.
+[Selected](evidence/b30-s5-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s5-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s5-run-identity-2026-11-12.json).
+
+B30 active5/30;25 slices remain authorized. Total1208->1228 (+20), ordinary2504
+unchanged. No S6 declared. Re-rank unchanged refusals before further breadth;
+text/collation/multiple keys and apply-templates sorting remain guarded.
+No unexplained regression or provisional blocker. All processes finished;
+changes remain uncommitted. [Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S6 declared — 2026-11-12 — 5/30 complete
+
+Fresh S5 ranking retains sort25 at numeric count(following-sibling::*) sort.
+Admit exactly that one shared CountPath key. Exclude other axes/node tests,
+arguments/arithmetic, multiple keys, text/collation and other roles. Pin direct
+following element siblings only (not text/comments or descendants), cross-parent
+stable count ties, both directions, sorted focus, whitespace views, versions1/2/3
+and controls. Stop after focused/full gates, both3173 replays and WASM.
+
+### B30 S6 complete — 2026-11-12 — 6/30
+
+Selected1228->1229 (+1): sort25 exact. Initialized1283->1284,
+success1269->1270, initialization failures1887->1886. No other movement;
+ordinary2504 byte-identical. Focused401/1, workspace2729/105; full gates,
+dual3173 replay, WASM and495 identities pass.
+[Selected](evidence/b30-s6-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s6-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s6-run-identity-2026-11-12.json).
+
+### B30 S7 declared — 2026-11-12 — 6/30 complete
+
+Fresh S6 ranking retains sort02 at default xsl:sort. Admit exactly one context
+text key (select absent or '.', data-type absent or 'text'), static direction.
+Reuse existing shared legacy English/lower-first compatibility defaults selected
+by the graph's explicit legacy conversion flag; this introduces no new locale
+policy or completeness claim. Existing numeric eligibility stays unchanged.
+Exclude language/case-order/collation hints, text attribute/path/function keys,
+AVTs, multiple keys and apply-templates sorting. Pin case tie behavior, stable
+equal strings, empty/descendant strings, both directions, explicit/default parity,
+versions1/2/3, static timing and controls. Replace obsolete default-sort refusal
+with a still-excluded text-attribute key. Stop after focused/full gates, both3173
+replays and WASM; unexplained collation regressions trigger early review.
+
+### B30 S7 complete — 2026-11-12 — 7/30
+
+Selected1229->1234 (+5): Lotus position10, sort02/10/11 and Microsoft
+Sorting77529 exact. Initialized1284->1290, success1270->1276,
+initialization failures1886->1880. sort08 reaches the unchanged host-collation
+policy exclusion (not exact). err092's late sort and err096's nonempty sort now
+reach shared structural validation: expected-error credits122->124 and
+nonsemantic-uncredited304->302. Numbering24/25/26 and Sorting77544 move to later
+explicitly unsupported shapes. No previously exact regression; mismatches5 and
+execution failures14 unchanged. Ordinary2504 remains byte-identical.
+
+Focused402/1, workspace2730/105; full gates, dual3173 replay, WASM and495
+source/script/catalog identities pass. The full gate exposed one additional
+obsolete default-sort refusal; it now guards still-excluded text-attribute
+sorting, while the positive tests pin admitted context sorting. No gate or
+comparison rule was weakened.
+[Selected](evidence/b30-s7-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s7-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s7-run-identity-2026-11-12.json).
+
+B30 active7/30;23 slices remain authorized. Total1208->1234 (+26), ordinary2504
+unchanged. No S8 declared. Re-rank unchanged refusals before further breadth;
+text attribute/path/function keys, collation hints, multiple keys and
+apply-templates sorting remain guarded. No provisional blocker or unexplained
+regression. All processes finished; changes remain uncommitted.
+[Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S8 declared — 2026-11-12 — 7/30 complete
+
+Fresh S7 ranking retains position69 at text @value sorting. Admit one bounded
+unqualified named-attribute text key through shared sorting, with default or
+explicit text type and static direction. Missing/empty attributes compare as
+empty strings; namespace-qualified attributes must not supply an unqualified
+key. Pin stable ties, lexical rather than numeric ordering, both directions,
+sorted focus, versions1/2/3, budgets/cancellation/reuse and static failures.
+Exclude qualified/wildcard/path/function keys, multiple keys, collation hints,
+AVTs and apply-templates sorting. position69 has a later apply-templates sort
+and need not become exact. Replace obsolete attribute-text refusals with
+qualified-attribute refusals. Stop at full gates, both3173 replays and WASM.
+
+### B30 S8 complete — 2026-11-12 — 8/30
+
+Selected1234->1235 (+1): Microsoft Sorting77557 exact. Initialized1290->1291,
+success1276->1277, initialization failures1880->1879. Fourteen frontier traces
+advance to later explicit refusals, including position69; none regress.
+Other counters unchanged; ordinary2504 byte-identical. Focused403/1,
+workspace2731/105; full gates, both3173 replays and WASM pass.
+[Selected](evidence/b30-s8-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s8-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s8-run-identity-2026-11-12.json).
+
+### B30 S9 declared — 2026-11-12 — 8/30 complete
+
+Fresh S8 ranking retains sort04 at direct child affiliation text sorting. Admit
+one unqualified named direct-child text key through the existing shared path
+sort evaluator. Pin first matching child in document order, no later-value
+substitution, descendant string value, missing/empty keys, namespace filtering,
+stable ties, sorted focus, both directions, effective whitespace views,
+versions1/2/3 and exact/one-less/cancellation/reuse controls. Exclude compound
+paths, predicates, wildcard/qualified names, functions, multiple keys, collation
+hints and apply-templates sorting. Stop after full gates, both3173 replays and
+WASM; do not widen into the adjacent compound-path family.
+
+### B30 S9 complete — 2026-11-12 — 9/30
+
+Selected1235->1241 (+6): Lotus sort04; Microsoft Attributes81483/81546 and
+Sorting77530/81685/81686 exact. Initialized1291->1297, success1277->1283,
+initialization failures1879->1873. Sorting81687 reaches the existing missing
+xsl:value-of select diagnostic (FXST0008): expected-error credits124->125,
+nonsemantic-uncredited302->301. Five other traces advance to later explicit
+refusals (BVT083, Sorting77560/81691/81692/81693). No previously exact regression;
+ordinary2504 byte-identical. Focused404/1, workspace2732/105; full gates,
+both3173 replays, WASM and495 captured identities pass.
+[Selected](evidence/b30-s9-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s9-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s9-run-identity-2026-11-12.json).
+
+B30 active9/30;21 slices remain authorized. Total1208->1241 (+33), ordinary2504
+unchanged. No S10 declared. Re-rank unchanged failures before the next slice;
+compound text keys, qualified names, collation hints, multiple keys and
+apply-templates sorting remain guarded. No provisional blocker or unexplained
+regression. All processes finished; changes remain uncommitted.
+[Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S10 declared — 2026-11-12 — 9/30 complete
+
+Fresh S9 ranking retains sort03/05/06/07 at compound named-child text sort
+keys. Admit slash-separated unqualified child names within the existing4096-byte
+eligibility bound. Reuse shared LocationPath selection and first-node string
+conversion. Pin document-order first match across branches, empty/missing keys,
+descendant string value, namespace filtering, stable ties, both directions,
+versions1/2/3, effective views and budget/cancellation/reuse controls.
+Exclude predicates, wildcards, qualified names, descendant/absolute paths,
+attribute-ending paths, functions, multiple keys, collation hints and
+apply-templates sorting. Replace obsolete compound-child negative tests with
+predicate-bearing paths. Stop after full gates, both3173 replays and WASM.
+
+### B30 S10 disposition — 2026-11-12 — candidate withdrawn
+
+Full candidate replay is identical to S9 for both profiles, including every
+frontier trace. Inspection shows sort03/05/06/07 are apply-templates sorts,
+not for-each sorts. Ranking the failing child without its parent gave an
+incorrect consumer mapping. The candidate's focused tests pass but do not remove
+the named corpus blocker. Withdraw its production eligibility and dedicated
+synthetic test; do not retain unused breadth or widen this slice into dispatch.
+
+The candidate capture is retained as negative evidence:
+[selected](evidence/b30-s10-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s10-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s10-run-identity-2026-11-12.json).
+S10 counts as one completed no-gain investigation only after restored-state
+verification. Next ranking must include the parent instruction. This is the
+first consecutive zero-gain/no-blocker-closure slice, not an architectural issue
+or unexplained regression. No adjacent expansion authorized by this declaration.
+
+### B30 S10 restored closure — 2026-11-12 — 10/30
+
+Restored source passes focused404/1, workspace2732/105, all gates, dual3173
+replay and WASM. Both reports and every frontier trace equal S9: selected1241,
+ordinary2504. All495 captured identities match. No unused candidate widening
+remains. First consecutive no-gain/no-blocker-closure slice recorded.
+[Restored selected](evidence/b30-s10-restored-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s10-restored-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s10-restored-run-identity-2026-11-12.json).
+
+### B30 S11 declared — 2026-11-12 — 10/30 complete
+
+Rechecked select69's parent: for-each select=attribute::* contains exactly one
+name(.) sort. Admit only that exact text key through shared ContextNodeName.
+Pin attributes/elements, prefix-sensitive lexical names, stable equal names,
+both directions, sorted focus, versions1/2/3 and controls. Exclude name() and
+other arguments/functions, numeric function keys, collation hints, multiple
+keys and apply-templates sorting. Stop after full gates, both3173 replays and
+WASM; two consecutive no-gain/no-blocker-closure slices require early review.
+
+### B30 S11 complete — 2026-11-12 — 11/30
+
+Selected1241->1242 (+1): select69 exact. Initialized1297->1298,
+success1283->1284, initialization failures1873->1872. No other counters or
+frontier traces changed; ordinary2504 byte-identical. Focused405/1,
+workspace2733/105; full gates, both3173 replays, WASM and495 identities pass.
+[Selected](evidence/b30-s11-selected-report-2026-11-12.txt),
+[ordinary](evidence/b30-s11-baseline-report-2026-11-12.txt),
+[identity](evidence/b30-s11-run-identity-2026-11-12.json).
+
+B30 active11/30;19 slices remain authorized. Total1208->1242 (+34), ordinary2504
+unchanged. S10 is a completed withdrawn/no-gain investigation; S11 resets the
+consecutive no-gain counter. No S12 declared. Re-rank unchanged failures with
+parent/consumer context before the next slice. Compound text paths, qualified
+keys, other name-function spellings, collation hints, multiple keys and
+apply-templates sorting remain guarded. No provisional blocker or unexplained
+regression. All processes finished; changes remain uncommitted.
+[Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S12 declared — 2026-11-13 — 11/30 complete
+
+Fresh S11 ranking and parent inspection confirm position69's remaining sort is
+inside apply-templates. Admit one unqualified attribute text key only for the
+existing non-key-lookup apply selection surface, with default/explicit text type
+and static direction. Reuse shared dispatch, mode/focus and sort machinery;
+supply selected legacy sort lowering before artifact construction, never relabel
+baseline-lowered keys. No parameters combined with sorts in this slice. Exclude
+other key expressions, numeric keys, multiple keys, key lookup dispatch,
+collation hints, new selection shapes or argument semantics. Pin mode dispatch,
+stable ties, missing attributes, sorted position/last, caller focus restoration,
+versions1/2/3, budgets/cancellation/reuse and static timing. Stop after full gates,
+both3173 replays and WASM.
+
+### B30 S12 complete — 2026-11-13 — 12/30
+
+Selected1242->1243 (+1): position69 exact. Initialized1298->1299,
+success1284->1285, initialization failures1872->1871. Eight unsupported traces
+move from child spans to the enclosing invocation's exclusion check; categories
+and counters are unchanged (sort03/05/06/07, variable62, Sorting77541/84467,
+err002). They are not frontier advances or credits. Ordinary2504 byte-identical;
+no previously exact regression or other disposition change.
+
+Focused406/1, workspace2734/105; full gates, both3173 replays, WASM and495
+captured identities pass. Clippy's size gate required separating private sort
+eligibility and existing argument validation; no lint suppression or check
+removal. Shared invocation lowering accepts a private sort-lowering callback,
+while ordinary wrappers retain their existing lowerer. Selected sort semantics
+are chosen before artifact construction, not rewritten afterward.
+[Selected](evidence/b30-s12-selected-report-2026-11-13.txt),
+[ordinary](evidence/b30-s12-baseline-report-2026-11-13.txt),
+[identity](evidence/b30-s12-run-identity-2026-11-13.json).
+
+B30 active12/30;18 slices remain authorized. Total1208->1243 (+35), ordinary2504
+unchanged. No S13 declared; re-rank with parent context. Compound text paths,
+multiple keys, collation hints and apply-templates sorts other than the bounded
+attribute-text key remain guarded. No provisional blocker or unexplained
+regression. All processes finished; changes remain uncommitted.
+[Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S13 declared — 2026-11-13 — 12/30 complete
+
+Fresh S12 ranking and parent inspection identify sort28: default-child
+apply-templates with numeric @size key. Extend the existing one-attribute apply
+sort to explicit number type, reusing shared selected legacy numeric conversion.
+Pin default selection of mixed text/element children, missing/invalid numeric
+keys and stable NaNs, numeric ties, both directions, sorted position/last,
+versions1/2/3 and exact/one-less/cancellation/reuse controls. Exclude other
+expressions, qualified/wildcard keys, dynamic type/order, multiple keys,
+parameters with sorts, collation hints and key-lookup dispatch. Stop after
+full gates, both3173 replays and WASM.
+
+### B30 S13 complete — 2026-11-13 — 13/30
+
+Selected1243->1244 (+1): sort28 exact. Initialized1299->1300,
+success1285->1286, initialization failures1871->1870. No other counters/traces
+change; ordinary2504 byte-identical. Focused407/1, workspace2735/105; full gates,
+both3173 replays, WASM and495 identities pass.
+[Selected](evidence/b30-s13-selected-report-2026-11-13.txt),
+[ordinary](evidence/b30-s13-baseline-report-2026-11-13.txt),
+[identity](evidence/b30-s13-run-identity-2026-11-13.json).
+
+### B30 S14 declared — 2026-11-13 — 13/30 complete
+
+Fresh S13 ranking and parent inspection retain sort27 at a single default
+text sort under apply-templates. Admit one context text key (select absent or
+'.', type absent or 'text') through existing selected shared sort lowering.
+Preserve the existing sort27 host-collation exclusion; initialization is not an
+exact-output credit. Pin default/explicit parity, mixed text/element child
+selection, empty/descendant values, stable equal keys, both directions,
+versions1/2/3 and controls. Exclude numeric context keys, other expressions,
+parameters with sorts, multiple keys, collation hints and key-lookup dispatch.
+Stop after full gates, both3173 replays and WASM.
+
+### B30 S14 complete — 2026-11-13 — 14/30
+
+Selected exact1244 unchanged. sort27 now initializes and executes through the
+shared apply-templates sorter, then reaches the unchanged host-collation-policy
+exclusion: initialized1300->1301, success1286->1287, initialization
+failures1870->1869, collation exclusions1->2. Its named unsupported dispatch
+blocker is closed; no exact credit claimed and no comparator/reference edited.
+No other trace/counter changes or regressions; ordinary2504 byte-identical.
+Focused408/1, workspace2736/105; full gates, both3173 replays, WASM and495
+captured identities pass.
+[Selected](evidence/b30-s14-selected-report-2026-11-13.txt),
+[ordinary](evidence/b30-s14-baseline-report-2026-11-13.txt),
+[identity](evidence/b30-s14-run-identity-2026-11-13.json).
+
+B30 active14/30;16 slices remain authorized. Total1208->1244 (+36), ordinary2504
+unchanged. S14 gains no exact case but closes the concrete sort27 dispatch
+blocker; it is not a no-gain/no-blocker-closure slice. No S15 declared. Re-rank
+with parent context. Compound text paths, multiple keys, collation hints,
+parameters combined with sorts and other apply-sort expressions remain guarded.
+No provisional blocker or unexplained regression. All processes finished;
+changes remain uncommitted. [Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S15 declared — 2026-11-13 — 14/30 complete
+
+Fresh S14 ranking and parent inspection confirm sort23 has a single numeric
+@height*@width sort inside for-each. Admit only two unqualified attribute
+operands joined by one multiplication operator, allowing surrounding XML
+whitespace and retaining the4096-byte bound. Reuse shared binary-numeric sort
+compilation/evaluation under selected legacy policy. Pin missing/invalid and
+qualified-only attributes, signed values, stable product ties and NaNs, both
+directions, sorted focus, versions1/2/3 and resource controls. Exclude other
+operators, chained operations, variables/constants/paths, text products,
+multiple keys and this expression in apply-templates. Stop after full gates,
+both3173 replays and WASM.
+
+### B30 S15 complete — 2026-11-13 — 15/30
+
+Selected1244->1245 (+1): sort23 exact. Initialized1301->1302,
+success1287->1288, initialization failures1869->1868. No other counters/traces
+change; ordinary2504 byte-identical. Focused409/1, workspace2737/105; full gates,
+both3173 replays, WASM and495 identities pass.
+
+The initial focused probe exposed nested local-version inference in shared
+binary-numeric sort compilation: selected legacy policy reached the sort owner
+but not its numeric helper for declared versions2/3. The helper now accepts an
+explicit existing compatibility mode; its ordinary element-derived wrapper is
+retained for existing callers. Sort lowering passes its already-selected legacy
+mode before artifact construction. No second evaluator, profile relabeling or
+new policy decision. All three declared-version tests and the full ordinary
+replay pass. Other numeric-expression roles retain their existing wrappers.
+[Selected](evidence/b30-s15-selected-report-2026-11-13.txt),
+[ordinary](evidence/b30-s15-baseline-report-2026-11-13.txt),
+[identity](evidence/b30-s15-run-identity-2026-11-13.json).
+
+B30 active15/30;15 slices remain authorized. Total1208->1245 (+37), ordinary2504
+unchanged. No S16 declared. Re-rank unchanged failures with parent context.
+Only the declared two-attribute numeric multiplication was added; general
+arithmetic, multiple keys, collation hints and other dispatch expressions stay
+guarded. No provisional blocker or unexplained regression. All processes
+finished; changes remain uncommitted.
+[Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S16 declared — 2026-11-13 — 15/30 complete
+
+Fresh S15 ranking plus parent inspection confirms Microsoft Sorting77516 has
+for-each sort keys @frequency then title, both already admitted individually.
+Admit at most two for-each keys from the existing selected key grammar, using
+shared lexicographic sorting without new key expressions or evaluator behavior.
+Pin primary precedence, independent ascending/descending directions, mixed
+text/numeric keys, numeric NaNs, stable equal tuples, sorted focus, versions1/2/3
+and controls. Retain static sort-placement checks. Replace obsolete two-key
+refusals with three-key refusals. Exclude three-plus keys, new expressions,
+collation hints and multiple keys/parameters under apply-templates. Stop after
+full gates, both3173 replays and WASM.
+
+### B30 S16 complete — 2026-11-13 — 16/30
+
+Selected1245->1257 (+12): Microsoft Namespace77704 and
+Sorting77516/77563/77565/77566/81691/81692/81693/84465/84468/84469/84470 exact.
+Sorting77977 executes but reaches the unchanged host-collation exclusion.
+Initialized1302->1315, success1288->1301, initialization failures1868->1855,
+collation exclusions2->3. BVT083 and Sorting77527/77528/77535/77544 move to later
+explicit refusals. No previously exact regression; ordinary2504 byte-identical.
+Focused410/1, workspace2738/105; full gates, both3173 replays, WASM and495
+identities pass.
+[Selected](evidence/b30-s16-selected-report-2026-11-13.txt),
+[ordinary](evidence/b30-s16-baseline-report-2026-11-13.txt),
+[identity](evidence/b30-s16-run-identity-2026-11-13.json).
+
+### B30 S17 declared — 2026-11-13 — 16/30 complete
+
+Fresh S16 ranking confirms sort22 has for-each text substring(@key,2,1).
+Admit substring of one unqualified attribute with two literal unsigned integer
+bounds (positive start, nonnegative length, each fitting u32), within4096 bytes.
+Reuse shared substring compilation and scalar-character evaluation. Pin Unicode
+scalar indexing rather than UTF8/UTF16 units, missing/empty/short values,
+zero length and out-of-range start, stable equal keys, both directions,
+versions1/2/3 and controls. Exclude fractional/negative/dynamic bounds, alternate
+arguments, two-argument spelling, arithmetic/nesting, numeric substring keys
+and this expression under apply-templates. Stop after full gates, both3173
+replays and WASM.
+
+### B30 S17 complete — 2026-11-13 — 17/30
+
+Selected1257->1258 (+1): sort22 exact. Initialized1315->1316,
+success1301->1302, initialization failures1855->1854. No other counters/traces
+change; ordinary2504 byte-identical. Focused411/1, workspace2739/105; full gates,
+both3173 replays, WASM and495 identities pass.
+[Selected](evidence/b30-s17-selected-report-2026-11-13.txt),
+[ordinary](evidence/b30-s17-baseline-report-2026-11-13.txt),
+[identity](evidence/b30-s17-run-identity-2026-11-13.json).
+
+B30 active17/30;13 slices remain authorized. Total1208->1258 (+50), ordinary2504
+unchanged. No S18 declared. Re-rank unchanged failures with parent context;
+three-plus keys, other substring shapes, collation hints and additional
+apply-templates sort expressions remain guarded. No provisional blocker or
+unexplained regression. All processes finished; changes remain uncommitted.
+[Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S18 declared — 2026-11-13 — 17/30 complete
+
+Fresh S17 ranking and parent inspection confirm Sorting77560 uses for-each
+text title followed by numeric price. Admit an unqualified direct-child numeric
+key, using shared first-node string/numeric conversion (existing name[1] remains).
+Pin first versus later matching values, empty/missing/invalid and qualified-only
+children, stable NaNs/ties, both directions, versions1/2/3 and controls. Exclude
+compound paths, qualified/wildcard names, new predicates and numeric child keys
+under apply-templates. Stop after full gates, both3173 replays and WASM.
+
+### B30 S18 complete — 2026-11-13 — 18/30
+
+Selected1258->1262 (+4): Sorting77560/77561/77567/84471 exact.
+Initialized1316->1320, success1302->1306, initialization failures1854->1850.
+Sorting77568/84472 advance to later explicit refusals; no previously exact
+regression or other counter change. Ordinary2504 byte-identical. Focused412/1,
+workspace2740/105; full gates, both3173 replays, WASM and495 identities pass.
+[Selected](evidence/b30-s18-selected-report-2026-11-13.txt),
+[ordinary](evidence/b30-s18-baseline-report-2026-11-13.txt),
+[identity](evidence/b30-s18-run-identity-2026-11-13.json).
+
+### B30 S19 declared — 2026-11-13 — 18/30 complete
+
+Fresh S18 ranking and parent inspection confirm Sorting77527 has three
+for-each keys (@frequency, title, context), all individually admitted. Admit
+at most three keys from existing grammar; shared lexicographic evaluation stays
+unchanged. Pin primary/secondary/tertiary precedence, independent directions,
+text/numeric combinations, empty tertiary values, stable equal tuples, focus,
+versions1/2/3 and controls. Replace obsolete three-key refusals with four-key
+refusals. Exclude four-plus keys, new expressions/collations and multiple keys
+under apply-templates. Stop after full gates, both3173 replays and WASM.
+
+### B30 S19 complete — 2026-11-13 — 19/30
+
+Selected1262->1267 (+5): Sorting77527/77528/77535/77568/84472 exact.
+Initialized1320->1325, success1306->1311, initialization failures1850->1845.
+Sorting77544 advances to a later explicit refusal; no previously exact regression
+or other counter change. Ordinary2504 byte-identical. Focused413/1,
+workspace2741/105; full gates, both3173 replays, WASM and495 identities pass.
+[Selected](evidence/b30-s19-selected-report-2026-11-13.txt),
+[ordinary](evidence/b30-s19-baseline-report-2026-11-13.txt),
+[identity](evidence/b30-s19-run-identity-2026-11-13.json).
+
+B30 active19/30;11 slices remain authorized. Total1208->1267 (+59), ordinary2504
+unchanged. No S20 declared. Re-rank unchanged failures with parent context;
+four-plus keys, compound text paths, collation hints and additional dispatch
+expressions remain guarded. No provisional blocker or unexplained regression.
+All processes finished; changes remain uncommitted.
+[Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S20 declared — 2026-11-13 — 19/30 complete
+
+Fresh S19 ranking and parent inspection confirm Sorting77544 uses four for-each
+keys: context, @x, @y, @z with mixed directions. Admit at most four keys from
+the already bounded key grammar using the existing shared lexicographic sorter.
+Pin fourth-key precedence only after three equal keys, independent directions,
+stable equal tuples, versions1/2/3 and resource controls. Replace obsolete
+four-key refusals with five-key refusals. Exclude five-plus keys, new expressions,
+collation hints and multi-key apply-templates. Stop after full gates, both3173
+replays and WASM; do not infer an unbounded key profile from this fixture.
+
+### B30 S20 complete — 2026-11-13 — 20/30
+
+Selected1267->1268 (+1): Sorting77544 exact. Initialized1325->1326,
+success1311->1312, initialization failures1845->1844. No other counters/traces
+change; ordinary2504 byte-identical. Focused414/1, workspace2742/105; full gates,
+both3173 replays, WASM and495 identities pass.
+[Selected](evidence/b30-s20-selected-report-2026-11-13.txt),
+[ordinary](evidence/b30-s20-baseline-report-2026-11-13.txt),
+[identity](evidence/b30-s20-run-identity-2026-11-13.json).
+
+### B30 S21 declared — 2026-11-13 — 20/30 complete
+
+Fresh S20 ranking confirms sort14 is a for-each text sort with literal
+en-US language hint. Shared compilation already maps en-US and selected legacy
+absence of lang to the same English ordering. Admit only that literal hint on
+for-each text keys, preserving the current lower-first default and unchanged
+comparators. No new locale algorithm, host collation policy or completeness
+claim. Pin default/explicit parity, case ordering, stable equal strings, empty
+values, directions, versions1/2/3 and controls. Exclude other language tags,
+dynamic hints, case-order attributes, numeric hinted keys and apply-templates
+hints. Stop after full gates, both3173 replays and WASM; existing historical
+collation exclusions stay unchanged.
+
+### B30 S21 complete — 2026-11-13 — 21/30
+
+Selected1268->1269 (+1): sort14 exact. Initialized1326->1327,
+success1312->1313, initialization failures1844->1843. No other counters/traces
+change; historical collation exclusions unchanged. Ordinary2504 byte-identical.
+Focused415/1, workspace2743/105; full gates, both3173 replays, WASM and495
+identities pass. Existing shared English ordering is reused; no locale-policy
+or conformance claim was added.
+[Selected](evidence/b30-s21-selected-report-2026-11-13.txt),
+[ordinary](evidence/b30-s21-baseline-report-2026-11-13.txt),
+[identity](evidence/b30-s21-run-identity-2026-11-13.json).
+
+B30 active21/30;9 slices remain authorized. Total1208->1269 (+61), ordinary2504
+unchanged. No S22 declared. Re-rank unchanged failures with parent context;
+five-plus keys, other language hints, case-order controls, compound text paths
+and additional dispatch expressions remain guarded. No provisional blocker or
+unexplained regression. All processes finished; changes remain uncommitted.
+[Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S22 declared — 2026-11-17 — 21/30 complete
+
+Fresh S21 ranking and parent inspection confirm sort15/16 are for-each text
+sorts with literal en-US and upper-first/lower-first controls. Admit only these
+two static case-order values on for-each text sorts, using existing shared
+English/default comparison. Pin upper/lower-first, both directions, stable equal
+strings, empty values, explicit/default English parity, versions1/2/3 and
+controls. Replace the obsolete upper-first refusal with a dynamic refusal.
+Exclude dynamic/other values, numeric hinted keys, other languages and
+apply-templates hints. No new collation implementation or completeness claim.
+Stop after full gates, both3173 replays and WASM.
+
+### B30 S22 complete — 2026-11-17 — 22/30
+
+Selected1269->1273 (+4): sort15/16 and Sorting91693/91694 exact.
+Initialized1327->1331, success1313->1317, initialization failures1843->1839.
+No other counters/traces change; ordinary2504 byte-identical. Focused416/1,
+workspace2744/105; full gates, both3173 replays, WASM and495 identities pass.
+[Selected](evidence/b30-s22-selected-report-2026-11-17.txt),
+[ordinary](evidence/b30-s22-baseline-report-2026-11-17.txt),
+[identity](evidence/b30-s22-run-identity-2026-11-17.json).
+
+### B30 S23 declared — 2026-11-17 — 22/30 complete
+
+Fresh S22 ranking and parent inspection confirm sort20 uses numeric for-each
+sorting with literal fr-CA lang. Shared numeric compilation already ignores
+literal lang metadata without consulting a locale comparator. Admit bounded
+literal lang values (at most4096 bytes, no AVT braces) for numeric for-each
+sorts only; this adds no text language/collation implementation. Pin parity with
+unhinted numeric sorting for several hints, signed values, stable NaNs/ties,
+both directions, versions1/2/3 and controls. Exclude dynamic hints, numeric
+case-order hints and apply-templates hints. Replace obsolete literal numeric
+lang refusals with dynamic refusals. Stop after full gates, both3173 replays
+and WASM; keep historical collation exclusions unchanged.
+
+### B30 S23 complete — 2026-11-17 — 23/30
+
+Selected1273->1275 (+2): sort20 and Sorting91705 exact. Initialized1331->1333,
+success1317->1319, initialization failures1839->1837. No other counters/traces
+change; ordinary2504 byte-identical. Focused417/1, workspace2745/105; full gates,
+both3173 replays, WASM and495 identities pass. Shared numeric handling ignores
+the admitted static language metadata; text collation behavior stays unchanged.
+[Selected](evidence/b30-s23-selected-report-2026-11-17.txt),
+[ordinary](evidence/b30-s23-baseline-report-2026-11-17.txt),
+[identity](evidence/b30-s23-run-identity-2026-11-17.json).
+
+B30 active23/30;7 slices remain authorized. Total1208->1275 (+67), ordinary2504
+unchanged. No S24 declared. Re-rank unchanged failures with parent context;
+five-plus keys, dynamic hints, additional text languages, compound text paths
+and additional dispatch expressions remain guarded. No provisional blocker or
+unexplained regression. All processes finished; changes remain uncommitted.
+[Progress](evidence/b30-progress-2026-11-12.md).
+
+### B30 S24 declared — 2026-11-17
+
+Concrete unchanged blocker: Microsoft/Sorting__77534#1, for-each text sort select="*". Admit only the direct child-element wildcard text key through shared sorting. Exclude numeric wildcard keys, broader paths, dynamic hints and apply-template widening. Stop after focused first-node/empty/stability/control evidence and both conserved replays; classify later refusals separately.
+
+### B30 S24 complete — 2026-11-17 — 24/30
+
+Wildcard text sorting passes first-child conversion, empty selection, stable ties, both directions, versions1/2/3 and exact/one-less/cancellation/reuse controls. The old wildcard refusal assertion now uses excluded */v. Sorting77534 advances to its later //title value expression (302..334); no exact gain or disposition-counter change. Selected1275, ordinary2504 byte-identical. All gates, both3173 replays and WASM pass;495 hashes verified. Named sort blocker closed; no widening into the next expression.
+
+### B30 S25 declared — 2026-11-17 — 24/30 complete
+
+Fresh unchanged Sorting91695/91696 request for-each lang="en" with static case-order. Admit exactly literal en as an alias of the existing English sort comparator (already en-US). Exclude additional languages, dynamic hints, numeric case-order and apply-template hints. Stop after alias/case/direction/version/control parity and both full replays. No new collation semantics or profile claim.
+
+ADR-0004 S24/S25 cohesion inspection: selected_sort_tests.rs is1004 lines. It remains one selected-sort integration/control test owner using sort_controls; selector and metadata tests exercise the same shared compilation/runtime path. Retain this cohesive unit for this tranche; no new adjacent file or production responsibility. Reassess if further independent test families accumulate.
+
+### B30 S25 complete — 2026-11-17 — 25/30
+
+Literal en reuses English metadata lowering. Existing English/case-order tests now compare absent/en-US/en across versions1/2/3, directions, ties, empty values and exact/one-less/cancellation/reuse controls. The older en refusal now uses en-GB; apply hints remain guarded.
+
+Selected1275->1286 (+11), initialized1333->1344, success1319->1330, initialization failures1837->1826. Newly exact Microsoft Sorting: 91695,91696,91752, Sort_AllTextElementsAreSame, Sort_LongTextWithTrailingNumbers, Sort_MixedCaseWithUpperSet, Sort_SortTextWithNonTextCharacters, Sort_SortWithUpperCharactersInMiddleOfTextLowerCaseFirst, Sort_SortWithUpperCharactersInMiddleOfTextUpperCaseFirst, Sort_TextNodesSpanMultipleLines, Sort_UpperFirstOnTextWithUpper. 91701/91753 reach later refusals. No lost exact cases, expected-error/mismatch/exclusion changes or provisional blockers. Ordinary2504 report byte-identical.
+
+Focused418/1 and workspace2746/105 pass, as do fmt/Clippy/docs/links/corpus gates, both3173 replays and WASM;495 hashes verified. B30 active25/30;5 slices remain authorized. Total1208->1286 (+78); no S26 declared. Re-rank unchanged failures and inspect parents before choosing the next slice. Changes uncommitted.
+
+### B30 S26 declared — 2026-11-17 — 25/30 complete
+
+Fresh unchanged Sorting89758 refuses for-each text sort elem/@a. Admit only ASCII unqualified child/@attribute paths (4096-byte ceiling) through shared sorting. Exclude numeric keys, namespace qualification, predicates, additional steps and apply-template widening. Pin first-node conversion, absent attributes, ties, both directions/versions and controls; stop after both conserved replays.
+
+### B30 S26 complete — 2026-11-17 — 26/30
+
+Sorting89758 exact: selected1286->1287, initialized1344->1345, success1330->1331, initialization failures1826->1825. No other trace/disposition changes. Ordinary2504 byte-identical. Focused419/1, workspace2747/105, all gates, both3173 replays and WASM pass;495 hashes verified. Old x/@v refusal now tests excluded g/x/@v. No provisional blocker.
+
+### B30 S27 declared — 2026-11-17 — 26/30 complete
+
+Fresh unchanged Sorting77532/84466 refuse for-each text key my:country. Admit one prefixed ASCII QName child key (4096-byte ceiling), resolving through existing shared static namespaces. Exclude qualified attributes, numeric QName keys, wildcard namespaces, predicates, longer paths and apply-template widening. Pin URI matching across different prefixes, namespace rebinding, unqualified distractors, absent/multiple matches, static unbound-prefix diagnostics, versions/directions and controls; then both full replays.
+
+### B30 S27 complete — 2026-11-17 — 27/30
+
+Sorting77532/84466 exact: selected1287->1289, initialized1345->1347, success1331->1333, initialization failures1825->1823. No other trace/disposition changes or regressions. QName tests preserve URI identity across source prefixes, local static rebinding, unqualified distractors, absent/multiple matches and controls across versions1/2/3 and directions; unbound prefixes fail compilation. Old direct QName negative uses an excluded longer wildcard path. Qualified attributes, numeric QName keys and longer paths remain guarded. Shared QName resolution/sorting owns meaning.
+
+Focused420/1, workspace2748/105, fmt/Clippy/docs/links/corpus gates, both3173 replays and WASM pass;495 source/script/catalog hashes verified. Ordinary2504 byte-identical. B30 active27/30;3 slices remain authorized; total1208->1289 (+81). No S28 declared or provisional blocker. Re-rank unchanged cases with parent context before continuing. All processes finished; changes uncommitted.
+
+### B30 S28 declared — 2026-11-18 — 27/30 complete
+
+Fresh unchanged Sorting81684 uses for-each text sort //Title. Admit only // plus one unqualified ASCII name (4096 bytes), using shared document-rooted sorting. Exclude relative descendants, predicates, namespaces, longer paths, numeric keys and apply sorting. Pin document-root scope versus per-item descendants, missing keys, stable input order, versions/directions and controls, then replay both conserved profiles.
+
+### B30 S28 complete — 2026-11-18 — 28/30
+
+Sorting81684 exact: selected1289->1290, initialized1347->1348, success1333->1334, initialization failures1823->1822. No other trace/disposition changes; ordinary2504 byte-identical. Focused421/1, workspace2749/105, all gates, both3173 replays and WASM pass;495 hashes verified.
+
+### B30 S29 declared — 2026-11-18 — 28/30 complete
+
+Fresh unchanged Sorting77517 uses ancestor::fruit/@name in for-each text sorting. Admit only named unqualified ancestor plus named unqualified attribute (4096 bytes). Exclude other axes, namespace qualification, predicates, longer paths, numeric keys and apply-template widening. Pin first-document-order conversion versus nearest ancestor, missing keys, ties, versions/directions and controls; stop after both full replays.
+
+### B30 S29 complete — 2026-11-18 — 29/30
+
+Selected1290 unchanged. Sorting77517 advances from its sort key to later value-of ancestor::fruit/@name (349..395); no disposition-counter change. Named sort blocker closed; no broader value admission. Ordinary2504 byte-identical. Focused422/1, workspace2750/105, all gates, both3173 replays and WASM pass;495 hashes verified.
+
+### B30 S30 declared — 2026-11-18 — 29/30 complete
+
+Fresh unchanged BVT021 first refuses literal string sort key before a separate Boolean key. Admit only bounded XPath1 quoted string literals (4096 bytes), for-each text sorts, via the existing shared literal helper. Exclude numeric literal sorting, variables, Boolean keys, concat/functions and apply-template widening. Pin quote forms, empty/Unicode/colon content, stable ties, later-key priority, versions/directions and controls. Stop after both full replays and return for30/30 review, even if the fixture stops at its next guard.
+
+### B30 S30 complete — 2026-11-18 — 30/30 review stop
+
+Selected1290 unchanged. BVT021 advances from its literal key to the separate Boolean sort key; no disposition-counter change. Literal keys retain stable ties and later-key ordering across quote forms, empty/Unicode/colon strings, versions and directions; controls pass. No Boolean/numeric/apply broadening. Ordinary2504 byte-identical. Focused423/1, workspace2751/105, all gates, both3173 replays and WASM pass;495 hashes verified.
+
+B30 complete30/30: selected1208->1290 (+82), ordinary2504 unchanged. All31 recorded ordinary reports (including withdrawn/restored S10 evidence) share one SHA256. No unexplained regression or unresolved provisional blocker. Stop for maintainer review before B31 under the approved30-slice interval. [Completion review](evidence/b30-completion-review-2026-11-18.md). All processes finished; changes uncommitted.
+
+## Live B31 register — 2026-11-18
+
+Maintainer accepted B30 and authorized another bounded30-slice batch. Baselines selected1290/3173, ordinary2504/3173. All early-stop rules persist; no default, public API, authority, profile-promotion or conformance change. Count survives sessions/commits/handoffs.
+
+Fresh full-frontier ranking: template220, variable174, apply128, output118, number103, element86, decimal-format44, copy42, value-of42. Counts are first-refusal categories, not feature-yield estimates. Reusable value integration is chosen before new construction/ownership; sorting is not continued by inertia.
+
+### B31 S1 declared — 2026-11-18 — 0/30 complete
+
+Unchanged Sorting77534 now refuses value-of //title. Admit only document-rooted // plus one unqualified ASCII name, bounded4096 bytes, through shared first-node value lowering. Exclude relative descendant paths, qualified names, wildcard/longer paths and new predicate grammar. Pin root scope under changing focus, first-document-order value, absent result, namespace distractors, versions1/2/3 and resource/cancellation/reuse controls. Stop after both3173 replays and all gates.
+
+### B31 S1 complete — 2026-11-18 — 1/30
+
+Selected1290->1293 (+3): Attributes81484/81547 and Sorting77534 exact. Initialized1348->1351, success1334->1337, initialization failures1822->1819. No other trace changes; ordinary2504 byte-identical. Focused424/1, workspace2752/105, all gates, both full replays and WASM pass;495 hashes verified.
+
+### B31 S2 declared — 2026-11-18 — 1/30 complete
+
+Unchanged Sorting77517 now refuses value-of ancestor::fruit/@name. Extend existing named-ancestor attribute eligibility to the unpositioned form, bounded4096 ASCII names. No new evaluator; shared first-node conversion selects document order. Exclude other axes, qualified names, longer paths and broader predicates. Pin nested versus nearest ancestor, absent and namespaced attributes, focus restoration, versions and controls; replay both profiles.
+
+### B31 S2 complete — 2026-11-18 — 2/30
+
+Sorting77517 exact: selected1293->1294, initialized1351->1352, success1337->1338, initialization failures1819->1818. No other trace/disposition changes. Ordinary2504 byte-identical. Focused425/1, workspace2753/105, all gates, both full3173 replays and WASM pass;495 hashes verified. Test scaffold name(r) was replaced with already-admitted document-focus name(.) rather than expanding the slice.
+
+B31 active2/30;28 slices remain authorized. Total1290->1294 (+4); ordinary2504 unchanged. No S3 declared, unexplained regression or provisional blocker. Re-rank unchanged value/iteration/dispatch refusals before continuing. All processes finished; changes uncommitted.
+
+### B31 S3 declared — 2026-11-18 — 2/30 complete
+
+Fresh dispatch ranking identifies unchanged conflictres04 at foo/@test. Admit only one ASCII named child followed by one unqualified named attribute,4096-byte ceiling, through shared apply-templates lowering. Exclude longer paths, qualified names, wildcard attributes and predicates. Pin attribute versus element dispatch, mode/priority, selected position/size, missing attributes, focus restoration, versions and controls. Stop after both full replays and gates.
+
+S3 fixture correction: plain node() uses the child axis and does not match attributes ([XSLT1.0 patterns](https://www.w3.org/TR/xslt-10/#patterns)); shared builtin output AB is correct. Explicit @a matched templates remain selected-profile unsupported, so retain that guard rather than widen patterns to inspect position/size. S3 proves builtin attribute order, mode isolation, source focus restoration and controls; explicit attribute-template focus is deferred. No runtime defect or architectural ambiguity was found.
+
+### B31 S3 complete — 2026-11-18 — 3/30
+
+conflictres04 exact: selected1294->1295, initialized1352->1353, success1338->1339, initialization failures1818->1817. No other trace/disposition changes. Ordinary2504 byte-identical. Focused426/1, workspace2754/105, all gates, both full replays and WASM pass;495 hashes verified.
+
+### B31 S4 declared — 2026-11-18 — 3/30 complete
+
+Fresh template ranking identifies axes44/58/93/98/130 and conflictres18/19 at match=@*. Admit only lexical wildcard attribute pattern under selected legacy policy, through existing shared typed matching. No named attributes, unions, predicate patterns, selectors, temporary-tree expansion or public/default changes. Pin source attribute wildcard identity (including namespaces), mode and element/node priority isolation, selected focus and controls across versions. Full replay will classify later selector/pattern refusals separately.
+
+S4 test maintenance: the old @* pattern refusal now asserts @a remains guarded. The qualified-attribute probe uses already-admitted .//@* iteration; absolute //@* remains guarded. ADR-0004 cohesion inspection retains composition_tests.rs (just above1000 lines) as the existing composed-dispatch/control owner, using its shared controls helper; no new module, dependency or runtime responsibility.
+
+### B31 provisional C01 — 2026-11-18 — S4 withdrawn, early review stop
+
+Candidate S4 passed gates but replay exposes variable48 invalid/XPST0008 at with-param $request although the stylesheet declares global param request. Candidate exact1295 unchanged;26 cases advance to later FXAR0031 guards, variable48 to incorrect Invalid classification. This is a correctness/classification blocker, not a corpus gain or accepted unsupported outcome. Preserve candidate reports/hash and patch; withdraw S4 source/test changes and restore S3. Count remains3/30 completed; S4 not admitted. C01 is provisional outside the approved denominator. No further breadth until maintainer disposition under the early-stop rule.
+
+### B31 C01 restored checkpoint verified — 2026-11-18
+
+Restored S3 source matches495 captured hashes. Both selected and ordinary restored reports are byte-identical to S3; no trace/counter changes. Full verification and WASM pass (focused426/1, workspace2754/105). B31 remains3/30 completed, selected1295 (+5), ordinary2504 unchanged; S4 withdrawn. [C01 review](evidence/b31-c01-global-argument-classification-stop-2026-11-18.md) requires maintainer disposition before further breadth. No processes remain; changes uncommitted.
+
+### B31 C01 repair authorized — 2026-11-18
+
+Maintainer continuation authorizes the proposed bounded diagnostic repair. Existing lower_sequence_element already owns separate locals and graph globals; pass the immutable global list to argument validation only. Local references remain supported; global-only direct argument references become Unsupported; truly absent names retain XPST0008. No global argument evaluation, new declaration scanning or owner. Verify independently before restoring S4.
+
+### B31 C01 repair verified independently — 2026-11-18
+
+Existing graph-global names now reach direct argument validation; absent locals plus known global returns Unsupported, absent from both remains XPST0008, local shadowing still executes. Focused428/1, workspace2756/105, all gates, both full replays and WASM pass;495 hashes verified. Selected1295 and ordinary2504 reports are unchanged from S3. Restore preserved S4 candidate and independently replay variable48 before closing C01. This is repair evidence, not a new semantic slice.
+
+### B31 C01 closed and S4 complete — 2026-11-18 — 4/30
+
+Resumed standalone @* admission passes focused429/1, workspace2757/105, full gates, both3173 replays and WASM;495 hashes verified. Selected1295 unchanged;27 FXAR0031 traces advance to later explicit guards, including variable48 now correctly Unsupported at its declared-global argument. No counter changes or lost exact cases. Ordinary2504 byte-identical. C01 closed under the authorized bounded classification repair; candidate and restored evidence retained. No global argument execution, named attribute patterns or union-pattern broadening admitted.
+
+B31 active4/30;26 slices remain authorized. Total1290->1295 (+5). No S5 declared or unresolved provisional blocker. Re-rank the new attribute selector/pattern guards against the full frontier before choosing the next slice. All processes finished; changes uncommitted.
+
+### B31 S5 declared — 2026-11-18 — 4/30 complete
+
+Fresh ranking: axes58 attribute::*, axes93/130 @* in apply-templates. Admit only direct wildcard attribute axis in either spelling; shared selection/dispatch owns semantics. Exclude named attributes, path suffixes, unions, predicates and temporary-tree expansion. Pin namespace declaration exclusion, namespaced attributes, empty/multiple selection, selected position/size, modes, restoration, versions and controls. Stop after both3173 replays and all gates.
+
+### B31 S5 complete — 2026-11-18 — 5/30
+
+Direct wildcard attribute selection gains axes58, axes93 and node12: selected1295->1298. Initialized1353->1356, success1339->1342, initialization failures1817->1814; axes130 advances to a later guard. No regression; ordinary2504 byte-identical. Focused430/1, workspace2758/105, full gates, both3173 replays and WASM pass;495 hashes verified. Old direct @* refusal now pins @*[1] as excluded.
+
+### B31 S6 declared — 2026-11-18 — 5/30 complete
+
+Fresh replay identifies axes44 attribute::center-attr-2 and dflt01 @test in apply-templates. Admit only direct unqualified ASCII named attribute selection in abbreviated/explicit-axis spelling, bounded4096 bytes, through shared dispatch. Exclude qualified names, predicates, unions, longer paths and new match patterns. Pin missing attributes, namespace distractors, built-in versus explicit wildcard dispatch, mode, position/size, focus restoration, versions and controls. Stop after both full3173 replays and gates.
+
+### B31 S6 complete — 2026-11-18 — 6/30
+
+Direct named attribute dispatch gains axes44 and dflt01: selected1298->1300. Initialized1356->1358, success1342->1344, initialization failures1814->1812. No other trace changes or regression; ordinary2504 byte-identical. Focused431/1, workspace2759/105, full gates, both3173 replays and WASM pass;495 hashes verified. Eligibility helper keeps the direct-axis bound explicit; no named match-pattern or qualified-name expansion.
+
+B31 active6/30;24 slices remain authorized. Total1290->1300 (+10), ordinary2504 unchanged. No S7 declared or unresolved blocker. Re-rank unchanged corpus refusals with parent context before the next slice. All processes finished; changes uncommitted.
+
+### B31 S7 declared — 2026-11-19 — 6/30 complete
+
+Fresh whole-frontier ranking identifies axes60 match=attribute::* and axes61 match=child::*; their selectors already pass selected admission. Admit these explicit-axis wildcard spellings only as standalone patterns through shared typed matching. Exclude named attribute patterns, predicates and new union combinations. Pin abbreviation parity, element/attribute separation, namespace distractors, default priority, modes, versions and resource/cancellation/reuse controls. Stop after both full3173 replays and all gates.
+
+### B31 S7 complete — 2026-11-19 — 7/30
+
+Explicit-axis wildcard patterns gain axes60/61 and node16: selected1300->1303. Initialized1358->1361, success1344->1347, initialization failures1812->1809. node15 advances to a later guard. Ordinary2504 byte-identical; no regression. Focused432/1, workspace2760/105, full gates, both3173 replays and WASM pass;495 hashes verified.
+
+### B31 S8 declared — 2026-11-19 — 7/30 complete
+
+Unchanged conflictres18/19/25, modes14 and select83 refuse standalone @name patterns. Admit only @ followed by an ASCII NCName, bounded4096 bytes, through shared pattern lowering. Exclude explicit attribute::name spelling, qualified names, namespace wildcards, predicates, paths and new union combinations. Pin default named-versus-wildcard priority, explicit priority override, namespace separation, modes, versions and controls. conflictres19's later qualified patterns remain outside scope. Stop after both full replays and gates.
+
+S8 test maintenance: former @a refusals now either exercise supported dispatch or retain predicate exclusions. The compiler-family test specifically requires FXAR0031, so its obsolete @val negative becomes @val|text(); @val[1] and attribute::val instead receive shared-compiler FXST1005 and are not equivalent witnesses. No diagnostic remapping or syntax broadening was made. ADR-0004 review retains the existing composed-dispatch test owner and shared controls helper; these probes add no runtime ownership or cross-layer dependency.
+
+### B31 S8 complete — 2026-11-19 — 8/30
+
+Standalone named attribute patterns gain conflictres18/25 and modes14: selected1303->1306. Initialized1361->1364, success1347->1350, initialization failures1809->1806. conflictres19 and select83 advance to later guards. Ordinary2504 byte-identical; no regression. Focused433/1, workspace2761/105, full gates, both3173 replays and WASM pass;495 hashes verified.
+
+B31 active8/30;22 slices remain authorized. Total1290->1306 (+16), ordinary2504 unchanged. No S9 declared or unresolved provisional blocker. Re-rank unchanged failures with parent context before continuation; no automatic qualified-pattern or union expansion. All processes finished; changes uncommitted.
+
+### B31 S9 declared — 2026-11-21 — 8/30 complete
+
+Fresh ranking identifies position107/108 /doc/north and select82/83/84 /doc/b/bb/bbb at apply-templates. Admit only rooted one-to-eight ASCII named-child steps, bounded4096 bytes, through shared XPath dispatch. Exclude root-only, wildcard, qualified names, predicates, attributes, unions and axis suffixes. Pin root scope from a moved focus, document order, position/size, missing targets, namespace distractors, modes and controls across versions. Stop after full gates and both3173 replays.
+
+### B31 S9 complete — 2026-11-21 — 9/30
+
+Rooted named child dispatch gains select82: selected1306->1307, initialized1364->1365, success1350->1351, initialization failures1806->1805. position107/108, select83/84 and SortExprWithCurrentInApplyTemplates advance to later guards. Ordinary2504 byte-identical. Focused434/1, full workspace verification, both3173 replays and WASM pass;495 hashes verified. Already-supported named rooted unions were preserved; the negative test uses an excluded attribute union.
+
+### B31 S10 declared — 2026-11-21 — 9/30 complete
+
+New unchanged refusals select83 //@x and select84 //@* motivate rooted descendant attribute dispatch. Admit only //@ followed by one ASCII NCName or *, bounded4096 bytes, through shared selection. Exclude qualified names, predicates, relative variants, suffixes and new unions. Pin root scope under moving focus, attribute parent/name/value and selected focus, namespace declaration exclusion, namespace distractors, versions and controls. Avoid claiming relative order of multiple attributes on one owner. Stop after both full replays and gates.
+
+### B31 S10 complete — 2026-11-21 — 10/30
+
+Rooted descendant attribute dispatch gains select83/84: selected1307->1309, initialized1365->1367, success1351->1353, initialization failures1805->1803. No other trace changes; ordinary2504 byte-identical. Focused435/1, full workspace gates, both3173 replays and WASM pass;495 hashes verified.
+
+### B31 S11 declared — 2026-11-21 — 10/30 complete
+
+position107/108 now refuse name(preceding-sibling::*[last()]) and name(following-sibling::*[last()]). Admit exactly these two forms alongside the existing preceding::* last-name shape through shared lowering. Exclude arithmetic positions, other axes and broader name-function operands. Pin reverse/forward proximity, empty sibling sets, prefixed names, caller focus, versions and controls. Stop after both full replays and gates.
+
+### B31 S11 complete — 2026-11-21 — 11/30
+
+Last-sibling name values gain position107/108: selected1309->1311, initialized1367->1369, success1353->1355, initialization failures1803->1801. No other changes; ordinary2504 byte-identical. Focused436/1, full gates, both3173 replays and WASM pass;495 hashes verified. Historical preceding-last negative now excludes arithmetic sibling position rather than the newly admitted form.
+
+### B31 S12 declared — 2026-11-21 — 11/30 complete
+
+Ranked axes03/18/19/20/45 refuse *|@*, with other node/copy cases at node-kind unions. Admit two-to-eight already-recognized wildcard/node-kind arms (*, @*, child::*, attribute::*, node(), text(), comment(), processing-instruction()), bounded4096 bytes. Shared pattern compilation retains arm priority and dispatch semantics. Exclude named/qualified attributes, namespaced wildcards, predicates, paths and empty arms. Pin node-kind isolation, overlap executed once, explicit/default priority, modes, versions and controls. Copy bodies and later selectors remain independently guarded. Stop after both replays and gates.
+
+### B31 S12 complete — 2026-11-21 — 12/30
+
+Wildcard/node-kind union patterns gain axes03/19/45: selected1311->1314, initialized1369->1372, success1355->1358, initialization failures1801->1798. Fifteen traces advance to later guards, with no other counter changes; ordinary2504 byte-identical. Focused437/1, full gates, both3173 replays and WASM pass;495 hashes verified.
+
+### B31 S13 declared — 2026-11-21 — 12/30 complete
+
+Fresh node15 refusal is apply-templates select=*|@*|comment()|processing-instruction()|text(). Admit two-to-eight direct wildcard/node-kind selection arms, bounded4096 bytes, through existing shared mixed-union normalization. Arms limited to *, @*, child::*, attribute::*, node(), text(), comment(), processing-instruction(). Exclude qualified/named attributes, predicates, longer paths and new cross-document selection. Pin mixed document order, deduplication of overlapping arms, focus size, modes, versions and controls. Stop after both replays and gates; no copy/conditional widening.
+
+### B31 S13 complete — 2026-11-21 — 13/30
+
+Mixed wildcard/node-kind selection unions gain node11 and position70: selected1314->1316, initialized1372->1374, success1358->1360, initialization failures1798->1796. node15 advances to a later guard. Ordinary2504 byte-identical; no regression. Focused438/1, full gates, both3173 replays and WASM pass;495 hashes verified.
+
+### B31 S14 declared — 2026-11-21 — 13/30 complete
+
+axes18/20 now refuse attribute::*[2] and @*[2] dispatch. Admit only wildcard attribute axis with a literal nonnegative u32 position, both spellings, bounded4096 bytes. Shared axis selection owns existing stable attribute order; do not infer a cross-processor ordering guarantee from archival output. Exclude last(), arithmetic, named/qualified attributes, multiple predicates and suffixes. Pin empty/zero/out-of-range behavior, selected focus size, namespace exclusion, spelling parity, versions and controls; full replay independently earns exact outcomes.
+
+### B31 S14 complete — 2026-11-21 — 14/30
+
+Literal-position wildcard attributes gain axes18/20: selected1316->1318, initialized1374->1376, success1360->1362, initialization failures1796->1794. No other changes; ordinary2504 byte-identical. Focused439/1, full gates, both3173 replays and WASM pass;495 hashes verified.
+
+### B31 S15 declared — 2026-11-21 — 14/30 complete
+
+axes98 uses @*/self::node() and @*/.; axes99 uses @*/descendant-or-self::node(). Admit exactly these three self-preserving source attribute paths through shared selection. Exclude predicates, further steps, named/qualified attribute expansion and new node ownership. Pin attribute name/value/parent, namespace exclusion, empty input, selected size, mode, caller restoration, versions and controls. Stop after both replays and gates.
+
+### B31 S15 complete — 2026-11-21 — 15/30
+
+Self-preserving attribute paths gain axes98/99: selected1318->1320, initialized1376->1378, success1362->1364, initialization failures1794->1792. No other changes; ordinary2504 byte-identical. Focused440/1, full gates, both3173 replays and WASM pass;495 hashes verified.
+
+### B31 S16 declared — 2026-11-21 — 15/30 complete
+
+axes130 refuses self::node() in xsl:when and subsequently requires self::*, self::text(), self::center-attr. Admit only self-axis existence leaves with node(), text(), *, or one ASCII NCName, bounded4096 bytes, through shared Boolean compilation and existing condition timing. Exclude qualified names, other kinds/axes, predicates and new expression grammar. Pin document/element/attribute/text distinction, principal-node-kind rules, if/choose, versions and controls. Stop after both replays and gates.
+
+### B31 S16 complete — 2026-11-21 — 16/30
+
+Self-axis Boolean leaves gain axes130: selected1320->1321, initialized1378->1379, success1364->1365, initialization failures1792->1791. No other changes; ordinary2504 byte-identical. Focused441/1, full gates, both3173 replays and WASM pass;495 hashes verified.
+
+### B31 S17 declared — 2026-11-21 — 16/30 complete
+
+Fresh template ranking identifies axes120 a:root and namespace07/09/10/11/12/26/27 baz2:doc variants. Admit only standalone prefix:local ASCII element patterns, bounded4096 bytes, through shared QName resolution. Exclude qualified attributes, namespace wildcards, paths, predicates and new union combinations. Pin URI identity versus prefix spelling, no-namespace and other-URI distractors, compilation-bound namespace bindings, default priority, modes, undeclared-prefix failure, versions and controls. Stop after full gates and both replays; later qualified selectors remain guarded.
+
+### B31 provisional C02 — 2026-11-21 — S17 withdrawn, early review stop
+
+Candidate S17 passes gates and reaches1324 exact (+3), but exposes NamedTemplates84040/84041 empty/whitespace template names as Unsupported/FXST1013. Shared normalization trims then rejects without distinguishing invalid lexical names. Targeted FXST1013 replay confirms exact declaration spans. This is a correctness/classification blocker under the campaign early-stop rule. Preserve candidate reports, trace and patch; withdraw S17 and restore S16 (all495 hashes match). Count remains16/30, selected1321, ordinary2504. C02 is provisional outside the approved denominator. No further breadth until maintainer disposition. [C02 review](evidence/b31-c02-empty-template-name-classification-stop-2026-11-21.md).
+
+### B31 C02 restored checkpoint verified — 2026-11-21
+
+Restored S16 passes focused441/1, workspace2769/105, all repository gates, both3173 replays and WASM. Both reports are byte-identical to S16; all495 source/script/catalog hashes match. S17 remains withdrawn; C02 requires maintainer disposition before further breadth. Admitted count16/30, selected1321 (+31 batch; +15 this session), ordinary2504 unchanged. All processes finished; changes uncommitted.

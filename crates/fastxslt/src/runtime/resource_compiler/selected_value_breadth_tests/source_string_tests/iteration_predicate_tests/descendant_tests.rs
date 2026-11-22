@@ -827,3 +827,499 @@ fn selected_b28_rooted_all_element_iteration() {
         }
     }
 }
+
+#[test]
+fn selected_b29_qualified_child_iteration() {
+    let source = super::super::super::source_numbers::input(
+        "<r xmlns:q='urn:p' xmlns:p='urn:other'> <q:a>A</q:a><a>plain</a><p:a>X</p:a><b><q:a>nested</q:a></b><a xmlns='urn:p'>B</a> </r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (uri, expected) in [
+                ("urn:p", "1/2:A;2/2:B;!r"),
+                ("urn:other", "1/1:X;!r"),
+                ("urn:absent", "!r"),
+            ] {
+                let style = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:unused" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:for-each xmlns:p="{uri}" select="p:a"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:for-each>!<xsl:value-of select="name()"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+                super::super::super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        let failure = iteration_program(version, "", "unbound:a").unwrap_err();
+        assert_eq!(failure.category, FailureCategory::Invalid);
+        assert!(format!("{failure:?}").contains("XPST0081"));
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+        for selection in [
+            "p:a/b",
+            "r/p:a",
+            "//p:a",
+            "p:*",
+            "*:a",
+            "p:a[1]",
+            "child::p:a",
+        ] {
+            assert_eq!(
+                iteration_program(version, "", selection)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{selection}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_child_path_attribute_iteration() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:for-each select="a/b/n/@v"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name()"/>=<xsl:value-of select="."/>;</xsl:for-each>!<xsl:value-of select="name()"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            for (xml, expected) in [
+                (
+                    "<r> <a><b><n v='B'/><n/><n v='A'/></b></a> </r>",
+                    "1/2:v=B;2/2:v=A;!r",
+                ),
+                (
+                    "<r><a><b><n v=''/></b></a><a><b><n v='雪'/></b></a></r>",
+                    "1/2:v=;2/2:v=雪;!r",
+                ),
+                (
+                    "<r xmlns:p='urn:p'><p:a><b><n v='bad'/></b></p:a><a><b><n p:v='bad'/><n v='yes'/></b></a></r>",
+                    "1/1:v=yes;!r",
+                ),
+                ("<r><a><b><n/></b></a></r>", "!r"),
+            ] {
+                let source = super::super::super::source_numbers::input(xml);
+                super::super::super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+        for selection in ["a/@v", "a/b/c/d/e/f/g/h/@v"] {
+            assert!(
+                iteration_program(version, "", selection).is_ok(),
+                "{selection}"
+            );
+        }
+        for selection in [
+            "a/b/c/d/e/f/g/h/i/@v",
+            "/a/b/@v",
+            "a//b/@v",
+            "a/b/@*",
+            "a/b/@p:v",
+            "a/p:b/@v",
+            "a/b/@v[1]",
+            "a/b[1]/@v",
+        ] {
+            assert_eq!(
+                iteration_program(version, "", selection)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{selection}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_grandparent_child_first_iteration() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/a/x"><xsl:for-each select="../../a/b[1]"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:for-each>!<xsl:value-of select="name()"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            for (xml, expected) in [
+                (
+                    "<r> <a><x/><b>B</b><b>skip</b></a><a><b>A</b><b>skip</b></a> </r>",
+                    "1/2:B;2/2:A;!x",
+                ),
+                ("<r><a><x/></a><a><b>only</b></a></r>", "1/1:only;!x"),
+                (
+                    "<r xmlns:p='urn:p'><a><x/><p:b>skip</p:b><b>yes</b></a><p:a><b>skip</b></p:a></r>",
+                    "1/1:yes;!x",
+                ),
+                ("<r><a><x/></a></r>", "!x"),
+            ] {
+                let source = super::super::super::source_numbers::input(xml);
+                super::super::super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+            let shallow = style.replace("r/a/x", "r");
+            let shallow = selected(&[(PRINCIPAL, &shallow)]).unwrap();
+            let source = super::super::super::source_numbers::input("<r><a><b>wrong</b></a></r>");
+            assert_eq!(
+                execute(
+                    &shallow,
+                    &source,
+                    "shallow",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                "!r"
+            );
+        }
+        for selection in [
+            "../a/b[1]",
+            "../../../a/b[1]",
+            "../../a/b[2]",
+            "(../../a/b)[1]",
+            "../../p:a/b[1]",
+            "../../a/*[1]",
+            "../../a/b[1]/c",
+        ] {
+            assert_eq!(
+                iteration_program(version, "", selection)
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{selection}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_descendant_parent_attribute_iteration() {
+    let input = super::super::super::source_numbers::input(
+        "<doc xmlns:p='urn:p' pick='yes'> <g pick='yes'><a id='A'/><p:a id='N'/><h><a id='B' pick='yes'/></h><g pick='yes'><a id='C'/></g></g><g pick='YES'><a id='D'/></g><g p:pick='yes'><a id='E'/></g><g><a id='F'/></g></doc>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/>{strip}<xsl:template match="/"><xsl:for-each select="doc//a[../@pick='yes']"><xsl:value-of select="@id"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:for-each>!</xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            let expected = "A:1/2;C:2/2;!";
+            super::super::super::source_arithmetic::measured_controls(
+                &compiled,
+                &input,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &input,
+                    "cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+            for path in [
+                "doc//a[../../@pick='yes']",
+                "doc//a[../@pick!='yes']",
+                "doc//a['yes'=../@pick]",
+                "doc//a[../@p:pick='yes']",
+                "doc//a[../@pick='yes'][1]",
+            ] {
+                let guarded = style.replace("doc//a[../@pick='yes']", path);
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &guarded)]).unwrap_err().category,
+                    FailureCategory::Unsupported,
+                    "{path}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b29_descendant_child_presence_iteration() {
+    let source = super::super::super::source_numbers::input(
+        "<r xmlns:p='urn:p'> <focus/><item id='A'><photo/><item id='B'><photo/><photo/></item></item><item id='C'><g><photo/></g></item><item id='D'><p:photo/></item><p:item id='E'><photo/></p:item><item id='F'>photo</item><item id='G'><photo xmlns='urn:p'/></item></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/focus"><xsl:for-each select="//item[photo]"><xsl:value-of select="@id"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:for-each>!<xsl:value-of select="name()"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            let expected = "A:1/2;B:2/2;!focus";
+            super::super::super::source_arithmetic::measured_controls(
+                &compiled,
+                &source,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+            for excluded in [
+                "//item[g/photo]",
+                "//item[photo][1]",
+                "//item[photo or other]",
+                "//item[p:photo]",
+            ] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace("//item[photo]", excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+            let empty = selected(&[(PRINCIPAL, &style.replace("//item[photo]", "//item[absent]"))])
+                .unwrap();
+            assert_eq!(
+                execute(
+                    &empty,
+                    &source,
+                    "empty",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                "!focus"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b29_descendant_child_presence_value() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (strip, xml, expected) in [
+            (
+                "",
+                "<r><focus/><item>skip</item><item>A<photo>B<n>C</n></photo>D</item><item><photo/>later</item></r>",
+                "[ABCD]focus",
+            ),
+            (
+                "",
+                "<r><focus/><item><photo/></item><item><photo/>later</item></r>",
+                "[]focus",
+            ),
+            (
+                "",
+                "<r xmlns:p='urn:p'><focus/><p:item><photo/>bad</p:item><item><p:photo/>bad</item><item><photo xmlns='urn:p'/>bad</item></r>",
+                "[]focus",
+            ),
+            ("", "<r><focus/><item> <photo/> </item></r>", "[  ]focus"),
+            (
+                r#"<xsl:strip-space elements="*"/>"#,
+                "<r><focus/><item> <photo/> </item></r>",
+                "[]focus",
+            ),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/focus">[<xsl:value-of select="//item[photo]"/>]<xsl:value-of select="name()"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            let source = super::super::super::source_numbers::input(xml);
+            super::super::super::source_arithmetic::measured_controls(
+                &compiled,
+                &source,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &source,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+            for excluded in [
+                "//item[photo][1]",
+                "//item[g/photo]",
+                "//item[photo or other]",
+            ] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace("//item[photo]", excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b29_rooted_attribute_equality_iteration() {
+    let source = super::super::super::source_numbers::input(
+        "<r xmlns:p='urn:p'> <focus/><book id='A' style='textbook'><book id='B' style='textbook'/></book><book id='C' style='TEXTBOOK'/><book id='D' p:style='textbook'/><p:book id='E' style='textbook'/><book xmlns='urn:b' id='F' style='textbook'/><book id='G' style=''/><book id='H'/></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+            for (literal, expected) in [
+                ("'textbook'", "A:1/2;B:2/2;!focus"),
+                ("''", "G:1/1;!focus"),
+                ("'missing'", "!focus"),
+            ] {
+                let selector = format!("//book[@style={literal}]");
+                let style = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/focus"><xsl:for-each select="{selector}"><xsl:value-of select="@id"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:for-each>!<xsl:value-of select="name()"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+                );
+                let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+                super::super::super::source_arithmetic::measured_controls(
+                    &compiled,
+                    &source,
+                    expected,
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+                );
+                assert!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "cancel",
+                        &mut InvocationControl::unbounded()
+                            .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                    )
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source,
+                        "reuse",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+                for excluded in [
+                    "//book[@style!='textbook']",
+                    "//book[@p:style='textbook']",
+                    "//book[@style='textbook'][1]",
+                    "//book[@style='textbook' or @style='other']",
+                ] {
+                    assert_eq!(
+                        selected(&[(PRINCIPAL, &style.replace(&selector, excluded))])
+                            .unwrap_err()
+                            .category,
+                        FailureCategory::Unsupported,
+                        "{excluded}"
+                    );
+                }
+            }
+        }
+    }
+}

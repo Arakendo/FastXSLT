@@ -14,7 +14,18 @@ pub(in crate::compile) fn compile_sort_keys(
     document: &Document,
     parent: NodeId,
 ) -> Result<(Vec<SortKey>, Vec<NodeId>), CompileFailure> {
-    let xslt10_numeric_conversion = uses_xslt10_compatibility(document, parent);
+    compile_sort_keys_with_compatibility(
+        document,
+        parent,
+        uses_xslt10_compatibility(document, parent),
+    )
+}
+
+pub(super) fn compile_sort_keys_with_compatibility(
+    document: &Document,
+    parent: NodeId,
+    xslt10_numeric_conversion: bool,
+) -> Result<(Vec<SortKey>, Vec<NodeId>), CompileFailure> {
     let children = meaningful_children(document, parent);
     let mut sorts = Vec::new();
     let mut sort_nodes = Vec::new();
@@ -118,9 +129,12 @@ fn compile_sort_select(
         return Ok(SortSelect::Xslt10PathSubstring(Box::new(expression)));
     }
     if xslt10_compatibility
-        && let Some(expression) = value_expression_compiler::compile_xslt10_binary_numeric(
-            document, sort, select, location,
-        )
+        && let Some(expression) =
+            value_expression_compiler::compile_binary_numeric_with_compatibility(
+                select,
+                location,
+                value_expression_compiler::ValueCompatibilityMode::Xslt10,
+            )
     {
         return Ok(SortSelect::Xslt10BinaryNumeric(Box::new(expression)));
     }

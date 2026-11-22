@@ -4,7 +4,9 @@ use super::is_ascii_ncname;
 pub(super) fn refuses(select: &str) -> bool {
     !matches!(
         select,
-        "*" | "//*"
+        "*" | "@*"
+            | "attribute::*"
+            | "//*"
             | "//ancestor::*"
             | "node()"
             | "text()"
@@ -12,6 +14,9 @@ pub(super) fn refuses(select: &str) -> bool {
             | "./comment()"
             | "./processing-instruction()"
             | "processing-instruction()"
+            | "@*/self::node()"
+            | "@*/."
+            | "@*/descendant-or-self::node()"
             | "@*/child::*"
             | "@*/descendant::node()"
             | "@*/preceding-sibling::node()"
@@ -38,8 +43,17 @@ pub(super) fn refuses(select: &str) -> bool {
     ) && !select.strip_prefix("..//").is_some_and(is_ascii_ncname)
         && !select.strip_prefix(".//").is_some_and(is_ascii_ncname)
         && !select.strip_prefix("../@").is_some_and(is_ascii_ncname)
+        && !direct_named_attribute(select)
+        && !rooted_named_child_path(select)
+        && !rooted_descendant_attribute(select)
+        && !kind_selection_union(select)
+        && !indexed_attribute(select)
         && !super::super::value_admission::child_attribute_equality(select)
         && !self_named_existence(select)
+        && !(select.len() <= 4096
+            && select.split_once("/@").is_some_and(|(child, attribute)| {
+                is_ascii_ncname(child) && is_ascii_ncname(attribute)
+            }))
         && !named_child_composition(select)
         && !sibling_union(select)
         && !named_self_union(select)
@@ -256,4 +270,60 @@ fn named_root_descendant_union(select: &str) -> bool {
     let mut alternatives = select.split('|');
     (2..=8).contains(&alternatives.clone().count())
         && alternatives.all(|path| path.trim().strip_prefix("//").is_some_and(is_ascii_ncname))
+}
+
+fn direct_named_attribute(select: &str) -> bool {
+    select.len() <= 4096
+        && ["@", "attribute::"]
+            .iter()
+            .any(|prefix| select.strip_prefix(prefix).is_some_and(is_ascii_ncname))
+}
+
+fn rooted_named_child_path(select: &str) -> bool {
+    let Some(path) = select.strip_prefix('/') else {
+        return false;
+    };
+    select.len() <= 4096
+        && (1..=8).contains(&path.split('/').count())
+        && path.split('/').all(is_ascii_ncname)
+}
+
+fn rooted_descendant_attribute(select: &str) -> bool {
+    select.len() <= 4096
+        && select
+            .strip_prefix("//@")
+            .is_some_and(|name| name == "*" || is_ascii_ncname(name))
+}
+
+fn kind_selection_union(select: &str) -> bool {
+    select.len() <= 4096
+        && (2..=8).contains(&select.split('|').count())
+        && select.split('|').all(|part| {
+            matches!(
+                part.trim(),
+                "*" | "@*"
+                    | "child::*"
+                    | "attribute::*"
+                    | "node()"
+                    | "text()"
+                    | "comment()"
+                    | "processing-instruction()"
+            )
+        })
+}
+
+fn indexed_attribute(select: &str) -> bool {
+    if select.len() > 4096 {
+        return false;
+    }
+    ["@*[", "attribute::*["].iter().any(|prefix| {
+        select
+            .strip_prefix(prefix)
+            .and_then(|s| s.strip_suffix(']'))
+            .is_some_and(|index| {
+                !index.is_empty()
+                    && index.bytes().all(|b| b.is_ascii_digit())
+                    && index.parse::<u32>().is_ok()
+            })
+    })
 }

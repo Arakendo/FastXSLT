@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete9/9; B27 accepted; B28 complete30/30; review required; selected1180; ordinary2504**.
+Status: **R0 complete9/9; B28 accepted; B29 accepted; B30 accepted; B31 blocked16/30; C01 closed; B29 C01 closed; selected1321; ordinary2504**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -9,12 +9,20 @@ accounting. No public selector, default change or conformance claim is authorize
 
 ## Current work
 
-- **B28 complete30/30; review required:** selected1137→1180 (+43), ordinary2504 unchanged.
-  Latest: ancestor/rooted wildcard iteration adds four exact cases; no unresolved blocker. Full gates,
-  both conserved replays and WASM pass. No slices remain; maintainer review required.
-  [Completion review](evidence/b28-completion-review-2026-11-11.md),
-  [B28 progress](evidence/b28-progress-2026-11-09.md),
-  [live register](breadth-workflow.md#live-b28-register-2026-11-09).
+**Early stop:** [C02](evidence/b31-c02-empty-template-name-classification-stop-2026-11-21.md) requires maintainer review. S17 withdrawn; S16 retained. No further breadth pending disposition.
+
+- **B31 blocked16/30; C01 closed:** selected1290→1321 (+31), ordinary2504 unchanged; S1–S16 gates/WASM pass. [C01](evidence/b31-c01-global-argument-classification-stop-2026-11-18.md) repaired; S4 resumed.
+  [Progress](evidence/b31-progress-2026-11-18.md),
+  [live register](breadth-workflow.md#live-b31-register-2026-11-18).
+- **B30 complete30/30; accepted:** selected1208→1290 (+82), ordinary2504 unchanged. S1–S30 gates/WASM pass; S10 withdrawn; accepted2026-11-18.
+  [Completion review](evidence/b30-completion-review-2026-11-18.md),
+  [Progress](evidence/b30-progress-2026-11-12.md),
+  [live register](breadth-workflow.md#live-b30-register-2026-11-12).
+- **B29 complete30/30, accepted:** selected1180→1208 (+31), ordinary2504 unchanged.
+  [Completion review](evidence/b29-completion-review-2026-11-12.md),
+  [progress](evidence/b29-progress-2026-11-11.md).
+- **B28 complete30/30, accepted:** +43 exact; committed with B27 as34b9d44b.
+  [Completion review](evidence/b28-completion-review-2026-11-11.md).
 
 - **B26 complete30/30; accepted for continuation:** selected1080 (+41),
   ordinary2504 byte-identical across all30 reports. C01 closed; no unresolved
@@ -37,7 +45,7 @@ accounting. No public selector, default change or conformance claim is authorize
   [C03/S30 evidence](evidence/b25-s30-progress-2026-11-05.md),
   [live register](breadth-workflow.md#b25-completion-3030-2026-11-05).
 
-- **B24 complete30/30; accepted for continuation:** selected986 (+33), ordinary2504 unchanged.
+- **B24 complete30/30; accepted for continuation:** selected986 (+82), ordinary2504 unchanged.
   C01/C02/C03 closed. All repository gates, both full replays and WASM passed.
   [Completion review](evidence/b24-completion-review-2026-11-04.md),
   [live register](breadth-workflow.md#live-b24-register),
@@ -53,20 +61,20 @@ accounting. No public selector, default change or conformance claim is authorize
   B22 committed `5b73d4a1`. B24 authorized as recorded above.
 
 - **B22 complete 10/10; accepted for continuation:** maintainer approved B21 and continuation
-  on 2026-11-03. B20/B21 committed as `b8cf2952`. Selected 935 (+20), ordinary
+  on 2026-11-03. B20/B21 committed as `b8cf2952`. Selected 935 (+31), ordinary
   2,504. [Review](evidence/b22-completion-review-2026-11-03.md); [progress](evidence/b22-progress-2026-11-03.md); persistent scope/count
   in [workflow](breadth-workflow.md). No blocker.
 
 
 - **B21 complete 10/10; accepted for continuation:** selected 915 (+43), ordinary 2,504 unchanged; all gates/WASM pass, no blocker. B20 accepted for continuation. [Review](evidence/b21-completion-review-2026-11-03.md); [progress](evidence/b21-progress-2026-10-29.md); current count and scope in [workflow](breadth-workflow.md). Ten-slice boundary and early stops persist.
 
-- **B20 complete 10/10:** selected 887 (+33), ordinary 2,504 unchanged; all gates/WASM pass, no blocker. [Completion review](evidence/b20-completion-review-2026-10-29.md). Accepted for continuation 2026-10-29; no S11. [progress](evidence/b20-progress-2026-10-29.md), persistent count and scopes in [workflow](breadth-workflow.md). B19 accepted and committed as `0fe1f0eb`; B20 authority is exhausted at ten completed slices.
+- **B20 complete 10/10:** selected 887 (+82), ordinary 2,504 unchanged; all gates/WASM pass, no blocker. [Completion review](evidence/b20-completion-review-2026-10-29.md). Accepted for continuation 2026-10-29; no S11. [progress](evidence/b20-progress-2026-10-29.md), persistent count and scopes in [workflow](breadth-workflow.md). B19 accepted and committed as `0fe1f0eb`; B20 authority is exhausted at ten completed slices.
 
-- **B19 complete 10/10:** selected 854 (+14), ordinary 2,504 unchanged. C01/C02 closed; no open blocker; all gates/WASM pass. [Completion review](evidence/b19-completion-review-2026-10-29.md). Accepted for continuation 2026-10-29; no S11.
+- **B19 complete 10/10:** selected 854 (+31), ordinary 2,504 unchanged. C01/C02 closed; no open blocker; all gates/WASM pass. [Completion review](evidence/b19-completion-review-2026-10-29.md). Accepted for continuation 2026-10-29; no S11.
 
-- **B18 complete 10/10:** selected 840 (+26), ordinary 2,504 unchanged. All repository/WASM gates pass; no open blocker. [Completion review](evidence/b18-completion-review-2026-10-27.md). Accepted for continuation 2026-10-29; no S11.
+- **B18 complete 10/10:** selected 840 (+31), ordinary 2,504 unchanged. All repository/WASM gates pass; no open blocker. [Completion review](evidence/b18-completion-review-2026-10-27.md). Accepted for continuation 2026-10-29; no S11.
 
-- **B17 complete 10/10:** selected 814 (+34), ordinary 2,504 unchanged. All repository/WASM gates pass; C01-C03 closed, no open blocker. [Completion review](evidence/b17-completion-review-2026-10-27.md). Accepted by maintainer 2026-10-27; no S11.
+- **B17 complete 10/10:** selected 814 (+82), ordinary 2,504 unchanged. All repository/WASM gates pass; C01-C03 closed, no open blocker. [Completion review](evidence/b17-completion-review-2026-10-27.md). Accepted by maintainer 2026-10-27; no S11.
 - **B15 complete 10/10:** selected 724 (+29), ordinary 2,504 unchanged. All gates/WASM pass; no blockers. [Completion review](evidence/b15-completion-review-2026-10-26.md); accepted and committed as d633c785 on 2026-10-26.
 - **B14 complete 10/10:** selected 695 (+11), ordinary 2,504 unchanged. C01 closed; all gates/WASM pass. [Completion review](evidence/b14-completion-review-2026-10-25.md); accepted by maintainer 2026-10-26.
 
@@ -90,7 +98,7 @@ accounting. No public selector, default change or conformance claim is authorize
   and measured result; the [live register](breadth-workflow.md) owns the count.
 
 - [B11 completion review](evidence/b11-completion-review-2026-10-24.md):
-  selected **578 → 593 (+15)** across literal Boolean pairs, literal number
+  selected **578 → 593 (+31)** across literal Boolean pairs, literal number
   conversion and literal starts-with. Ordinary **2,504 unchanged**. C01/C02
   repaired; no unresolved blocker. Review accepted; carry its historical **3/3**.
   No profile/default/API change.
@@ -118,7 +126,7 @@ accounting. No public selector, default change or conformance claim is authorize
   [Early review and final reports](evidence/b10-review-2026-10-23.md).
 
 - [B09 completion review](evidence/b09-completion-review-2026-10-23.md): integer,
-  string and Boolean literal comparisons give **542 → 569 selected (+27)**;
+  string and Boolean literal comparisons give **542 → 569 selected (+31)**;
   ordinary **2,504 unchanged**. C01 was repaired and verified before S2 resumed.
   All gates/WASM pass; no blockers. No fourth slice before disposition.
   [Repair evidence](evidence/b09-c01-repair-2026-10-23.md) preserves the original
@@ -136,7 +144,7 @@ accounting. No public selector, default change or conformance claim is authorize
 
 - [B06 review](evidence/b06-review-2026-10-23.md): interior descendant copying,
   direct `current()` copying and bounded integer constants yield **509 → 513
-  selected (+4)**; ordinary **2,504 unchanged**. All gates/WASM pass. No fourth
+  selected (+31)**; ordinary **2,504 unchanged**. All gates/WASM pass. No fourth
   slice before review. Carry the [live counter](breadth-workflow.md).
 
 - B05: relative descendant iteration closes a named blocker without exact gain;
@@ -159,7 +167,7 @@ accounting. No public selector, default change or conformance claim is authorize
   gates/WASM pass, no blocker. Next action is frontier reassessment and a bounded
   S2 declaration, without another routine approval request.
 
-- [B03 review](evidence/b03-review-2026-10-23.md): selected **487 → 492 (+5)**,
+- [B03 review](evidence/b03-review-2026-10-23.md): selected **487 → 492 (+31)**,
   ordinary **2,504 unchanged**. C01 repaired; all gates/WASM pass. S2 removes the
   UTF-16 label blocker without exact gain; S3 makes `copy12` exact. No fourth
   slice started before review. Maintainer subsequently approved B04; its live
@@ -171,10 +179,10 @@ accounting. No public selector, default change or conformance claim is authorize
   shared byte serialization. R0's denominator is unchanged.
 
 - [B03-S1 ISO-8859-1 output](evidence/b03-s1-latin1-output-2026-10-23.md)
-  is complete: selected **487 → 491 (+4)**, ordinary unchanged; gates/WASM pass.
+  is complete: selected **487 → 491 (+31)**, ordinary unchanged; gates/WASM pass.
   The next-candidate audit triggered the resource-control stop above.
 
-- [B02 review](evidence/b02-review-2026-10-23.md): selected **482 → 487 (+5)**,
+- [B02 review](evidence/b02-review-2026-10-23.md): selected **482 → 487 (+31)**,
   ordinary **2,504 unchanged**, all gates/WASM pass, no provisional blocker.
   Maintainer approved B03. Fresh reassessment selected bounded ISO-8859-1 output
   admission first; see the live register for scope and stop criteria.
@@ -186,7 +194,7 @@ accounting. No public selector, default change or conformance claim is authorize
   The three-slice boundary is now reached.
 
 - [B01 review](evidence/b01-review-2026-10-23.md): selected **449 → 482 exact
-  (+33)**; ordinary **2,504 unchanged**. Repository/WASM gates pass, no provisional
+  (+82)**; ordinary **2,504 unchanged**. Repository/WASM gates pass, no provisional
   blocker. Maintainer approved continuation into B02 under the same boundaries.
 
 - [Breadth workflow and live register](breadth-workflow.md) govern current work:
@@ -221,7 +229,7 @@ accounting. No public selector, default change or conformance claim is authorize
   is complete: selected exact **393 → 449/3,173**, ordinary baseline unchanged.
   `CopyOfFromDocumentRoot` passes unchanged. Both earlier checkpoints remain.
 - [B01-S1 static-target processing instructions](evidence/b01-s1-selected-processing-instructions-2026-10-23.md)
-  is complete: selected exact **449 → 466/3,173 (+17)**, ordinary unchanged.
+  is complete: selected exact **449 → 466/3,173 (+31)**, ordinary unchanged.
   Verification and WASM pass.
 - [B01-S2 wildcard copy](evidence/b01-s2-selected-wildcard-copy-2026-10-23.md)
   adds 3 exact cases; [B01-S3 named descendant iteration](evidence/b01-s3-selected-descendant-iteration-2026-10-23.md)
@@ -245,3 +253,5 @@ The [evidence index](evidence/README.md) includes the migrated historical record
 Put subsequent dedicated campaign observations in `evidence/` and handoffs in
 `checkpoints/`, creating the latter when needed, and link them here and from the
 relevant ledger row. Do not append unrelated feature campaigns to this folder.
+
+B29 C01 is closed after authorized repair: [parent-name comparison stop](evidence/b29-c01-parent-name-correctness-stop-2026-11-12.md). S19 resumed and completed; both profiles and WASM verified.

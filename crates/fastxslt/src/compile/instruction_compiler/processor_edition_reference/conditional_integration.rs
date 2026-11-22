@@ -57,7 +57,14 @@ pub(super) fn compile(
             &bindings.visible(),
             &|expression| {
                 selected_introspection::boolean_leaf(document, element, expression, version)
+                    .or_else(|| {
+                        self_axis_condition(document, element, expression, version, location)
+                    })
                     .or_else(|| focus_equality(document, element, expression, version, location))
+                    .or_else(|| position_ordered(document, element, expression, version, location))
+                    .or_else(|| {
+                        child_numeric_less(document, element, expression, version, location)
+                    })
                     .or_else(|| {
                         child_count_equality(document, element, expression, version, location)
                     })
@@ -98,6 +105,32 @@ pub(super) fn compile(
             },
         )
     }
+}
+
+fn self_axis_condition(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if matches!(version, LocalVersion::ModernWitness(_))
+        || expression.len() > 4096
+        || !expression.strip_prefix("self::").is_some_and(|test| {
+            matches!(test, "node()" | "text()" | "*") || super::super::is_ascii_ncname(test)
+        })
+    {
+        return None;
+    }
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
 }
 
 // Admission only: preserve shared Boolean compilation and runtime semantics.
@@ -155,7 +188,15 @@ fn source_string_condition(
                 .is_some_and(super::super::is_ascii_ncname))
             && super::super::xpath_string_literal(literal.trim()).is_some()
     };
-    if !operand(left, right) && !operand(right, left) {
+    let path_name = matches!(
+        left.trim(),
+        "name(..)"
+            | "name(following-sibling::*[1])"
+            | "name(../following-sibling::*[1])"
+            | "name(../../following-sibling::*[1])"
+    ) && super::super::xpath_string_literal(right.trim())
+        .is_some_and(super::super::is_ascii_ncname);
+    if !path_name && !operand(left, right) && !operand(right, left) {
         return None;
     }
     super::boolean_expression_compiler::compile(
@@ -223,7 +264,41 @@ fn literal_numeric_condition(
                     .is_some_and(f64::is_finite)
             })
         });
-    if !unsigned && !comparison {
+    let unsigned_literal = |s: &str| {
+        !s.trim().is_empty()
+            && s.trim().bytes().all(|b| b.is_ascii_digit())
+            && s.trim().parse::<u32>().is_ok()
+    };
+    let literal_arithmetic_equality = expression.len() <= 4096
+        && expression.split_once('=').is_some_and(|(sum, result)| {
+            unsigned_literal(result)
+                && sum
+                    .split_once('+')
+                    .or_else(|| {
+                        sum.split_once(" mod ").filter(|(_, divisor)| {
+                            divisor.trim().parse::<u32>().is_ok_and(|value| value > 0)
+                        })
+                    })
+                    .is_some_and(|(left, right)| unsigned_literal(left) && unsigned_literal(right))
+        });
+    let literal_round_greater = expression.split_once('>').is_some_and(|(left, right)| {
+        unsigned_literal(right)
+            && left
+                .trim()
+                .strip_prefix("round(")
+                .and_then(|s| s.strip_suffix(')'))
+                .is_some_and(|argument| {
+                    let argument = argument.trim();
+                    unsigned_literal(argument)
+                        || argument.split_once('.').is_some_and(|(whole, fraction)| {
+                            unsigned_literal(whole)
+                                && !fraction.is_empty()
+                                && fraction.len() <= 6
+                                && fraction.bytes().all(|b| b.is_ascii_digit())
+                        })
+                })
+    });
+    if !unsigned && !comparison && !literal_arithmetic_equality && !literal_round_greater {
         return None;
     }
     super::boolean_expression_compiler::compile(
@@ -336,6 +411,70 @@ fn child_count_equality(
         || right.is_empty()
         || !right.bytes().all(|b| b.is_ascii_digit())
         || right.parse::<u32>().is_err()
+    {
+        return None;
+    }
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
+}
+
+fn position_ordered(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if expression.len() > 4096 || matches!(version, LocalVersion::ModernWitness(_)) {
+        return None;
+    }
+    let (left, right) = ["<=", ">=", "<", ">"]
+        .into_iter()
+        .find_map(|operator| expression.split_once(operator))?;
+    let unsigned = |value: &str| {
+        !value.is_empty()
+            && value.bytes().all(|byte| byte.is_ascii_digit())
+            && value.parse::<u32>().is_ok()
+    };
+    if !((left.trim() == "position()" && unsigned(right.trim()))
+        || (unsigned(left.trim()) && right.trim() == "position()"))
+    {
+        return None;
+    }
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
+}
+
+fn child_numeric_less(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if expression.len() > 4096 || matches!(version, LocalVersion::ModernWitness(_)) {
+        return None;
+    }
+    let (child, literal) = expression.split_once('<')?;
+    let literal = literal.trim();
+    if !super::super::is_ascii_ncname(child.trim())
+        || literal.is_empty()
+        || !literal.bytes().all(|byte| byte.is_ascii_digit())
+        || literal.parse::<u32>().is_err()
     {
         return None;
     }

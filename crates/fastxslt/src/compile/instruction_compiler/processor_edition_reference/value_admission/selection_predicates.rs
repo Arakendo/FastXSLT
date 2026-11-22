@@ -197,3 +197,178 @@ pub(super) fn child_kind_count(expression: &str) -> bool {
             })
             .is_some_and(|path| path.split('/').all(is_ascii_ncname))
 }
+
+pub(super) fn following_text_count(expression: &str) -> bool {
+    if expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("count(//following::text()[parent::")
+            .and_then(|s| s.strip_suffix("])"))
+            .is_some_and(is_ascii_ncname)
+    {
+        return true;
+    }
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("count(")
+            .and_then(|s| s.strip_suffix("/following::text())"))
+            .is_some_and(is_ascii_ncname)
+}
+
+pub(super) fn qualified_preceding_text_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .trim()
+            .strip_prefix("count(")
+            .and_then(|s| {
+                s.strip_suffix("/preceding::text())")
+                    .or_else(|| s.strip_suffix("/preceding-sibling::text())"))
+            })
+            .and_then(|s| s.split_once('/'))
+            .is_some_and(|(parent, child)| {
+                is_ascii_ncname(parent)
+                    && child.split_once(':').is_some_and(|(prefix, local)| {
+                        is_ascii_ncname(prefix) && is_ascii_ncname(local)
+                    })
+            })
+}
+
+pub(in super::super) fn qualified_child_step(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .split_once(':')
+            .is_some_and(|(prefix, local)| is_ascii_ncname(prefix) && is_ascii_ncname(local))
+}
+
+pub(super) fn named_ancestor_union_count(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some(body) = expression
+        .trim()
+        .strip_prefix("count(")
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return false;
+    };
+    let mut branches = body.split('|');
+    (2..=8).contains(&branches.clone().count())
+        && branches.all(|s| {
+            s.trim()
+                .strip_prefix("ancestor::")
+                .is_some_and(is_ascii_ncname)
+        })
+}
+
+pub(super) fn named_ancestor_attribute(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    // These are eligibility shapes, not normalization: the shared parser retains
+    // the distinction between reverse-axis and grouped document-order position.
+    [
+        ("ancestor::", "/@", ""),
+        ("ancestor::", "[1]/@", ""),
+        ("(ancestor::", "[1])/@", ""),
+        ("(ancestor::", ")[1]/@", ""),
+        ("((ancestor::", "))[1]/@", ""),
+        ("(((ancestor::", ")[1])/@", ")"),
+    ]
+    .into_iter()
+    .any(|(prefix, middle, suffix)| {
+        expression
+            .strip_prefix(prefix)
+            .and_then(|s| s.strip_suffix(suffix))
+            .and_then(|s| s.split_once(middle))
+            .is_some_and(|(element, attribute)| {
+                is_ascii_ncname(element) && is_ascii_ncname(attribute)
+            })
+    })
+}
+
+pub(super) fn last_child_name_count(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("count(")
+            .and_then(|s| s.strip_suffix("])"))
+            .and_then(|s| s.split_once("/*[last()][name()="))
+            .is_some_and(|(parent, literal)| {
+                is_ascii_ncname(parent)
+                    && xpath_string_literal(literal.trim()).is_some_and(|s| s.len() <= 128)
+            })
+}
+
+pub(in super::super) fn named_child_attribute_path(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .split_once("/@")
+            .is_some_and(|(path, attribute)| {
+                let mut steps = path.split('/');
+                (1..=8).contains(&steps.clone().count())
+                    && steps.all(is_ascii_ncname)
+                    && is_ascii_ncname(attribute)
+            })
+}
+
+pub(in super::super) fn grandparent_child_first(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("../../")
+            .and_then(|s| s.strip_suffix("[1]"))
+            .and_then(|s| s.split_once('/'))
+            .is_some_and(|(parent, child)| is_ascii_ncname(parent) && is_ascii_ncname(child))
+}
+
+/// Narrow iteration admission; evaluation remains in the shared path predicate.
+pub(in super::super) fn descendant_parent_attribute(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_suffix(']')
+            .and_then(|s| s.split_once('['))
+            .is_some_and(|(path, predicate)| {
+                path.split_once("//").is_some_and(|(child, descendant)| {
+                    is_ascii_ncname(child) && is_ascii_ncname(descendant)
+                }) && predicate.split_once('=').is_some_and(|(left, right)| {
+                    left.trim()
+                        .strip_prefix("../@")
+                        .is_some_and(is_ascii_ncname)
+                        && xpath_string_literal(right.trim()).is_some()
+                })
+            })
+}
+
+/// Fixed iteration selectors; predicates are exact spellings, not general grammar.
+pub(in super::super) fn simple_axis_iteration(select: &str) -> bool {
+    matches!(
+        select,
+        "*" | "current()"
+            | ".."
+            | "node()"
+            | "text()"
+            | "comment()"
+            | "processing-instruction()"
+            | "//*"
+            | "//*[@*]"
+            | "//comment()"
+            | "//processing-instruction()"
+            | "/descendant::*"
+            | "descendant-or-self::*"
+            | "ancestor-or-self::*"
+            | "ancestor::*"
+            | "ancestor::node()"
+            | "attribute::*"
+            | "@*"
+            | ".//@*"
+            | "following::*"
+    )
+}
+
+pub(in super::super) fn descendant_child_presence(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("//")
+            .and_then(|s| s.strip_suffix(']'))
+            .and_then(|s| s.split_once('['))
+            .is_some_and(|(name, child)| is_ascii_ncname(name) && is_ascii_ncname(child))
+}
