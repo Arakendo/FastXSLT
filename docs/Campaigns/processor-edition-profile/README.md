@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete9/9; B28 accepted; B29 accepted; B30 accepted; B31 blocked16/30; C01 closed; B29 C01 closed; selected1321; ordinary2504**.
+Status: **R0 complete9/9; B28 accepted; B29 accepted; B30 accepted; B31 complete30/30; review required; C01 closed; B29 C01 closed; selected1347; ordinary2504**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -9,9 +9,9 @@ accounting. No public selector, default change or conformance claim is authorize
 
 ## Current work
 
-**Early stop:** [C02](evidence/b31-c02-empty-template-name-classification-stop-2026-11-21.md) requires maintainer review. S17 withdrawn; S16 retained. No further breadth pending disposition.
+**Review boundary:** B31 is complete at 30/30. C01-C04 are closed; no further batch has started. [Completion review](evidence/b31-completion-review-2026-11-21.md).
 
-- **B31 blocked16/30; C01 closed:** selected1290→1321 (+31), ordinary2504 unchanged; S1–S16 gates/WASM pass. [C01](evidence/b31-c01-global-argument-classification-stop-2026-11-18.md) repaired; S4 resumed.
+- **B31 complete30/30:** selected1290→1347 (+57), ordinary2504 unchanged; all slice gates/WASM pass.
   [Progress](evidence/b31-progress-2026-11-18.md),
   [live register](breadth-workflow.md#live-b31-register-2026-11-18).
 - **B30 complete30/30; accepted:** selected1208→1290 (+82), ordinary2504 unchanged. S1–S30 gates/WASM pass; S10 withdrawn; accepted2026-11-18.

@@ -159,7 +159,8 @@ fn validate_selected_module(
                 let (compiled, _) = compiler::compile_match_pattern(document, child, part)?;
                 if !selected_pattern_admitted(part, &compiled, edition)
                     || (matches!(part, "@*" | "attribute::*" | "child::*")
-                        || selected_named_attribute_pattern(part))
+                        || selected_named_attribute_pattern(part)
+                        || selected_qualified_element_pattern(part))
                         && optional_attribute(document, child, None, "match").map(str::trim)
                             != Some(part)
                         && !optional_attribute(document, child, None, "match")
@@ -418,6 +419,7 @@ fn selected_pattern_admitted(
             | "comment()"
             | "processing-instruction()"
     ) || selected_named_attribute_pattern(lexical)
+        || selected_qualified_element_pattern(lexical)
         || lexical
             .strip_prefix('/')
             .unwrap_or(lexical)
@@ -450,6 +452,13 @@ fn selected_kind_pattern_union(pattern: &str) -> bool {
                     | "processing-instruction()"
             )
         })
+}
+
+fn selected_qualified_element_pattern(lexical: &str) -> bool {
+    lexical.len() <= 4096
+        && lexical
+            .split_once(':')
+            .is_some_and(|(prefix, local)| is_ascii_ncname(prefix) && is_ascii_ncname(local))
 }
 
 fn selected_named_attribute_pattern(lexical: &str) -> bool {
@@ -1724,7 +1733,29 @@ fn selected_variable_concat(
     Ok(true)
 }
 
-fn selected_bound_child_path(
+fn selected_bound_child_predicate(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    bindings: &[String],
+) -> Result<bool, CompileFailure> {
+    if matches!(version, LocalVersion::ModernWitness(_)) || expression.len() > 4096 {
+        return Ok(false);
+    }
+    if let Some((child, name)) = expression
+        .strip_suffix(']')
+        .and_then(|s| s.split_once("[$"))
+        && is_ascii_ncname(child)
+        && is_ascii_ncname(name)
+    {
+        validate_value_binding(document, element, name, bindings)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+fn selected_bound_child_value(
     document: &Document,
     element: NodeId,
     expression: &str,
@@ -1741,7 +1772,7 @@ fn selected_bound_child_path(
         validate_value_binding(document, element, name, bindings)?;
         return Ok(true);
     }
-    Ok(false)
+    selected_bound_child_predicate(document, element, expression, version, bindings)
 }
 
 fn value_of_with_options(
@@ -1761,7 +1792,7 @@ fn value_of_with_options(
         return lower_selected_value_of(document, element, version, escaping);
     }
     if selected_keys::literal_value(expression, version)
-        || selected_bound_child_path(document, element, expression, version, bindings)?
+        || selected_bound_child_value(document, element, expression, version, bindings)?
     {
         return lower_selected_value_of(document, element, version, escaping);
     }
@@ -1939,9 +1970,9 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::source_sum(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && (value_admission::qualified_child_step(path)
-                || value_admission::child_attribute_name(path)
-                || value_admission::bounded_path_name(path))
-        || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::source_count(path)
+                || value_admission::source_node_scalar(path))
+        || !matches!(version, LocalVersion::ModernWitness(_))
+            && (value_admission::source_count(path) || matches!(path, "*" | "//*"))
         || !matches!(version, LocalVersion::ModernWitness(_))
             && path == "ancestor-or-self::*[@xml:lang]/@xml:lang"
         || !matches!(version, LocalVersion::ModernWitness(_))
@@ -1976,7 +2007,8 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::context_string(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
-            && value_admission::literal_default_format(path)
+            && (value_admission::literal_default_format(path)
+                || value_admission::literal_formatted_number_conversion(path))
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::source_string(path)
         || !matches!(version, LocalVersion::ModernWitness(_))

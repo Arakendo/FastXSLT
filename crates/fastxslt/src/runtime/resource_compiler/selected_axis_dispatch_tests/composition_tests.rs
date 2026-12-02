@@ -1633,3 +1633,390 @@ fn selected_b31_self_axis_conditions() {
         }
     }
 }
+
+#[test]
+fn selected_b31_qualified_element_pattern() {
+    let source = input(
+        "<r xmlns:q='urn:one' xmlns:d='urn:one' xmlns:z='urn:two'><q:n>A</q:n><d:n>B</d:n><n>C</n><z:n>D</z:n></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:one" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r/*" mode="visit"/></xsl:template><xsl:template match="p:n" mode="visit"><xsl:value-of select="."/></xsl:template><xsl:template match="*" mode="visit">W</xsl:template><xsl:template match="p:n">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&compiled, &source, "ABWW");
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("urn:one", "urn:two"))]).unwrap(),
+            &source,
+            "WWWD",
+        );
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style.replace("p:n", "absent:n"))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Invalid
+        );
+        for excluded in ["p:*", "@p:n", "p:n[1]", "p:n|text()", "r/p:n"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("p:n", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_direct_child_name_functions() {
+    let source = input("<r xmlns:q='urn:one'><q:n>A</q:n><q:n>B</q:n><n>C</n></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (function, named, wildcard, plain) in [
+            ("name", "q:n", "q:n", "n"),
+            ("local-name", "n", "n", "n"),
+            ("namespace-uri", "urn:one", "urn:one", ""),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:one" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{function}(p:n)"/>|<xsl:value-of select="{function}(*)"/>|<xsl:value-of select="{function}(n)"/>|<xsl:value-of select="{function}(missing)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            controls(&compiled, &source, &format!("{named}|{wildcard}|{plain}|"));
+            controls(&compiled, &input("<r/>"), "|||");
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "active-cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            let failure = selected(&[(PRINCIPAL, &style.replace("p:n", "absent:n"))]).unwrap_err();
+            assert_eq!(
+                failure.category,
+                FailureCategory::Invalid,
+                "{function} version {version}: {failure:?}"
+            );
+            for excluded in [
+                "local-name(p:n[last()-1])",
+                "namespace-uri(p:*)",
+                "local-name(p:n|n)",
+            ] {
+                assert_eq!(
+                    selected(&[(
+                        PRINCIPAL,
+                        &style.replace(&format!("{function}(p:n)"), excluded)
+                    )])
+                    .unwrap_err()
+                    .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_qualified_child_attribute_names() {
+    let source = input(
+        "<r xmlns:q='urn:one' xmlns:z='urn:attr'><q:n a='x' z:a='1'/><q:n z:a='2'/><n z:a='3'/></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for (function, expected) in [
+            ("name", "z:a|a|z:a|"),
+            ("local-name", "a|a|a|"),
+            ("namespace-uri", "urn:attr||urn:attr|"),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:one" xmlns:t="urn:attr" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{function}(p:n/@t:a)"/>|<xsl:value-of select="{function}(p:n/@a)"/>|<xsl:value-of select="{function}(n/@t:a)"/>|<xsl:value-of select="{function}(p:n/@t:missing)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            controls(&compiled, &source, expected);
+            controls(&compiled, &input("<r/>"), "|||");
+            for invalid in ["absent:n/@t:a", "p:n/@absent:a"] {
+                let error =
+                    selected(&[(PRINCIPAL, &style.replace("p:n/@t:a", invalid))]).unwrap_err();
+                assert_eq!(error.category, FailureCategory::Invalid, "{error:?}");
+                assert_eq!(error.code, "XPST0081");
+            }
+            for excluded in ["p:*/@t:a", "p:n/@t:*", "p:n/@t:a[1]", "p:n/x/@t:a"] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace("p:n/@t:a", excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_context_name_conditions() {
+    let source = input("<r a='A' xmlns:p='urn:one'>T<!--C--><?pi D?><p:n/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:if test="name()=''">D|</xsl:if><xsl:apply-templates select="r"/></xsl:template><xsl:template match="*|@*|text()|comment()|processing-instruction()"><xsl:choose><xsl:when test="name(.)!=''"><xsl:value-of select="name()"/></xsl:when><xsl:otherwise>empty</xsl:otherwise></xsl:choose><xsl:if test="'p:n'=name()">Q</xsl:if>;<xsl:apply-templates select="@*|node()"/></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&program, &source, "D|r;a;empty;empty;pi;p:nQ;");
+        for expression in ["name(n)='n'", "name()>''", "name()=name()"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("name(.)!=''", expression))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+        let invalid = style.replace(r#"<xsl:value-of select="name()"/>"#, "<xsl:value-of/>");
+        assert!(selected(&[(PRINCIPAL, &invalid)]).is_err());
+    }
+}
+
+#[test]
+fn selected_b31_context_string_inequality() {
+    let source = input("<r a='A'>T<!--C--><?pi D?><e/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:if test=".!=''">D</xsl:if><xsl:if test="'T'!=.">BAD</xsl:if><xsl:apply-templates select="r"/></xsl:template><xsl:template match="*|@*|text()|comment()|processing-instruction()"><xsl:value-of select="name()"/><xsl:choose><xsl:when test=".!=''">N</xsl:when><xsl:otherwise>E</xsl:otherwise></xsl:choose>;<xsl:apply-templates select="@*|node()"/></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&program, &source, "DrN;aN;N;N;piN;eE;");
+        controls(&program, &input("<r><!--C--><?pi D?></r>"), "BADrE;N;piN;");
+        for expression in ["n!=''", ".>''", ".!=name()"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace(".!=''", expression))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_qualified_two_child_names() {
+    let source = input(
+        "<r xmlns:q='urn:one' xmlns:z='urn:two'><q:n><z:c/><z:c/><c/></q:n><q:n><z:c/></q:n><n><z:c/></n></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for (function, expected) in [
+            ("name", "z:c|c|z:c|"),
+            ("local-name", "c|c|c|"),
+            ("namespace-uri", "urn:two||urn:two|"),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:one" xmlns:t="urn:two" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{function}(p:n/t:c)"/>|<xsl:value-of select="{function}(p:n/c)"/>|<xsl:value-of select="{function}(n/t:c)"/>|<xsl:value-of select="{function}(p:n/t:missing)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            controls(&compiled, &source, expected);
+            controls(&compiled, &input("<r/>"), "|||");
+            for invalid in ["absent:n/t:c", "p:n/absent:c"] {
+                let error =
+                    selected(&[(PRINCIPAL, &style.replace("p:n/t:c", invalid))]).unwrap_err();
+                assert_eq!(error.category, FailureCategory::Invalid, "{error:?}");
+                assert_eq!(error.code, "XPST0081");
+            }
+            for excluded in ["p:n/t:*", "p:n/t:c[1]", "p:n/t:c/x", "p:n/@t:*"] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace("p:n/t:c", excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_b31_ancestor_self_node_count() {
+    let source = input("<r a='A'>T<!--C--><?pi D?><e><f/></e></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="count(ancestor-or-self::node())"/>|<xsl:apply-templates select="r"/></xsl:template><xsl:template match="*|@*|text()|comment()|processing-instruction()"><xsl:value-of select="name()"/>:<xsl:value-of select="count(ancestor-or-self::node())"/>;<xsl:apply-templates select="@*|node()"/></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&program, &source, "1|r:2;a:3;:3;:3;pi:3;e:3;f:4;");
+        controls(&program, &input("<r/>"), "1|r:2;");
+        for expression in ["count(ancestor-or-self::node()[1])", "count(namespace::*)"] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &style.replace("count(ancestor-or-self::node())", expression)
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_ancestor_self_node_dispatch() {
+    let source = input("<r a='A'><e b='B'><f/></e></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (selection, expected) in [
+            ("r/e/@b", "1/4:D;2/4:r;3/4:e;4/4:b;|b"),
+            ("r/e", "1/3:D;2/3:r;3/3:e;|e"),
+            ("r/e/f", "1/4:D;2/4:r;3/4:e;4/4:f;|f"),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="{selection}"><xsl:apply-templates select="ancestor-or-self::node()" mode="census"/>|<xsl:value-of select="name()"/></xsl:for-each></xsl:template><xsl:template match="/" mode="census"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:D;</xsl:template><xsl:template match="*|@*" mode="census"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name()"/>;</xsl:template><xsl:template match="*">WRONG</xsl:template></xsl:stylesheet>"#
+            );
+            let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+            controls(&program, &source, expected);
+            controls(&program, &input("<r/>"), "");
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &style.replace("ancestor-or-self::node()", "ancestor-or-self::node()[1]")
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_wildcard_element_values() {
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="//*"/>|<xsl:for-each select="r"><xsl:value-of select="*"/></xsl:for-each>|<xsl:for-each select="r/@a"><xsl:value-of select="*"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(
+            &program,
+            &input("<r a='ATTR'>OUT<a>A<!--C--><?pi D?><b>B</b></a><z>Z</z></r>"),
+            "OUTABZ|AB|",
+        );
+        controls(&program, &input("<r><a/><z>Z</z></r>"), "Z||");
+        controls(&program, &input("<r/>"), "||");
+        for expression in ["//*[1]", "//*|//n", "//namespace::*"] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &style.replace(r#"select="//*""#, &format!(r#"select="{expression}""#))
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_bare_variable_predicate_types() {
+    let source = input("<doc idx='2'><item>A</item><item>B</item></doc>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (binding, expected) in [
+            (r#"<xsl:variable name="n">2</xsl:variable>"#, "A"),
+            (r#"<xsl:variable name="n" select="'2'"/>"#, "A"),
+            (r#"<xsl:variable name="n" select="''"/>"#, ""),
+            (r#"<xsl:variable name="n" select="@idx"/>"#, "A"),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="doc">{binding}<xsl:value-of select="item[$n]"/></xsl:template></xsl:stylesheet>"#
+            );
+            let program =
+                selected(&[(PRINCIPAL, &style)]).unwrap_or_else(|e| panic!("{binding}: {e:?}"));
+            let actual = execute(
+                &program,
+                &source,
+                "typed-predicate",
+                &mut InvocationControl::unbounded(),
+            )
+            .unwrap();
+            assert_eq!(actual, expected, "version {version}: {binding}");
+            controls(&program, &source, expected);
+        }
+    }
+}
+
+#[test]
+fn selected_b31_filtered_namespace_scalars() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (xml, prefix, expected) in [
+            ("<r xmlns:p='urn:p' xmlns:q='urn:q'/>", "xml", "2|p|p|"),
+            ("<r xmlns='urn:d' xmlns:p='urn:p'/>", "xml", "2|||"),
+            ("<r/>", "xml", "0|||"),
+            ("<r/>", "absent", "1|xml|xml|"),
+            ("<r xmlns='urn:d'/>", "", "1|xml|xml|"),
+        ] {
+            let source = input(xml);
+            let body = ["count", "name", "local-name", "namespace-uri"]
+                .map(|function| {
+                    format!(
+                        r#"<xsl:value-of select="{function}(namespace::*[name(.)!='{prefix}'])"/>"#
+                    )
+                })
+                .join("<xsl:text>|</xsl:text>");
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="*">{body}</xsl:template></xsl:stylesheet>"#
+            );
+            let program = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+            controls(&program, &source, expected);
+        }
+    }
+}
+
+#[test]
+fn selected_b31_namespace_scalar_boundaries() {
+    let source = input("<r xmlns:p='urn:p' a='value'>text</r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = |body: &str| {
+            format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+            )
+        };
+        let value = r#"<xsl:value-of select="count(namespace::*[name(.)!='xml'])"/>"#;
+        let focus_sheet = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/">{value}<xsl:apply-templates select="r"/></xsl:template><xsl:template match="r"><xsl:apply-templates select="@*"/><xsl:apply-templates select="text()"/></xsl:template><xsl:template match="@*|text()">{value}</xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &focus_sheet)]).unwrap();
+        controls(&program, &source, "000");
+        for expression in [
+            "count(namespace::*[name(.)='xml'])".to_owned(),
+            "count(namespace::*[string(.)!='urn:p'])".to_owned(),
+            "count(namespace::*[name(.)!='xml'][1])".to_owned(),
+            "count(/*/namespace::*[name(.)!='xml'])".to_owned(),
+            format!("count(namespace::*[name(.)!='{}'])", "p".repeat(129)),
+        ] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &sheet(&format!(r#"<xsl:value-of select="{expression}"/>"#))
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}

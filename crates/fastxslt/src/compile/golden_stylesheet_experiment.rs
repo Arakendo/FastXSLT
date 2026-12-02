@@ -2871,6 +2871,13 @@ pub(super) fn normalize_named_template_name(
     name: &str,
 ) -> Result<String, CompileFailure> {
     let name = name.trim();
+    if name.is_empty() {
+        return Err(invalid(
+            "FXST1013",
+            "named-template name must not be empty or whitespace-only",
+            document.location(element),
+        ));
+    }
     if is_ascii_ncname(name) {
         return Ok(name.to_owned());
     }

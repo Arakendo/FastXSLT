@@ -589,7 +589,8 @@ pub(super) fn child_attribute_name(expression: &str) -> bool {
 }
 
 pub(super) fn source_count(expression: &str) -> bool {
-    named_child_count(expression)
+    expression == "count(ancestor-or-self::node())"
+        || named_child_count(expression)
         || following_sibling_text_count(expression)
         || following_text_count(expression)
         || qualified_preceding_text_count(expression)
@@ -1845,6 +1846,14 @@ pub(super) fn child_integer_predicate(expression: &str, allow_wildcard: bool) ->
     is_ascii_ncname(child) && ((inner(left) && integer(right)) || (integer(left) && inner(right)))
 }
 
+pub(super) fn literal_formatted_number_conversion(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("number(")
+            .and_then(|s| s.strip_suffix(')'))
+            .is_some_and(literal_default_format)
+}
+
 pub(super) fn literal_default_format(expression: &str) -> bool {
     if expression.len() > 4096 {
         return false;
@@ -1858,6 +1867,10 @@ pub(super) fn literal_default_format(expression: &str) -> bool {
     };
     let number = number.trim();
     (format_numeric_literal(number)
+        || number
+            .strip_prefix("round(")
+            .and_then(|s| s.strip_suffix(')'))
+            .is_some_and(|s| format_numeric_literal(s.trim()))
         || number.split_once('*').is_some_and(|(left, right)| {
             let right = right.trim();
             format_numeric_literal(left.trim())
@@ -1881,7 +1894,7 @@ pub(super) fn literal_default_format(expression: &str) -> bool {
                 .strip_suffix('%')
                 .or_else(|| picture.strip_suffix('\u{2030}'))
                 .unwrap_or(picture);
-            let affixed = picture.trim_matches(|c: char| c.is_ascii_alphabetic());
+            let affixed = picture.trim_matches(|c: char| c.is_ascii_alphabetic() || c == ' ');
             let numeric_shape = |value: &str| {
                 !value.is_empty()
                     && value
@@ -1958,4 +1971,92 @@ pub(super) fn current_context_value(expression: &str) -> bool {
             && expression
                 .strip_prefix("current()/@")
                 .is_some_and(is_ascii_ncname)
+}
+
+pub(super) fn direct_child_node_name(expression: &str) -> bool {
+    expression.len() <= 4096
+        && ["name(", "local-name(", "namespace-uri("]
+            .iter()
+            .any(|prefix| {
+                expression
+                    .strip_prefix(prefix)
+                    .and_then(|s| s.strip_suffix(')'))
+                    .is_some_and(|name| {
+                        name == "*"
+                            || is_ascii_ncname(name)
+                            || name.split_once(':').is_some_and(|(prefix, local)| {
+                                is_ascii_ncname(prefix) && is_ascii_ncname(local)
+                            })
+                    })
+            })
+}
+
+pub(super) fn qualified_child_attribute_name(expression: &str) -> bool {
+    fn named(name: &str) -> bool {
+        is_ascii_ncname(name)
+            || name
+                .split_once(':')
+                .is_some_and(|(prefix, local)| is_ascii_ncname(prefix) && is_ascii_ncname(local))
+    }
+    expression.len() <= 4096
+        && ["name(", "local-name(", "namespace-uri("]
+            .iter()
+            .any(|prefix| {
+                expression
+                    .strip_prefix(prefix)
+                    .and_then(|s| s.strip_suffix(')'))
+                    .is_some_and(|path| {
+                        path.contains(':')
+                            && path
+                                .split_once("/@")
+                                .is_some_and(|(child, attribute)| named(child) && named(attribute))
+                    })
+            })
+}
+
+pub(super) fn qualified_two_child_name(expression: &str) -> bool {
+    let named = |name: &str| {
+        is_ascii_ncname(name)
+            || name
+                .split_once(':')
+                .is_some_and(|(prefix, local)| is_ascii_ncname(prefix) && is_ascii_ncname(local))
+    };
+    expression.len() <= 4096
+        && ["name(", "local-name(", "namespace-uri("]
+            .iter()
+            .any(|prefix| {
+                expression
+                    .strip_prefix(prefix)
+                    .and_then(|s| s.strip_suffix(')'))
+                    .is_some_and(|path| {
+                        path.contains(':')
+                            && path
+                                .split_once('/')
+                                .is_some_and(|(first, second)| named(first) && named(second))
+                    })
+            })
+}
+
+// Admission only: all execution and diagnostics remain in shared name lowering.
+pub(super) fn source_node_scalar(expression: &str) -> bool {
+    child_attribute_name(expression)
+        || direct_child_node_name(expression)
+        || qualified_child_attribute_name(expression)
+        || qualified_two_child_name(expression)
+        || filtered_namespace_scalar(expression)
+        || bounded_path_name(expression)
+}
+
+fn filtered_namespace_scalar(expression: &str) -> bool {
+    expression.len() <= 4096
+        && ["count(", "name(", "local-name(", "namespace-uri("]
+            .iter()
+            .any(|prefix| {
+                expression
+                    .strip_prefix(prefix)
+                    .and_then(|s| s.strip_suffix("])"))
+                    .and_then(|s| s.strip_prefix("namespace::*[name(.)!="))
+                    .and_then(xpath_string_literal)
+                    .is_some_and(|literal| literal.len() <= 128)
+            })
 }

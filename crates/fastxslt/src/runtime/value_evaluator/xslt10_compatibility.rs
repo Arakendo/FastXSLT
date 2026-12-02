@@ -589,12 +589,16 @@ pub(super) fn append_variable_position_path(
     let (source, context) = required_source_context(inputs, context)?;
     let selected = evaluate_location_path_controlled(source, context, path, control)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    if !explicit_position_comparison && variables.temporary_tree(inputs.globals, variable).is_some()
-    {
-        control
-            .charge(WorkDomain::XPathOperation, 1)
-            .map_err(|failure| control_failure(failure, inputs.request_id))?;
-        let Some(node) = selected.first().copied() else {
+    if !explicit_position_comparison {
+        let node = bare_variable_predicate_node(
+            inputs,
+            variable,
+            variables,
+            &selected,
+            path.single_step_predicate_axis_is_reverse(),
+            control,
+        )?;
+        let Some(node) = node else {
             return Ok(());
         };
         let value = source
@@ -645,14 +649,21 @@ pub(super) fn append_descendant_child_variable_position_path(
     let (source, context) = required_source_context(inputs, context)?;
     let selected = evaluate_location_path_controlled(source, context, path, control)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    let position = variable_string_value(inputs, variable, variables, control)?;
+    let predicate = grouped_variable_predicate(inputs, variable, variables, control)?;
     control
         .charge(WorkDomain::XPathOperation, 1)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    let Some(position) =
-        crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(&position)
-    else {
-        return Ok(());
+    let position = match predicate {
+        GroupedPredicate::Number(position) => position,
+        GroupedPredicate::Boolean(keep) => {
+            if keep && let Some(node) = selected.first().copied() {
+                let value = source
+                    .string_value_controlled(node, control)
+                    .map_err(|failure| control_failure(failure, inputs.request_id))?;
+                append_text(result, &value, inputs.request_id, control)?;
+            }
+            return Ok(());
+        }
     };
     if !position.is_finite() || position < 1.0 || position.fract() != 0.0 {
         return Ok(());
@@ -738,6 +749,37 @@ pub(super) fn append_grouped_position_path(
         .string_value_controlled(node, control)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
     append_text(result, &value, inputs.request_id, control)
+}
+
+/// Bare predicates preserve the operand type; only numeric values denote positions.
+pub(in crate::runtime) fn bare_variable_predicate_node(
+    inputs: &SequenceInputs<'_>,
+    name: &str,
+    variables: &RuntimeVariables,
+    nodes: &[NodeId],
+    reverse: bool,
+    control: &mut InvocationControl,
+) -> Result<Option<NodeId>, ExecutionFailure> {
+    let predicate = grouped_variable_predicate(inputs, name, variables, control)?;
+    control
+        .charge(WorkDomain::XPathOperation, 1)
+        .map_err(|failure| control_failure(failure, inputs.request_id))?;
+    Ok(match predicate {
+        GroupedPredicate::Boolean(true) => nodes.first().copied(),
+        GroupedPredicate::Boolean(false) => None,
+        GroupedPredicate::Number(position) => position
+            .to_string()
+            .parse::<usize>()
+            .ok()
+            .and_then(|position| position.checked_sub(1))
+            .and_then(|index| {
+                if reverse {
+                    nodes.iter().rev().nth(index).copied()
+                } else {
+                    nodes.get(index).copied()
+                }
+            }),
+    })
 }
 
 enum GroupedPredicate {

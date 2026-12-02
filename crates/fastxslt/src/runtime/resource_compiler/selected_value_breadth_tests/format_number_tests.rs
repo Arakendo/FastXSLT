@@ -479,7 +479,7 @@ fn selected_b27_affixed_default_format_number() {
             "format-number(1,'PRE0%')",
             "format-number(1,'PRE0;POST0')",
             "format-number(1,'PRE-0')",
-            "format-number(1,'PRE 0')",
+            "format-number(1,'PRE 0 0')",
             "format-number(1,'&#164;0')",
             "format-number(1,'PRE0','named')",
         ] {
@@ -547,6 +547,144 @@ fn selected_b27_subpicture_default_format_number() {
             "format-number(1,'0;-(0)')",
             "format-number(1,'0;(+0)')",
             "format-number(1,'0;(0)','named')",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &sheet(expression))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_space_format_affixes() {
+    let source = source_numbers::input("<r/>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = |expression: &str| {
+            format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="{expression}"/></xsl:template></xsl:stylesheet>"#
+            )
+        };
+        for (expression, expected) in [
+            ("format-number(-1234.5,'###0.00 ')", "-1234.50 "),
+            ("format-number(1.25,' PRE0.00 POST ')", " PRE1.25 POST "),
+            ("format-number(-1.25,' PRE0.00 POST ')", "- PRE1.25 POST "),
+            ("format-number(0,' 0 ')", " 0 "),
+            ("format-number('foo',' PRE0 POST ')", "NaN"),
+            ("format-number(1 div 0,' PRE0 POST ')", " PREInfinity POST "),
+        ] {
+            let program = selected(&[(PRINCIPAL, &sheet(expression))]).unwrap();
+            source_arithmetic::measured_controls(
+                &program,
+                &source,
+                expected,
+                &[WorkDomain::ResultNode],
+            );
+        }
+        let bad = selected(&[(PRINCIPAL, &sheet("format-number(1,' 0.0.0 ')"))]).unwrap();
+        assert!(
+            execute(
+                &bad,
+                &source,
+                "invalid",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap_err()
+            .contains("XTDE1310")
+        );
+        for expression in [
+            "format-number(1,'0 0')",
+            "format-number(1,'&#164;0')",
+            "format-number(1,' 0 ','named')",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &sheet(expression))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_number_of_formatted_literal() {
+    let source = source_numbers::input("<r/>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = |expression: &str| {
+            format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="{expression}"/></xsl:template></xsl:stylesheet>"#
+            )
+        };
+        for (inner, expected) in [
+            ("format-number(-1234.5,'###0.00 ')", "-1234.5"),
+            ("format-number(0,' 0.00 ')", "0"),
+            ("format-number(12,'0000')", "12"),
+            ("format-number(1234,'#,##0')", "NaN"),
+            ("format-number(1,'PRE0')", "NaN"),
+            ("format-number('foo','0')", "NaN"),
+            ("format-number(1 div 0,'0')", "NaN"),
+        ] {
+            let program = selected(&[(PRINCIPAL, &sheet(&format!("number({inner})")))]).unwrap();
+            source_arithmetic::measured_controls(
+                &program,
+                &source,
+                expected,
+                &[WorkDomain::ResultNode],
+            );
+        }
+        for expression in [
+            "number(number(format-number(1,'0')))",
+            "number(format-number(child,'0'))",
+            "number(format-number(1,'0','named'))",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &sheet(expression))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b31_rounded_format_literal() {
+    let source = source_numbers::input("<r/>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = |expression: &str| {
+            format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="{expression}"/></xsl:template></xsl:stylesheet>"#
+            )
+        };
+        for (number, expected) in [
+            ("-.5", "0.00"),
+            ("-0.0", "0.00"),
+            ("0.0", "0.00"),
+            ("1.5", "2.00"),
+            ("-1.5", "-1.00"),
+            ("-1.6", "-2.00"),
+            ("1234.5", "1,235.00"),
+        ] {
+            let expression = format!("format-number(round({number}),'#,##0.00')");
+            let program = selected(&[(PRINCIPAL, &sheet(&expression))]).unwrap();
+            source_arithmetic::measured_controls(
+                &program,
+                &source,
+                expected,
+                &[WorkDomain::ResultNode],
+            );
+        }
+        for expression in [
+            "format-number(round(round(1)),'0')",
+            "format-number(round(child),'0')",
+            "format-number(round(1+2),'0')",
+            "format-number(floor(1.5),'0')",
         ] {
             assert_eq!(
                 selected(&[(PRINCIPAL, &sheet(expression))])

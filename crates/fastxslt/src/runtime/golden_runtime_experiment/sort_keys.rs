@@ -336,17 +336,16 @@ fn evaluate_xslt10_variable_position_sort(
 ) -> Result<String, ExecutionFailure> {
     let nodes = evaluate_location_path_controlled(focus.source, focus.node, path, control)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    if !explicit_position_comparison && variables.temporary_tree(inputs.globals, variable).is_some()
-    {
-        control
-            .charge(WorkDomain::XPathOperation, 1)
-            .map_err(|failure| control_failure(failure, inputs.request_id))?;
-        return selected_sort_string(
-            focus.source,
-            nodes.first().copied(),
-            inputs.request_id,
+    if !explicit_position_comparison {
+        let node = value_evaluator::bare_variable_predicate_node(
+            inputs,
+            variable,
+            variables,
+            &nodes,
+            path.single_step_predicate_axis_is_reverse(),
             control,
-        );
+        )?;
+        return selected_sort_string(focus.source, node, inputs.request_id, control);
     }
     let position = sort_variable(inputs, variable, variables, control)?;
     control

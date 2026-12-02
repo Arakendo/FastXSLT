@@ -7,14 +7,13 @@ standards scope are decided.
 ## Current critical path
 
 Current operation: [bounded breadth campaign](../Campaigns/processor-edition-profile/breadth-workflow.md#live-b31-register-2026-11-18),
-**B30 accepted; B31 blocked16/30**. Selected1290→1321/3173 (+31); ordinary2504/3173 unchanged.
-Completed slices pass full gates, both replays and WASM. S17 is withdrawn for
-[C02 classification review](../Campaigns/processor-edition-profile/evidence/b31-c02-empty-template-name-classification-stop-2026-11-21.md); no further breadth pending maintainer disposition. Detailed gains,
+**B30 accepted; B31 complete30/30, review required**. Selected1290→1347/3173 (+57); ordinary2504/3173 unchanged.
+Completed slices pass full gates, both replays and WASM. See the
+[B31 completion review](../Campaigns/processor-edition-profile/evidence/b31-completion-review-2026-11-21.md); C01-C04 closed, no further batch pending maintainer disposition. Detailed gains,
 withdrawn candidates and exclusions are in the
 [B31 progress record](../Campaigns/processor-edition-profile/evidence/b31-progress-2026-11-18.md).
 [B29 review](../Campaigns/processor-edition-profile/evidence/b29-completion-review-2026-11-12.md)
-records +28 exact and all30 ordinary reports unchanged. B29/B30/B31 work remains
-uncommitted. No public/default/promotion change authorized.
+records +28 exact and all30 ordinary reports unchanged. Work since commit775d16f8 remains uncommitted. No public/default/promotion change authorized.
 Literal/source-path ID iteration is complete; copy54 now stops at xsl:copy.
 [Progress](../Campaigns/processor-edition-profile/evidence/b25-progress-2026-11-04.md).
 B24 historical result: **986 / 3,173 (+82)**; ordinary **2,504 / 3,173** unchanged.

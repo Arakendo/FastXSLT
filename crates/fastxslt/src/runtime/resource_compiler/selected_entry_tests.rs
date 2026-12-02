@@ -327,3 +327,64 @@ fn selected_b31_c01_dependency_global_argument_is_not_unbound() {
         assert_eq!(error.location.unwrap().resource, PRINCIPAL);
     }
 }
+
+#[test]
+fn selected_b31_c02_blank_template_names_are_invalid() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for name in ["", " ", "&#x9;&#xA;&#xD; "] {
+            for content in [
+                format!(
+                    r#"<xsl:template name="{name}">bad</xsl:template><xsl:template match="/">ok</xsl:template>"#
+                ),
+                format!(
+                    r#"<xsl:template match="/"><xsl:call-template name="{name}"/></xsl:template>"#
+                ),
+                format!(
+                    r#"<xsl:template match="/"><xsl:if test="false()"><xsl:call-template name="{name}"/></xsl:if>ok</xsl:template>"#
+                ),
+            ] {
+                let style = format!(
+                    r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{content}</xsl:stylesheet>"#
+                );
+                let error = selected(&[(PRINCIPAL, &style)]).unwrap_err();
+                assert_eq!(error.category, FailureCategory::Invalid);
+                assert_eq!(error.code, "FXST1013");
+                let location = error.location.unwrap();
+                assert_eq!(location.resource, PRINCIPAL);
+                assert!(location.span.start < location.span.end);
+            }
+        }
+        let valid = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template name="sink">ok</xsl:template><xsl:template match="/"><xsl:call-template name="sink"/></xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &valid)]).unwrap();
+        let unicode = selected(&[(PRINCIPAL, &valid.replace("sink", "é"))]).unwrap();
+        let source = Document::from_parsed(
+            parse_document("urn:c02", b"<r/>", super::super::XML_LIMITS).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            execute_compiled_stylesheet_for_test(&compiled, &source, "recovery").unwrap(),
+            "ok"
+        );
+        assert_eq!(
+            execute_compiled_stylesheet_for_test(&unicode, &source, "unicode").unwrap(),
+            "ok"
+        );
+    }
+}
+
+#[test]
+fn selected_b31_c02_dependency_name_provenance() {
+    let dependency = "https://example.invalid/names.xsl";
+    for relation in ["include", "import"] {
+        let principal = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="2.0"><xsl:{relation} href="names.xsl"/><xsl:template match="/">ok</xsl:template></xsl:stylesheet>"#
+        );
+        let module = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:template name=" "/></xsl:stylesheet>"#;
+        let error = selected(&[(PRINCIPAL, &principal), (dependency, module)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Invalid);
+        assert_eq!(error.code, "FXST1013");
+        assert_eq!(error.location.unwrap().resource, dependency);
+    }
+}

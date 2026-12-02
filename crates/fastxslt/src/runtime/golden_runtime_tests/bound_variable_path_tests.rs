@@ -1293,3 +1293,44 @@ fn bound_variable_path_releases_success_and_partial_failure_allocations() {
         }
     }
 }
+
+#[test]
+fn bare_variable_predicates_preserve_types_in_values_and_sort_keys() {
+    for (binding, expected, sorted) in [
+        (r#"select="2""#, "B", "ab"),
+        (r#"select="'2'""#, "A", "ba"),
+        (r#"select="''""#, "", "ab"),
+        (r#"select="contains('a','a')""#, "A", "ba"),
+        (r#"select="contains('a','b')""#, "", "ab"),
+        (r#"select="/r/n""#, "A", "ba"),
+        (r#"select="/r/absent""#, "", "ab"),
+        (r#"select="0""#, "", "ab"),
+    ] {
+        for global in [false, true] {
+            let binding = match (global, binding) {
+                (true, r#"select="contains('a','a')""#) => r#"select="true()""#,
+                (true, r#"select="contains('a','b')""#) => r#"select="false()""#,
+                _ => binding,
+            };
+            let declaration = format!(r#"<xsl:variable name="p" {binding}/>"#);
+            let body = format!(
+                r#"{}<out><xsl:for-each select="r"><xsl:value-of select="n[$p]"/>/<xsl:value-of select=".//n[$p]"/></xsl:for-each>|<xsl:for-each select="r/row"><xsl:sort select="*[$p]"/><xsl:value-of select="@id"/></xsl:for-each></out>"#,
+                if global { "" } else { &declaration }
+            );
+            let fixture = selected_document_fixture(
+                if global { &declaration } else { "" }, &body,
+                br#"<r><n>A</n><n>B</n><row id="a"><v>z</v><v>a</v></row><row id="b"><v>a</v><v>z</v></row></r>"#,
+            );
+            for view in [
+                WhitespaceRepresentation::VisibilityView,
+                WhitespaceRepresentation::CompleteReference,
+            ] {
+                assert_eq!(
+                    run(&fixture, view, None, &mut InvocationControl::unbounded()).unwrap(),
+                    format!("<out>{expected}/{expected}|{sorted}</out>"),
+                    "{binding}, global={global}"
+                );
+            }
+        }
+    }
+}

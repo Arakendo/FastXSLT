@@ -1,0 +1,88 @@
+--- a/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/value_admission/mod.rs
++++ b/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/value_admission/mod.rs
+@@ -1959,3 +1959,21 @@
+                 .strip_prefix("current()/@")
+                 .is_some_and(is_ascii_ncname)
+ }
++
++pub(super) fn direct_child_node_name(expression: &str) -> bool {
++    expression.len() <= 4096
++        && ["name(", "local-name(", "namespace-uri("]
++            .iter()
++            .any(|prefix| {
++                expression
++                    .strip_prefix(prefix)
++                    .and_then(|s| s.strip_suffix(')'))
++                    .is_some_and(|name| {
++                        name == "*"
++                            || is_ascii_ncname(name)
++                            || name.split_once(':').is_some_and(|(prefix, local)| {
++                                is_ascii_ncname(prefix) && is_ascii_ncname(local)
++                            })
++                    })
++            })
++}
+--- a/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/matched_integration.rs
++++ b/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/matched_integration.rs
+@@ -1949,6 +1949,7 @@
+         || !matches!(version, LocalVersion::ModernWitness(_))
+             && (value_admission::qualified_child_step(path)
+                 || value_admission::child_attribute_name(path)
++                || value_admission::direct_child_node_name(path)
+                 || value_admission::bounded_path_name(path))
+         || !matches!(version, LocalVersion::ModernWitness(_)) && value_admission::source_count(path)
+         || !matches!(version, LocalVersion::ModernWitness(_))
+--- a/crates/fastxslt/src/runtime/resource_compiler/selected_axis_dispatch_tests/composition_tests.rs
++++ b/crates/fastxslt/src/runtime/resource_compiler/selected_axis_dispatch_tests/composition_tests.rs
+@@ -1678,3 +1678,51 @@
+         }
+     }
+ }
++
++#[test]
++fn selected_b31_direct_child_name_functions() {
++    let source = input("<r xmlns:q='urn:one'><q:n>A</q:n><q:n>B</q:n><n>C</n></r>");
++    for version in ["1.0", "2.0", "3.0"] {
++        for (function, named, wildcard, plain) in [
++            ("name", "q:n", "q:n", "n"),
++            ("local-name", "n", "n", "n"),
++            ("namespace-uri", "urn:one", "urn:one", ""),
++        ] {
++            let style = format!(
++                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:one" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:value-of select="{function}(p:n)"/>|<xsl:value-of select="{function}(*)"/>|<xsl:value-of select="{function}(n)"/>|<xsl:value-of select="{function}(missing)"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
++            );
++            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
++            controls(&compiled, &source, &format!("{named}|{wildcard}|{plain}|"));
++            controls(&compiled, &input("<r/>"), "|||");
++            assert!(
++                execute(
++                    &compiled,
++                    &source,
++                    "active-cancel",
++                    &mut InvocationControl::unbounded()
++                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
++                )
++                .unwrap_err()
++                .contains("FXCT0001")
++            );
++            let failure = selected(&[(PRINCIPAL, &style.replace("p:n", "absent:n"))]).unwrap_err();
++            assert_eq!(failure.category, FailureCategory::Invalid, "{function} version {version}: {failure:?}");
++            for excluded in [
++                "local-name(p:n[last()-1])",
++                "namespace-uri(p:*)",
++                "local-name(p:n|n)",
++            ] {
++                assert_eq!(
++                    selected(&[(
++                        PRINCIPAL,
++                        &style.replace(&format!("{function}(p:n)"), excluded)
++                    )])
++                    .unwrap_err()
++                    .category,
++                    FailureCategory::Unsupported,
++                    "{excluded}"
++                );
++            }
++        }
++    }
++}

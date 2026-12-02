@@ -1,9 +1,9 @@
 # B31 C02: Empty template names reported as unsupported
 
-Date: 2026-11-21. **Provisional correctness blocker; maintainer review required.**
+Date: 2026-11-21. **Closed after authorized repair and independent verification.**
 Authority: [live workflow](../breadth-workflow.md#live-b31-register-2026-11-18)
 and [ADR-0026](../../../ADR/ADR-0026-evidence-gated-profile-promotion-and-frontier-progress.md).
-C02 is outside the slice denominator. S17 is withdrawn; S16 remains admitted.
+C02 is outside the slice denominator. The stop/withdrawal below is historical; S17 has resumed and completed.
 
 ## Observation
 
@@ -59,3 +59,23 @@ QName grammar, Unicode name support, named-template execution or public policy.
 Verify the repair independently, then restore S17 and replay before admitting it.
 No new AR or ADR is proposed; this appears to be a diagnostic correctness defect
 within existing ownership, subject to the campaign's maintainer review rule.
+
+## Resolution — 2026-11-21
+
+Maintainer authorized repair. Shared normalization rejects empty-after-trim names
+as Invalid/FXST1013 before normal name handling. Focused tests pin declarations,
+calls (including a false branch), versions1/2/3, dependency provenance and recovery.
+Already-supported Unicode names remain executable; no QName support was removed.
+Independent repair passes443 focused and2771 workspace tests, all gates and WASM.
+Selected1321 report unchanged; ordinary2504 and all counters unchanged, with only
+the blank-name diagnostic example wording updated.
+
+Resumed S17 passes444 focused and2772 workspace tests, all gates and WASM.
+[Repaired trace](b31-c02-repaired-name-trace-2026-11-21.txt) confirms84040/84041 now
+Invalid at the original spans. Selected1324 exact and127 expected-error credits
+are reported separately. Ordinary2504 remains unchanged.
+[Repair report](b31-c02-repair-selected-report-2026-11-21.txt),
+[resumed selected](b31-s17-resumed-selected-report-2026-11-21.txt),
+[ordinary](b31-s17-resumed-baseline-report-2026-11-21.txt),
+[identity](b31-s17-resumed-run-identity-2026-11-21.json).
+C02 is closed; B31 active17/30. Historical candidate/withdrawal evidence retained.

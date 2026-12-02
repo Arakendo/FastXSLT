@@ -79,6 +79,7 @@ use crate::xslt::golden_semantics_experiment::{
 #[path = "value_evaluator/xslt10_compatibility.rs"]
 mod xslt10_compatibility;
 pub(in crate::runtime) use xslt10_compatibility::atomic_string_value as xslt10_atomic_string_value;
+pub(super) use xslt10_compatibility::bare_variable_predicate_node;
 
 #[path = "value_evaluator/temporary_attribute_path.rs"]
 mod temporary_attribute_path;

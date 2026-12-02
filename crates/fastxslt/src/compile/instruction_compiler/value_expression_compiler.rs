@@ -672,6 +672,7 @@ pub(super) fn compile_value_expression_with_processor(
         return Ok(ValueExpression::Xslt10NodeNamePathUnionLast(alternatives));
     }
     if let Some(path) = compile_name_path(document, element, expression, location) {
+        let path = path?;
         return Ok(match static_context.compatibility {
             ValueCompatibilityMode::Modern => ValueExpression::NodeNamePath(path),
             ValueCompatibilityMode::Xslt10 => ValueExpression::Xslt10FirstNodeNamePath(path),
@@ -3341,7 +3342,7 @@ fn compile_name_path(
     element: NodeId,
     expression: &str,
     location: &SourceLocation,
-) -> Option<LocationPath> {
+) -> Option<Result<LocationPath, CompileFailure>> {
     let expression = expression.trim();
     let argument = ["name(", "fn:name("]
         .iter()
@@ -3354,16 +3355,24 @@ fn compile_name_path(
     if argument.is_empty() || !has_balanced_parentheses(argument) {
         return None;
     }
-    let mut path = parse_location_path(argument, location.clone())
-        .or_else(|failure| match failure {
-            PathFailure::Unsupported { .. } if argument.contains(':') => {
-                parse_qualified_child_path(argument, location.clone(), |prefix| {
-                    namespace_for_prefix(document, element, prefix).map(str::to_owned)
-                })
-            }
-            failure => Err(failure),
-        })
-        .ok()?;
+    let path = parse_location_path(argument, location.clone()).or_else(|failure| match failure {
+        PathFailure::Unsupported { .. } if argument.contains(':') => {
+            parse_qualified_child_path(argument, location.clone(), |prefix| {
+                namespace_for_prefix(document, element, prefix).map(str::to_owned)
+            })
+        }
+        failure => Err(failure),
+    });
+    let mut path = match path {
+        Ok(path) => path,
+        Err(
+            failure @ PathFailure::Invalid {
+                standard_code: "XPST0081",
+                ..
+            },
+        ) => return Some(Err(map_path_failure(failure))),
+        Err(_) => return None,
+    };
     if let Some(namespace) = effective_xpath_default_namespace(document, element) {
         for step in &mut path.steps {
             if let PathStep::ChildNamed(local) = step {
@@ -3374,7 +3383,7 @@ fn compile_name_path(
             }
         }
     }
-    Some(path)
+    Some(Ok(path))
 }
 
 fn compile_expanded_name_path(
@@ -3662,5 +3671,51 @@ mod tests {
         );
         assert_eq!(top_level_argument_count("'name', 'value', 3"), Some(3));
         assert_eq!(top_level_argument_count("'name', broken("), None);
+    }
+}
+
+#[cfg(test)]
+mod name_path_diagnostic_tests {
+    use super::*;
+    use crate::compile::golden_stylesheet_experiment::document_element;
+    use crate::xml::quick_xml_experiment::{ParseLimits, parse_document};
+
+    #[test]
+    fn b31_c03_name_path_preserves_invalid_prefix_and_unsupported_fallthrough() {
+        let document = Document::from_parsed(
+            parse_document(
+                "urn:c03",
+                b"<r xmlns:p='urn:one'/>",
+                ParseLimits {
+                    max_events: 100,
+                    max_depth: 8,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let root = document_element(&document).unwrap();
+        let location = document.location(root);
+        for expression in ["name(absent:n)", "fn:name(absent:n)"] {
+            let error = compile_name_path(&document, root, expression, location)
+                .unwrap()
+                .unwrap_err();
+            assert_eq!(error.category, CompileCategory::Invalid);
+            assert_eq!(error.code, "XPST0081");
+            assert_eq!(error.location, *location);
+        }
+        for expression in ["name(p:n)", "name(n)", "name(*)"] {
+            assert!(
+                compile_name_path(&document, root, expression, location)
+                    .unwrap()
+                    .is_ok()
+            );
+        }
+        for expression in ["name(unsupported-function())", "other(n)"] {
+            assert!(
+                compile_name_path(&document, root, expression, location).is_none(),
+                "{expression}"
+            );
+        }
     }
 }

@@ -1,0 +1,73 @@
+--- a/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/matched_integration.rs
++++ b/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/matched_integration.rs
+@@ -1733,6 +1733,28 @@
+     Ok(true)
+ }
+ 
++fn selected_bound_child_predicate(
++    document: &Document,
++    element: NodeId,
++    expression: &str,
++    version: LocalVersion,
++    bindings: &[String],
++) -> Result<bool, CompileFailure> {
++    if matches!(version, LocalVersion::ModernWitness(_)) || expression.len() > 4096 {
++        return Ok(false);
++    }
++    if let Some((child, name)) = expression
++        .strip_suffix(']')
++        .and_then(|s| s.split_once("[$"))
++        && is_ascii_ncname(child)
++        && is_ascii_ncname(name)
++    {
++        validate_value_binding(document, element, name, bindings)?;
++        return Ok(true);
++    }
++    Ok(false)
++}
++
+ fn selected_bound_child_path(
+     document: &Document,
+     element: NodeId,
+@@ -1771,6 +1793,7 @@
+     }
+     if selected_keys::literal_value(expression, version)
+         || selected_bound_child_path(document, element, expression, version, bindings)?
++        || selected_bound_child_predicate(document, element, expression, version, bindings)?
+     {
+         return lower_selected_value_of(document, element, version, escaping);
+     }
+--- a/crates/fastxslt/src/runtime/resource_compiler/selected_axis_dispatch_tests/composition_tests.rs
++++ b/crates/fastxslt/src/runtime/resource_compiler/selected_axis_dispatch_tests/composition_tests.rs
+@@ -1929,3 +1929,31 @@
+         }
+     }
+ }
++
++#[test]
++fn selected_b31_bare_variable_predicate_types() {
++    let source = input("<doc idx='2'><item>A</item><item>B</item></doc>");
++    for version in ["1.0", "2.0", "3.0"] {
++        for (binding, expected) in [
++            (r#"<xsl:variable name="n">2</xsl:variable>"#, "A"),
++            (r#"<xsl:variable name="n" select="'2'"/>"#, "A"),
++            (r#"<xsl:variable name="n" select="''"/>"#, ""),
++            (r#"<xsl:variable name="n" select="@idx"/>"#, "A"),
++        ] {
++            let style = format!(
++                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="doc">{binding}<xsl:value-of select="item[$n]"/></xsl:template></xsl:stylesheet>"#
++            );
++            let program =
++                selected(&[(PRINCIPAL, &style)]).unwrap_or_else(|e| panic!("{binding}: {e:?}"));
++            let actual = execute(
++                &program,
++                &source,
++                "typed-predicate",
++                &mut InvocationControl::unbounded(),
++            )
++            .unwrap();
++            assert_eq!(actual, expected, "version {version}: {binding}");
++            controls(&program, &source, expected);
++        }
++    }
++}

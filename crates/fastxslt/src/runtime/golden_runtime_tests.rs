@@ -9072,7 +9072,7 @@ fn xslt10_numeric_variables_select_path_positions() {
         <xsl:variable name="first" select="1"/>
         <xsl:variable name="third" select="3"/>
         <xsl:variable name="fraction" select="'2.5'"/>
-        <xsl:template match="doc"><xsl:variable name="rtf">2</xsl:variable><xsl:value-of select="a[position() = $first]"/>|<xsl:value-of select="a[$third]"/>|<xsl:value-of select="a[$third = position()]"/>|<xsl:value-of select="a[$fraction]"/>|<xsl:value-of select="a[$rtf]"/></xsl:template>
+        <xsl:template match="doc"><xsl:variable name="rtf">2</xsl:variable><xsl:value-of select="a[position() = $first]"/>|<xsl:value-of select="a[$third]"/>|<xsl:value-of select="a[$third = position()]"/>|<xsl:value-of select="a[$fraction]"/>|<xsl:value-of select="a[position() = $fraction]"/>|<xsl:value-of select="a[$rtf]"/></xsl:template>
     </xsl:stylesheet>"#;
     let mut resources = ResourceSetBuilder::new(ResourceLimits::new(2, 8_192, 16_384));
     resources
@@ -9091,7 +9091,9 @@ fn xslt10_numeric_variables_select_path_positions() {
     let results = execute_transform_set(builder.seal()).expect("execute variable positions");
     assert_eq!(
         results.by_request["xslt10-variable-position"].serialized,
-        "A|C|C||A"
+        // A nonempty string is true as a bare predicate, but converts to
+        // fractional 2.5 in an explicit numeric position comparison.
+        "A|C|C|A||A"
     );
 }
 

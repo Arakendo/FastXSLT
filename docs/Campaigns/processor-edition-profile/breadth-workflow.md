@@ -6392,3 +6392,141 @@ Candidate S17 passes gates and reaches1324 exact (+3), but exposes NamedTemplate
 ### B31 C02 restored checkpoint verified — 2026-11-21
 
 Restored S16 passes focused441/1, workspace2769/105, all repository gates, both3173 replays and WASM. Both reports are byte-identical to S16; all495 source/script/catalog hashes match. S17 remains withdrawn; C02 requires maintainer disposition before further breadth. Admitted count16/30, selected1321 (+31 batch; +15 this session), ordinary2504 unchanged. All processes finished; changes uncommitted.
+
+### B31 C02 repair authorized — 2026-11-21
+
+Maintainer authorized the bounded diagnostic repair and continuation. Verified S16 and the C02 stop were committed as775d16f8. Keep S17 withdrawn while repairing only empty/whitespace named-template name classification in shared normalization. Preserve unsupported valid name shapes, existing code/provenance, one compiler and profile defaults. Test declarations and calls across declared versions, dependency provenance and successful reuse; replay both profiles independently before restoring S17.
+
+### B31 C02 repair independently verified — 2026-11-21
+
+Shared blank-name normalization now emits Invalid/FXST1013 with original provenance. Declarations, calls, false-branch calls and dependency provenance are pinned across declared versions; existing Unicode template names remain executable. Focused443/1, workspace2771/105, all gates, both3173 replays and WASM pass;495 hashes verified. Selected1321 report is byte-identical to S16. Ordinary2504 and every counter are unchanged; only the blank-name diagnostic example text changed. Restore S17 next and confirm exact-case classifications before closing C02. Repair is not a breadth slice.
+
+### B31 C02 closed and S17 complete — 2026-11-21 — 17/30
+
+Resumed S17 gains namespace26/27 and node06: selected1321->1324, initialized1379->1382, success1365->1368, initialization failures1791->1788. Both blank-name corpus cases now Invalid/FXST1013 at unchanged spans; expected-error credits125->127, separately from exact coverage. Twenty-nine FXAR0031 traces reach later guards; the previously recorded reserved-XML-namespace source rejection is unchanged from candidate. No regression. Ordinary2504 unchanged and report byte-identical to independent repair. Focused444/1, workspace2772/105, all gates, both replays and WASM pass;495 hashes verified. C02 closed. B31 active17/30;13 slices remain authorized.
+
+### B31 S18 declared — 2026-11-21 — 17/30 complete
+
+Fresh namespace07/node04 refusals local-name(prefix:child), namespace10 namespace-uri(child) and node05 namespace-uri(*) identify direct child name functions. Admit name/local-name/namespace-uri over exactly one unqualified or qualified child name or *, bounded4096 bytes, through shared first-node name lowering. Exclude qualified attributes, namespace-axis nodes, predicates, unions and longer paths. Pin first-document-order conversion over multiple matches, prefix versus URI identity, empty selection, compilation bindings, versions and controls. Stop after both full replays and gates.
+
+### B31 provisional C03 — 2026-11-21 — S18 withdrawn
+
+Focused S18 control confirms name(absent:n) loses its undeclared-prefix error in shared compile_name_path and reports Unsupported/FXXP1001. Preserve candidate and failure evidence; withdraw S18. All495 hashes match verified S17. Count17/30, selected1324, ordinary2504, C02 closed. No further breadth pending [C03 disposition](evidence/b31-c03-name-path-error-classification-stop-2026-11-21.md). Recommend bounded shared diagnostic propagation repair before restoring S18.
+
+### B31 C03 repair authorized — 2026-11-21
+
+Maintainer authorized continuation. Repair only shared name-path diagnostic propagation; preserve unsupported recognizer fallthrough and existing error timing. S18 remains withdrawn during independent repair verification. No scope/default/API change.
+
+### B31 C03 repair independently replayed — 2026-11-21
+
+All repository gates, both conserved replays and WASM passed. Selected1324 and ordinary2504 reports unchanged. Restore S18 and add the direct shared-compiler regression before final closure; no corpus gain credited to repair.
+
+### B31 C03 closed; S18 complete — 2026-11-21 — 18/30
+
+Shared name-path compilation now preserves XPST0081 undeclared-prefix diagnostics, retaining other recognizer fallthrough. A direct helper regression pins valid QName resolution, provenance and unsupported fallback; restored S18 controls pass across declared versions. All gates, dual replays and WASM pass;495 hashes verified. Selected1324->1332 (+8): namespace07/10/12, node04/05, string32/33/34. Initialized1382->1390, success1368->1376, initialization failures1788->1780; namespace11 reaches a later guard. No other counter change; ordinary2504 byte-identical. Focused445/1, workspace2774/105. C03 closed; B31 active18/30.
+
+### B31 S19 declared — 2026-11-21 — 18/30 complete
+
+Unchanged namespace09 first refuses local-name(baz2:b/@baz1:attrib2). Admit name/local-name/namespace-uri over exactly one named child followed by one named attribute, with either name optionally qualified, through shared path/name compilation. Require at least one qualified name;4096-byte bound. Exclude wildcards, additional steps, predicates, unions, construction and ownership changes. Pin first-document-order conversion, namespace URI versus lexical prefix, missing attributes, unbound prefixes, versions and controls. Stop after full gates and both conserved replays.
+
+### B31 S19 complete — 2026-11-21 — 19/30
+
+Qualified child/attribute name functions gain namespace09, string30/31/35/36: selected1332->1337 (+5), initialized1390->1395, success1376->1381, initialization failures1780->1775. namespace11 reaches another guard. No other changes; ordinary2504 byte-identical. Focused446/1, workspace2775/105, all gates, both replays and WASM passed;495 hashes verified.
+
+### B31 S20 declared — 2026-11-21 — 19/30 complete
+
+Unchanged node15 now refuses name(.)!='' in xsl:when. Admit shared context-name equality/inequality against a string literal, either operand order, using existing shared recognizer and Boolean compiler. Bound4096 bytes and selected-legacy contexts. Exclude path arguments, ordered comparison, dynamic operands, namespace-node expansion and new grammar. Pin document/element/attribute/text/comment/PI names, lexical prefix identity, empty name, if/choose, versions, static body errors and budget/cancellation/reuse. Stop after gates and both replays.
+
+### B31 S20 complete — 2026-11-21 — 20/30
+
+Context-name inequality removes node15's named blocker; it now refuses .!=''. Selected1337 and all counters unchanged; ordinary2504 byte-identical. Focused447/1, workspace2776/105, all gates, both replays and WASM passed;495 hashes verified. Historical B20 negative name(.)!='item' was replaced by still-excluded ordered comparison; positive mixed-node/control regression verifies new behavior. No unexplained regression.
+
+### B31 S21 declared — 2026-11-21 — 20/30 complete
+
+Unchanged node15 next refuses .!=''. Admit only shared context-string inequality to a literal (either operand order), bounded4096 bytes, through canonical comparison recognition and compiler. Exclude path/variable/dynamic operands and ordered comparisons; no other functions or axes. Pin all ordinary node kinds, empty/nonempty strings, document/element string-value excluding comments/PIs, reversed operands, versions and controls. Stop after gates and both conserved replays; no automatic adjacency widening.
+
+### B31 S21 complete — 2026-11-21 — 21/30
+
+Context-string inequality makes node15 exact: selected1337->1338, initialized1395->1396, success1381->1382, initialization failures1775->1774. No other movement; ordinary2504 byte-identical. Focused448/1, workspace2777/105, all gates, both replays and WASM pass;495 hashes verified. Older inequality refusal became an ordered-comparison refusal, with positive/control coverage for admitted inequality.
+
+### B31 S22 declared — 2026-11-21 — 21/30 complete
+
+Unchanged namespace11 refuses namespace-uri(baz2:b-three/c-four). Admit name/local-name/namespace-uri over exactly two named child steps (each optionally qualified; at least one qualified), bounded4096 bytes. Reuse shared name/path compilation and first-document-order conversion. Exclude wildcards, attributes, predicates, unions, further steps and ownership changes. Pin multiple matches, prefix/URI identity, absent descendants, unbound prefixes, declared versions and controls. Stop after full gates and both replays.
+
+### B31 S22 complete — 2026-11-21 — 22/30
+
+Two-child name functions make namespace11 exact: selected1338->1339, initialized1396->1397, success1382->1383, initialization failures1774->1773. No other changes; ordinary2504 byte-identical. Focused449/1, workspace2778/105, all gates, both replays and WASM passed;495 hashes verified. Clippy size pressure in admitted_value was resolved by grouping the existing name-function checks in their private admission owner; no semantics moved and no lint waiver.
+
+### B31 S23 declared — 2026-11-21 — 22/30 complete
+
+Unchanged position98/99 refuse count(ancestor-or-self::node()) before later ancestor dispatch. Admit exactly this count expression through shared path/count semantics. Exclude other count axes, predicates, namespace nodes and dispatch expansion. Pin document, element, attribute, text, comment and PI focus, root inclusion and depth, selected versions and controls. Stop after full gates and both conserved replays; later dispatch is separately ranked.
+
+### B31 S23 complete — 2026-11-21 — 23/30
+
+Ancestor-or-self node count removes the named position98/99 blocker; both now refuse ancestor-or-self::node() apply-templates. Selected1339 and all counters unchanged; ordinary2504 byte-identical. Focused450/1, workspace2779/105, all gates, both replays and WASM passed;495 hashes verified.
+
+### B31 S24 declared — 2026-11-21 — 23/30 complete
+
+Position98/99 now refuse ancestor-or-self::node() dispatch in mode census. Admit exactly that selector for apply-templates via existing shared selection/dispatch. Exclude iteration expansion, predicates, namespace nodes and other new axes. Pin document/element/attribute focus, root inclusion, document order versus reverse-axis proximity, position/size, modes, caller restoration, versions and controls. Stop after gates and both replays.
+
+### B31 S24 complete — 2026-11-21 — 24/30
+
+Ancestor-or-self node dispatch makes position98/99 exact: selected1339->1341, initialized1397->1399, success1383->1385, initialization failures1773->1771. No other changes; ordinary2504 byte-identical. Focused451/1, workspace2780/105, all gates, both replays and WASM passed;495 hashes verified.
+
+### B31 S25 declared — 2026-11-21 — 24/30 complete
+
+Unchanged Microsoft ConflictResolution84477 and Elements89108 refuse value-of * and //* respectively. Admit exactly these element-wildcard value paths under selected-legacy first-node string conversion. Exclude predicates, other axes, attributes, unions and construction changes. Pin multiple nodes, empty first node, descendant text aggregation excluding comments/PIs, empty selection and attribute context, declared versions and controls. Stop after full gates and both replays.
+
+### B31 S25 complete — 2026-11-21 — 25/30
+
+Wildcard value conversion gains Microsoft ConflictResolution84477 and Elements89108: selected1341->1343, initialized1399->1401, success1385->1387, initialization failures1771->1769. Direct-DTD frontier109->110 is Elements89108's existing internal ELEMENT declaration becoming reachable after successful compilation; no DTD policy change. All other counters unchanged; ordinary2504 byte-identical. Focused452/1, workspace2781/105, all gates, both replays and WASM passed;495 hashes verified.
+
+### B31 S26 declared — 2026-11-21 — 25/30 complete
+
+Unchanged Microsoft XSLTFunctions_testWithNumber refuses format-number(-1234.5, '###0.00 '). Admit U+0020 spaces alongside existing ASCII-letter picture affixes for the existing bounded default-format numeric/literal operands. Preserve4096 expression bytes and128 picture bytes. Exclude internal spaces in active numeric sections, currency signs, named formats, new numeric expressions and formatter changes. Pin leading/trailing spaces, sign placement, NaN/Infinity, invalid picture diagnostics and result controls across declared versions. Stop after full gates and both replays.
+
+### B31 S26 complete — 2026-11-21 — 26/30
+
+Space affixes remove testWithNumber's format-number blocker; it now refuses number(format-number(...)). Selected1343 and all counters unchanged; ordinary2504 byte-identical. Focused453/1, workspace2782/105, all gates, both replays and WASM passed;495 hashes verified. Older PRE 0 refusal replaced by internal-space PRE 0 0; new execution/control evidence covers admitted affixes.
+
+### B31 S27 declared — 2026-11-21 — 26/30 complete
+
+Unchanged testWithNumber next refuses number(format-number(-1234.5, '###0.00 ')). Admit a single number() wrapper around the already admitted bounded literal default-format call, through shared formatted-number conversion. Keep4096-byte outer bound and all inner limits. Exclude arbitrary nested conversion, source operands, named formats and new numeric grammar. Pin trimmed decimal conversion, grouping/affix/Infinity/NaN conversion to NaN under selected1.0, versions and result controls. Stop after gates and both replays.
+
+### B31 S27 complete — 2026-11-21 — 27/30
+
+Number-of-formatted-literal composition makes testWithNumber exact: selected1343->1344, initialized1401->1402, success1387->1388, initialization failures1769->1768. No other changes; ordinary2504 byte-identical. Focused454/1, workspace2783/105, all gates, both replays and WASM passed;495 hashes verified.
+
+### B31 S28 declared — 2026-11-21 — 27/30 complete
+
+Unchanged Microsoft XSLTFunctions_testOn-0.00 refuses format-number(round(-.5), '#,##0.00'). Admit one round() of an already-bounded finite numeric literal as the existing default formatter's numeric operand. Preserve all expression/picture limits and shared rounding/legacy zero formatting. Exclude nested round, dynamic operands, other arithmetic/functions and named formats. Pin half ties, negative fractions, signed zero formatting, result budgets/cancellation and versions. Stop after full gates and both conserved replays.
+
+### B31 S28 complete — 2026-11-21 — 28/30
+
+Round-literal format admission makes testOn-0.00 exact: selected1344->1345, initialized1402->1403, success1388->1389, initialization failures1768->1767. No other changes; ordinary2504 byte-identical. Focused455/1, workspace2784/105, all gates, both replays and WASM passed;495 hashes verified.
+
+### B31 S29 declared — 2026-11-21 — 28/30 complete
+
+Unchanged variable07 refuses item[$n]. Preflight/admit only one unqualified named child step with one bare unqualified visible variable predicate, bounded4096 bytes, using existing binding validation and shared variable-position lowering. Exclude explicit position equality, longer/qualified paths, other predicates and new ownership. Pin numeric position versus string/Boolean/node-set effective Boolean value and temporary-tree behavior, local shadowing/unbound diagnostics, versions and controls. Stop immediately on a shared type-conversion defect; otherwise run gates and both replays.
+
+### B31 provisional C04 — 2026-11-21 — S29 withdrawn, stopped28/30
+
+Admitted string variable n='2' used in item[$n] returns B instead of A. Shared runtime converts the variable string value into a position, violating the numeric-versus-Boolean predicate distinction. Temporary-tree control passes; numeric initializer controls were unsupported and not widened. Preserve failing test/patch, withdraw S29, and stop under the correctness rule. All495 restored hashes match verified S28; selected1345 (+55 batch), ordinary2504 unchanged. S29 does not count; S30 not started. C02/C03 closed; [C04 review](evidence/b31-c04-variable-predicate-type-stop-2026-11-21.md) is provisional outside the denominator and requires maintainer disposition. No further breadth pending review.
+
+### B31 C04 repair authorized — 2026-11-21 — 28/30 complete
+
+Maintainer authorized the recorded bounded shared runtime repair. Reuse the existing typed grouped-predicate resolver for bare child/axis value predicates, their sort-key consumer, and the equivalent descendant-child value consumer. Preserve explicit position comparisons and numeric proximity behavior; no initializer grammar expansion or new evaluator. Resume the previously declared S29 only after typed correctness/control evidence. Full verification and both conserved replays remain mandatory. Numeric/global initializer forms outside existing admission are not added to make probes compile.
+
+### B31 S29 complete / C04 closed — 2026-11-21 — 29/30
+
+Authorized typed-predicate repair and resumed child[$variable] admission pass verification, both full replays and WASM. Selected 1345 -> 1346 exact (Lotus variable07); initialized 1403 -> 1404, successful 1389 -> 1390, initialization failures 1767 -> 1766. Other counters unchanged; ordinary 2504 report byte-identical. Focused 456 passed / 1 ignored. The original C04 failure remains preserved; hand-authored string-fraction expectation corrected with an explicit numeric-comparison control. No imported expectations changed.
+
+### B31 S30 declared — 2026-11-21 — 29/30 complete
+
+Fresh S29 frontier retains Lotus namespace142 at count(namespace::*[name(.)!='xml']); its subsequent name/local-name/namespace-uri calls use the identical filtered axis. Admit exactly those four scalar consumers of current-element namespace::* with one name(.) inequality against a bounded literal. Reuse accepted derived namespace identity and shared scalar evaluation. Limits: 4096 expression bytes, 128 literal bytes. Exclude position filters, arbitrary paths, namespace construction/copy/dispatch, string/URI predicates, other comparisons and new ownership. Pin default/implicit xml/named bindings, first-node behavior, empty selection, non-element focus, versions, exact/one-less controls, cancellation and recovery. Stop after full gates and both replays, then return at 30/30 without adjacent expansion.
+
+### B31 S30 complete — 2026-11-21 — 30/30, review required
+
+Filtered namespace scalar admission makes Lotus namespace142 exact: selected 1346 -> 1347; initialized 1404 -> 1405; successful 1390 -> 1391; initialization failures 1766 -> 1765. All other counters unchanged. Ordinary 2504 report byte-identical. Focused 458/1, workspace 2788/105; all repository gates, both full replays and WASM passed. All 495 source/script/catalog hashes match final capture. The non-element probe uses already admitted template dispatch rather than expanding iteration selectors.
+
+B31 closes 30/30: selected 1290 -> 1347 (+57), ordinary 2504 unchanged; expected-error credits 125 -> 127 separately. C01-C04 closed; no unexplained regression. Stop for [maintainer completion review](evidence/b31-completion-review-2026-11-21.md). No B32 work or further breadth without disposition.

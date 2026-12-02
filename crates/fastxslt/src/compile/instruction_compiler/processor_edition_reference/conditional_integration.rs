@@ -60,6 +60,12 @@ pub(super) fn compile(
                     .or_else(|| {
                         self_axis_condition(document, element, expression, version, location)
                     })
+                    .or_else(|| {
+                        context_name_condition(document, element, expression, version, location)
+                    })
+                    .or_else(|| {
+                        context_string_inequality(document, element, expression, version, location)
+                    })
                     .or_else(|| focus_equality(document, element, expression, version, location))
                     .or_else(|| position_ordered(document, element, expression, version, location))
                     .or_else(|| {
@@ -476,6 +482,54 @@ fn child_numeric_less(
         || !literal.bytes().all(|byte| byte.is_ascii_digit())
         || literal.parse::<u32>().is_err()
     {
+        return None;
+    }
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
+}
+
+fn context_name_condition(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if matches!(version, LocalVersion::ModernWitness(_)) || expression.len() > 4096 {
+        return None;
+    }
+    super::boolean_expression_compiler::parse_context_name_comparison(expression)?;
+    super::boolean_expression_compiler::compile(
+        document,
+        element,
+        expression,
+        location,
+        crate::xslt::golden_semantics_experiment::StringComparison::Codepoint,
+        true,
+    )
+    .ok()
+}
+
+fn context_string_inequality(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    location: &SourceLocation,
+) -> Option<BooleanExpression> {
+    if matches!(version, LocalVersion::ModernWitness(_)) || expression.len() > 4096 {
+        return None;
+    }
+    let (_, equal) =
+        super::boolean_expression_compiler::parse_context_string_comparison(expression)?;
+    if equal {
         return None;
     }
     super::boolean_expression_compiler::compile(

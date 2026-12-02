@@ -1,0 +1,27 @@
+   Compiling fastxslt v0.1.0 (F:\LocalSource\FastXSLT\crates\fastxslt)
+warning: hard linking files in the incremental compilation cache failed. copying files instead. consider moving the cache directory to a file system which supports hard linking in session dir `\\?\F:\LocalSource\FastXSLT\target\debug\incremental\fastxslt-1f0xwn6z3vo3q\s-hodvk4ekzj-1p4o4x8-working`
+
+warning: `fastxslt` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.51s
+     Running unittests src\lib.rs (target\debug\deps\fastxslt-4a35883efc5936f7.exe)
+
+running 1 test
+test runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b31_direct_child_name_functions ... FAILED
+
+failures:
+
+---- runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b31_direct_child_name_functions stdout ----
+
+thread 'runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b31_direct_child_name_functions' (55164) panicked at crates\fastxslt\src\runtime\resource_compiler\selected_axis_dispatch_tests\composition_tests.rs:1709:13:
+assertion `left == right` failed: name version 1.0: ExecutionFailure { code: "FXXP1001", category: Unsupported, request_id: None, work_domain: None, location: Some(SourceLocation { resource: "https://example.invalid/main.xsl", span: 173..212 }), detail: "the expression uses syntax outside the private location-path grammar: name(absent:n) at https://example.invalid/main.xsl:173..212" }
+  left: Unsupported
+ right: Invalid
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    runtime::golden_runtime_experiment::resource_compiler::selected_entry_tests::selected_axis_dispatch_tests::composition::selected_b31_direct_child_name_functions
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2830 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p fastxslt --lib`

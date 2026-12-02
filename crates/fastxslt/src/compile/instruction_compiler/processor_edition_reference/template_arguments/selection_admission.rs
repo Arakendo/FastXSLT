@@ -9,6 +9,7 @@ pub(super) fn refuses(select: &str) -> bool {
             | "//*"
             | "//ancestor::*"
             | "node()"
+            | "ancestor-or-self::node()"
             | "text()"
             | "comment()"
             | "./comment()"

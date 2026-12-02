@@ -1357,7 +1357,7 @@ fn selected_b14_context_string_conditions() {
                 expected
             );
         }
-        for expression in ["..='b'", "string(.)='b'", ".!='b'", ".=1", "child[1]='b'"] {
+        for expression in ["..='b'", "string(.)='b'", ".>'b'", ".=1", "child[1]='b'"] {
             assert!(
                 compile(
                     &sheet(&format!(r#"<xsl:if test="{expression}"/>"#), version),
@@ -1667,7 +1667,7 @@ fn selected_b20_context_name_conditions() {
             );
         }
         for expression in [
-            "name(.)!='item'",
+            "name(.)>'item'",
             "local-name()='item'",
             "name(child)='item'",
             "name($v)='item'",

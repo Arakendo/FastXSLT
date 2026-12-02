@@ -1286,7 +1286,7 @@ fn is_context_position_not_equal_size(expression: &str) -> bool {
     )
 }
 
-fn parse_context_string_comparison(expression: &str) -> Option<(&str, bool)> {
+pub(super) fn parse_context_string_comparison(expression: &str) -> Option<(&str, bool)> {
     // A comparison character inside a quoted equality operand is literal text.
     // Keep the older inequality admission below unchanged.
     if let Some((left, right)) = split_top_level_symbol(expression, b'=') {
@@ -1422,7 +1422,7 @@ fn parse_path_boolean_expression(
     Ok(None)
 }
 
-fn parse_context_name_comparison(expression: &str) -> Option<(&str, bool)> {
+pub(super) fn parse_context_name_comparison(expression: &str) -> Option<(&str, bool)> {
     for (operator, equal) in [("!=", false), ("=", true)] {
         let Some((left, right)) = expression.split_once(operator) else {
             continue;
