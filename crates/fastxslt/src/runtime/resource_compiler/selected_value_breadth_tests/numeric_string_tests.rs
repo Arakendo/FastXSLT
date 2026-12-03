@@ -385,3 +385,31 @@ fn b13_c01_numeric_string_conversion_preflight() {
         ["0", "2", "9007199254740992", "0", "2", "9007199254740993"]
     );
 }
+
+#[test]
+fn consolidation_c2_finite_literal_values_and_controls() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("0", "0"),
+            ("-0.0", "0"),
+            ("0002.5000", "2.5"),
+            (".5", "0.5"),
+            ("-.5", "-0.5"),
+            ("  2.5  ", "2.5"),
+            ("9007199254740993", "9007199254740992"),
+        ] {
+            assert_eq!(
+                execute(
+                    &program(version, expression).unwrap(),
+                    &source(),
+                    "c2-literal",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+    }
+    controls("9007199254740993");
+    controls("-.5");
+}

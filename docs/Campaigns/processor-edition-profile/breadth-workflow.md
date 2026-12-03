@@ -6530,3 +6530,92 @@ Fresh S29 frontier retains Lotus namespace142 at count(namespace::*[name(.)!='xm
 Filtered namespace scalar admission makes Lotus namespace142 exact: selected 1346 -> 1347; initialized 1404 -> 1405; successful 1390 -> 1391; initialization failures 1766 -> 1765. All other counters unchanged. Ordinary 2504 report byte-identical. Focused 458/1, workspace 2788/105; all repository gates, both full replays and WASM passed. All 495 source/script/catalog hashes match final capture. The non-element probe uses already admitted template dispatch rather than expanding iteration selectors.
 
 B31 closes 30/30: selected 1290 -> 1347 (+57), ordinary 2504 unchanged; expected-error credits 125 -> 127 separately. C01-C04 closed; no unexplained regression. Stop for [maintainer completion review](evidence/b31-completion-review-2026-11-21.md). No B32 work or further breadth without disposition.
+
+### B31 accepted; consolidation C1 authorized — 2026-12-02
+
+Maintainer approved B31 and requested commit plus the proposed bounded compiler
+consolidation. B31 is committed as e9e2d2fe. B32 breadth has not started.
+[Consolidation checkpoint](evidence/compiler-consolidation-checkpoint-2026-12-02.md)
+fixes C1 scope: share Boolean and/or/not recognition and assembly, preserve leaf
+policy, admission bounds, errors and both full reports; stop after its gates.
+This is architectural alignment under existing ADRs, not a new promotion or
+permission to delete admission guards. Future consolidation scope must be named
+before implementation and retain the same early-stop rules.
+
+### Consolidation C1 complete — 2026-12-02
+
+Shared Boolean operator composition replaces duplicated ordinary/selected
+assembly. Selected leaf policy, static/deferred errors, binding checks and
+admission ceilings remain unchanged. Frozen reference642 comparisons pass;
+focused458/1, workspace2790/105, all gates/WASM pass. Both full corpus reports
+are byte-identical to B31 S30 (selected1347, ordinary2504);497 hashes verified.
+[Checkpoint](evidence/compiler-consolidation-checkpoint-2026-12-02.md) records
+remaining value-admission debt and next bounded investigation. No B32 breadth
+started. C1 does not establish complete ADR-0023 consolidation.
+
+### Consolidation C2 authorized — 2026-12-02
+
+Maintainer accepted C1 and authorized one bounded value-eligibility experiment,
+including subtraction/work measurements. C2 targets finite numeric literal
+admission and lowering only; [scope](evidence/compiler-consolidation-c2-2026-12-02.md).
+No B32 breadth. Preserve all limits and both reports; no default/API changes.
+
+### Consolidation C2 complete — 2026-12-02
+
+Finite numeric admission retains canonical output for shared value-of construction.
+One selected guard removed, two canonical/routing functions added; production
++35/-18 = net+17 lines. Canonical folding for an admitted standalone numeric
+literal goes2->1 by source-path inspection; timing/allocations unmeasured.
+Both reports byte-identical to C1; selected1347, ordinary2504. Focused459/1,
+workspace2792/105; full gates/WASM pass;497 hashes verified.
+[C2 evidence](evidence/compiler-consolidation-c2-2026-12-02.md) records the tradeoff,
+differential tests and remaining duplicate recognition. No B32 breadth started.
+
+### Consolidation C3 authorized — 2026-12-02
+
+Maintainer authorized the next bounded consolidation after C2. Target: equivalent
+unescaped string-literal recognition in instruction compilation and numeric
+folding, reusing the static-string owner. No admission widening or B32 breadth.
+[Scope and results](evidence/compiler-consolidation-c3-2026-12-02.md).
+
+### Consolidation C3 complete - 2026-12-02
+
+Two duplicate literal recognizers removed; net -22 production lines.
+55,999 inputs / 111,998 differential comparisons pass. Focused459/1,
+workspace2793/105; all gates/WASM pass. Both reports byte-identical to C2:
+selected1347, ordinary2504;497 hashes verified. No B32 breadth.
+[C3 evidence](evidence/compiler-consolidation-c3-2026-12-02.md).
+
+### Consolidation C4 authorized - 2026-12-02
+
+Maintainer continuation authorizes one equivalent path-predicate literal
+recognizer removal. Scope excludes differently permissive stylesheet/attribute
+recognition and all breadth. Production delta +1/-13 = net -12 lines; no new
+function. Full preservation gates pending.
+[C4 evidence](evidence/compiler-consolidation-c4-2026-12-02.md).
+
+### Consolidation C4 complete - 2026-12-02
+
+One path-predicate recognizer removed; net -12 production lines. Focused459/1,
+workspace2793/105; all gates/WASM pass. Both full reports byte-identical to C3:
+selected1347, ordinary2504;497 hashes verified. No breadth/profile changes.
+[C4 evidence](evidence/compiler-consolidation-c4-2026-12-02.md).
+
+## Maintainer sequencing decision - 2026-12-02
+
+Accept and commit verified C1-C4; end standalone consolidation as a prerequisite
+for completing integration/breadth. Resume corpus-driven work under accepted
+ADRs and the existing thirty-slice interval. Consolidate when a concrete next
+feature would otherwise duplicate recognition or semantics, or when a demonstrated
+correctness, maintenance or performance problem requires it. Harmless temporary
+duplication is not itself a reason to delay progress. Preserve one shared semantic
+compiler/runtime with explicit policy differences; this is not permission for a
+second evaluator, relaxed admission or architecture changes. No ADR amendment.
+
+## Live B32 register - 2026-12-02
+
+Authorized by the maintainer's instruction to record, commit and continue.
+Completed: **0/30**. Start selected1347/3173; ordinary2504/3173, conserved C4
+reports. Next: fresh refusal ranking and shared-owner preflight before declaring
+S1. No active semantic slice yet; no known unresolved provisional blocker.
+Consolidation checkpoints are not counted as breadth slices.

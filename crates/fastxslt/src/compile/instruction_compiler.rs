@@ -1,4 +1,5 @@
 //! Private compilation of XSLT sequence constructors and instructions.
+use crate::xpath::static_string_experiment::quoted_literal as xpath_string_literal;
 
 use crate::xdm::atomic_value_experiment::{AtomicValue, BuiltinAtomicType};
 use crate::xdm::owned_tree_experiment::{
@@ -3320,18 +3321,6 @@ fn effective_string_comparison(
         current = document.parent(node);
     }
     Ok(StringComparison::Codepoint)
-}
-
-fn xpath_string_literal(expression: &str) -> Option<&str> {
-    if expression.len() < 2 {
-        return None;
-    }
-    let quote = expression.as_bytes()[0];
-    if !matches!(quote, b'\'' | b'"') || expression.as_bytes().last() != Some(&quote) {
-        return None;
-    }
-    let value = &expression[1..expression.len() - 1];
-    (!value.as_bytes().contains(&quote)).then_some(value)
 }
 
 fn parse_generated_temporary_root(expression: &str) -> Option<(&str, Option<&str>)> {

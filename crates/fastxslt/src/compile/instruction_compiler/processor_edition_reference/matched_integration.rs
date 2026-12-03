@@ -42,8 +42,8 @@ mod selected_introspection;
 #[path = "value_admission/mod.rs"]
 mod value_admission;
 use value_admission::{
-    finite_numeric_value, literal_boolean_pair_value, literal_boolean_value,
-    literal_delimiter_value, literal_number_value, literal_string_boolean_value,
+    literal_boolean_pair_value, literal_boolean_value, literal_delimiter_value,
+    literal_number_value, literal_string_boolean_value,
 };
 
 #[path = "keys/mod.rs"]
@@ -1806,16 +1806,14 @@ fn value_of_with_options(
     {
         return lower_selected_value_of(document, element, version, escaping);
     }
-    if let Some(number) =
-        selected_introspection::version_number(document, element, expression, version)
-    {
-        // value-of converts the numeric property to text. This does not admit
-        // it as a string-valued variable or into other typed expression owners.
+    if let Some(mut literal) = selected_constant_value(document, element, expression, version) {
+        // Preserve the canonical value once; shared construction calls its lowerer once.
+        // Neither literals nor numeric introspection gain variable-initializer admission.
         return compile_value_of_with_validated_options(
             document,
             element,
             escaping,
-            &mut |_, _, _, _| Ok(ValueExpression::LiteralString(number.to_string())),
+            &mut |_, _, _, _| Ok(ValueExpression::LiteralString(std::mem::take(&mut literal))),
         );
     }
     let numeric_variable = selected_numeric_variable(expression, version);
@@ -1918,6 +1916,23 @@ fn validate_value_binding(
     ))
 }
 
+fn selected_constant_value(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+) -> Option<String> {
+    selected_introspection::version_number(document, element, expression, version)
+        .map(|number| number.to_string())
+        .or_else(|| {
+            (!matches!(version, LocalVersion::ModernWitness(_)) && expression.len() <= 4096)
+                .then(|| {
+                    crate::xpath::constant_numeric_experiment::fold_finite_xpath_literal(expression)
+                })
+                .flatten()
+        })
+}
+
 fn lower_selected_value_of(
     document: &Document,
     element: NodeId,
@@ -1985,7 +2000,6 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::focus_equality(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_value(path)
-        || !matches!(version, LocalVersion::ModernWitness(_)) && finite_numeric_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::comparison_value(path)
         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_pair_value(path)

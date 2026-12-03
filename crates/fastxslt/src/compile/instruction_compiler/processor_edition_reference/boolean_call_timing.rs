@@ -196,29 +196,12 @@ fn parse(
         return None;
     }
     let expression = boolean_expression_compiler::strip_enclosing_parentheses(expression.trim());
-    for (parts, conjunction) in [
-        (
-            boolean_expression_compiler::split_top_level_or(expression),
-            false,
-        ),
-        (
-            boolean_expression_compiler::split_top_level_and(expression),
-            true,
-        ),
-    ] {
-        if let Some((left, right)) = parts {
-            let (left, left_call) = parse(left, location, version, depth + 1, static_leaf)?;
-            let (right, right_call) = parse(right, location, version, depth + 1, static_leaf)?;
-            let (left, right) = (Box::new(left), Box::new(right));
-            return Some((
-                if conjunction {
-                    BooleanExpression::And { left, right }
-                } else {
-                    BooleanExpression::Or { left, right }
-                },
-                left_call || right_call,
-            ));
-        }
+    if let Some(result) = boolean_expression_compiler::compile_composition_with(
+        expression,
+        &mut |operand| parse(operand, location, version, depth + 1, static_leaf).ok_or(()),
+        &|left, right| left || right,
+    ) {
+        return result.ok();
     }
     if matches!(
         version,
@@ -247,21 +230,11 @@ fn parse(
             true,
         ));
     }
-    for (name, negate) in [("not(", true), ("boolean(", false)] {
-        if let Some(argument) = expression
-            .strip_prefix(name)
-            .and_then(|s| s.strip_suffix(')'))
-        {
-            let (value, call) = parse(argument, location, version, depth + 1, static_leaf)?;
-            return Some((
-                if negate {
-                    BooleanExpression::Not(Box::new(value))
-                } else {
-                    value
-                },
-                call,
-            ));
-        }
+    if let Some(argument) = expression
+        .strip_prefix("boolean(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        return parse(argument, location, version, depth + 1, static_leaf);
     }
     if let Some(value) = static_leaf(expression) {
         return Some((value, true));
@@ -316,3 +289,7 @@ fn dynamic_leaf(
         crate::xpath::path_experiment::parse_location_path(expression, location.clone()).ok()?;
     Some((BooleanExpression::NodeExists(path), false))
 }
+
+#[cfg(test)]
+#[path = "boolean_call_timing/consolidation_tests.rs"]
+mod consolidation_tests;

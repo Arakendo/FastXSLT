@@ -6,14 +6,18 @@ standards scope are decided.
 
 ## Current critical path
 
-Current operation: [bounded breadth campaign](../Campaigns/processor-edition-profile/breadth-workflow.md#live-b31-register-2026-11-18),
-**B30 accepted; B31 complete30/30, review required**. Selected1290→1347/3173 (+57); ordinary2504/3173 unchanged.
-Completed slices pass full gates, both replays and WASM. See the
-[B31 completion review](../Campaigns/processor-edition-profile/evidence/b31-completion-review-2026-11-21.md); C01-C04 closed, no further batch pending maintainer disposition. Detailed gains,
-withdrawn candidates and exclusions are in the
-[B31 progress record](../Campaigns/processor-edition-profile/evidence/b31-progress-2026-11-18.md).
-[B29 review](../Campaigns/processor-edition-profile/evidence/b29-completion-review-2026-11-12.md)
-records +28 exact and all30 ordinary reports unchanged. Work since commit775d16f8 remains uncommitted. No public/default/promotion change authorized.
+Completed checkpoint: [bounded compiler consolidation](../Campaigns/processor-edition-profile/evidence/compiler-consolidation-checkpoint-2026-12-02.md)
+after accepted B31 (30/30, selected1290→1347/3173; ordinary2504/3173 unchanged).
+B31 is committed as e9e2d2fe. C1 shares Boolean operator recognition/assembly;
+C2 also reuses canonical finite numeric results rather than folding twice.
+All gates and WASM pass, and both full corpus reports remain byte-identical to B31.
+[C2 evidence](../Campaigns/processor-edition-profile/evidence/compiler-consolidation-c2-2026-12-02.md) records net+17 production lines and the bounded work reduction.
+[C3](../Campaigns/processor-edition-profile/evidence/compiler-consolidation-c3-2026-12-02.md) removes two duplicate literal recognizers (net -22 lines); both reports remain byte-identical and all gates/WASM pass.
+[C4](../Campaigns/processor-edition-profile/evidence/compiler-consolidation-c4-2026-12-02.md) removes the equivalent path-predicate recognizer (net -12 lines), with the same preservation gates passing.
+Value-admission duplication remains an explicit follow-up. No B32 breadth,
+public/default/promotion change, or wholesale guard removal is authorized by C1.
+Detailed gains and historical dispositions remain in the
+[B31 completion review](../Campaigns/processor-edition-profile/evidence/b31-completion-review-2026-11-21.md).
 Literal/source-path ID iteration is complete; copy54 now stops at xsl:copy.
 [Progress](../Campaigns/processor-edition-profile/evidence/b25-progress-2026-11-04.md).
 B24 historical result: **986 / 3,173 (+82)**; ordinary **2,504 / 3,173** unchanged.
@@ -9215,3 +9219,9 @@ Web3D semantics.
   allocation, and retained memory only after semantic fidelity passes.
 
 B29 C01 is closed after authorized repair: [parent-name comparison stop](../Campaigns/processor-edition-profile/evidence/b29-c01-parent-name-correctness-stop-2026-11-12.md). S19 resumed and completed; both profiles and WASM verified.
+
+
+Maintainer sequencing decision (2026-12-02): C1-C4 end the standalone
+consolidation prerequisite. Resume B32 corpus breadth at0/30 under the existing
+workflow; consolidate as needed for concrete features, not as an exhaustive
+cleanup gate. [Live decision/register](../Campaigns/processor-edition-profile/breadth-workflow.md#maintainer-sequencing-decision---2026-12-02).

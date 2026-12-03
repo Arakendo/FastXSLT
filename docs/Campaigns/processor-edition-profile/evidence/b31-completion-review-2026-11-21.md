@@ -1,6 +1,6 @@
 # B31 completion review
 
-Date: 2026-11-21. **30/30 bounded slices complete; maintainer review required.**
+Date: 2026-11-21. **30/30 bounded slices complete; accepted on 2026-12-02.**
 Authority: [live register](../breadth-workflow.md#live-b31-register-2026-11-18),
 [ADR-0026](../../../ADR/ADR-0026-evidence-gated-profile-promotion-and-frontier-progress.md).
 R0 remains 9/9. No new default, API, supported-profile claim or promotion.
@@ -73,3 +73,9 @@ Accept B31 and authorize another bounded batch after a fresh refusal ranking.
 Keep the existing early stops and 30-slice review interval. Prefer concrete shared
 value/dispatch blockers; do not expand variable-rooted conversion intent or namespace
 construction simply because related code is warm. B32 has not started.
+
+## Maintainer disposition — 2026-12-02
+
+Accepted and committed as e9e2d2fe. Proceed with the separately bounded
+[compiler consolidation checkpoint](compiler-consolidation-checkpoint-2026-12-02.md)
+before another breadth batch. Historical verification results above are unchanged.

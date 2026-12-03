@@ -277,7 +277,7 @@ fn static_atom_string(source: &str, xslt10: bool) -> Option<String> {
     }
 }
 
-fn quoted_literal(source: &str) -> Option<&str> {
+pub(crate) fn quoted_literal(source: &str) -> Option<&str> {
     for quote in ['\'', '"'] {
         if let Some(value) = source
             .strip_prefix(quote)
@@ -506,5 +506,64 @@ mod tests {
             fold_xslt10_substring_literals("substring(path, 0 div 0, 3)"),
             None
         );
+    }
+}
+
+#[cfg(test)]
+mod consolidation_c3_tests {
+    use super::quoted_literal;
+    fn reference_0(expression: &str) -> Option<&str> {
+        if expression.len() < 2 {
+            return None;
+        }
+        let quote = expression.as_bytes()[0];
+        if !matches!(quote, b'\'' | b'"') || expression.as_bytes().last() != Some(&quote) {
+            return None;
+        }
+        let value = &expression[1..expression.len() - 1];
+        (!value.as_bytes().contains(&quote)).then_some(value)
+    }
+
+    fn reference_1(expression: &str) -> Option<&str> {
+        for quote in ['\'', '"'] {
+            if let Some(value) = expression
+                .strip_prefix(quote)
+                .and_then(|value| value.strip_suffix(quote))
+            {
+                return (!value.contains(quote)).then_some(value);
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn c3_preserves_both_previous_literal_recognizers() {
+        fn check(source: &str) {
+            let result = quoted_literal(source);
+            assert_eq!(result, reference_0(source), "compiler: {source:?}");
+            assert_eq!(result, reference_1(source), "numeric: {source:?}");
+            if let Some(value) = result {
+                assert_eq!(value.as_ptr(), source[1..].as_ptr());
+            }
+        }
+        fn visit(source: &mut String, depth: usize) {
+            check(source);
+            if depth == 0 {
+                return;
+            }
+            for ch in ['\'', '"', 'a', ' ', 'é', '\n'] {
+                let len = source.len();
+                source.push(ch);
+                visit(source, depth - 1);
+                source.truncate(len);
+            }
+        }
+        visit(&mut String::new(), 6);
+        for size in [4095, 4096, 4097] {
+            for quote in ['\'', '"'] {
+                check(&format!("{quote}{}{quote}", "a".repeat(size)));
+                check(&format!(" {quote}{}{quote}", "a".repeat(size)));
+            }
+        }
     }
 }

@@ -1,5 +1,9 @@
 //! Private compilation of instruction-local `XPath` boolean expressions.
 
+#[path = "boolean_expression_compiler/composition.rs"]
+mod composition;
+pub(super) use composition::compile as compile_composition_with;
+
 use crate::compile::golden_stylesheet_experiment::CompileFailure;
 use crate::xdm::owned_tree_experiment::{Document, NodeId, SourceLocation};
 use crate::xml::quick_xml_experiment::ExpandedName;
@@ -231,45 +235,22 @@ fn compile_composition(
     comparison: StringComparison,
     xslt10_compatibility: bool,
 ) -> Option<Result<BooleanExpression, CompileFailure>> {
-    let (left, right, is_and) = split_top_level_or(expression)
-        .map(|(left, right)| (left, Some(right), false))
-        .or_else(|| split_top_level_and(expression).map(|(left, right)| (left, Some(right), true)))
-        .or_else(|| {
-            expression
-                .strip_prefix("not(")
-                .and_then(|inner| inner.strip_suffix(')'))
-                .map(|inner| (inner, None, false))
-        })?;
-    let left = compile(
-        document,
-        element,
-        left,
-        location,
-        comparison,
-        xslt10_compatibility,
-    );
-    Some(match right {
-        None => left.map(Box::new).map(BooleanExpression::Not),
-        Some(right) => left.and_then(|left| {
+    compile_composition_with(
+        expression,
+        &mut |operand| {
             compile(
                 document,
                 element,
-                right,
+                operand,
                 location,
                 comparison,
                 xslt10_compatibility,
             )
-            .map(|right| {
-                let left = Box::new(left);
-                let right = Box::new(right);
-                if is_and {
-                    BooleanExpression::And { left, right }
-                } else {
-                    BooleanExpression::Or { left, right }
-                }
-            })
-        }),
-    })
+            .map(|value| (value, ()))
+        },
+        &|(), ()| (),
+    )
+    .map(|result| result.map(|(value, ())| value))
 }
 
 fn compile_xslt10_special(

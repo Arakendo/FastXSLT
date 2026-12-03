@@ -1,4 +1,5 @@
 //! Typed boolean composition for bounded predicates in location paths.
+use crate::xpath::static_string_experiment::quoted_literal as xpath_string_literal;
 
 use super::{
     ControlFailure, Document, InvocationControl, NodeId, NodeKind, PositionPredicate, WorkDomain,
@@ -2039,19 +2040,6 @@ fn parse_descendant_element_comparison_operator(
     } else {
         None
     }
-}
-
-fn xpath_string_literal(expression: &str) -> Option<&str> {
-    for delimiter in ['\'', '"'] {
-        if let Some(value) = expression
-            .strip_prefix(delimiter)
-            .and_then(|value| value.strip_suffix(delimiter))
-            .filter(|value| !value.contains(delimiter))
-        {
-            return Some(value);
-        }
-    }
-    None
 }
 
 fn strip_outer_parentheses(mut predicate: &str) -> &str {

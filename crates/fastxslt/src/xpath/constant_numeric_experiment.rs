@@ -1,4 +1,5 @@
 //! Checked exact-rational constants for the admitted conditional-expression slice.
+use crate::xpath::static_string_experiment::quoted_literal as xpath_string_literal;
 
 use std::cmp::Ordering;
 
@@ -114,6 +115,14 @@ pub(crate) fn fold_xslt10_finite_arithmetic_number(expression: &str) -> Option<f
     // Preserve the existing terminating-result and checked-exact admission gates.
     rational_to_decimal(value.exact)?;
     value.double.filter(|value| value.is_finite())
+}
+
+/// Fold only finite `XPath` numeric-literal syntax, retaining the canonical result.
+/// Broader numeric conversion callers continue to use their existing entry points.
+pub(crate) fn fold_finite_xpath_literal(expression: &str) -> Option<String> {
+    super::constant_boolean_experiment::parse_xpath_number_literal(expression)
+        .filter(|value| value.is_finite())?;
+    fold_xslt10_numeric_literal(expression)
 }
 
 pub(crate) fn fold_xslt10_numeric_literal(expression: &str) -> Option<String> {
@@ -581,18 +590,6 @@ pub(crate) fn evaluate_number_lexical(lexical: &str) -> Result<String, ConstantN
     } else {
         Ok("NaN".to_owned())
     }
-}
-
-fn xpath_string_literal(expression: &str) -> Option<&str> {
-    for quote in ['\'', '"'] {
-        if let Some(value) = expression
-            .strip_prefix(quote)
-            .and_then(|value| value.strip_suffix(quote))
-        {
-            return (!value.contains(quote)).then_some(value);
-        }
-    }
-    None
 }
 
 pub(super) fn canonical_finite_decimal(lexical: &str) -> Option<String> {
@@ -1625,5 +1622,57 @@ mod tests {
         );
         assert_eq!(fold_boolean_number_equality("number(source)=1"), None);
         assert_eq!(fold_boolean_number_equality("number(true())!=1"), None);
+    }
+}
+
+#[cfg(test)]
+mod finite_literal_consolidation_tests {
+    use super::*;
+
+    #[test]
+    fn c2_preserves_finite_literal_admission_and_canonical_text() {
+        let mut expressions: Vec<String> = [
+            "",
+            ".",
+            "-",
+            "-.",
+            "+1",
+            "1e0",
+            "NaN",
+            "INF",
+            "0",
+            "-0",
+            ".5",
+            "-.5",
+            "1.",
+            "1.25",
+            " 2.5 ",
+            "1+2",
+            "number(2)",
+            "9007199254740993",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+        for size in [1, 32, 309, 4096, 4097] {
+            expressions.push("9".repeat(size));
+            expressions.push("0".repeat(size));
+            expressions.push(format!("0.{}1", "0".repeat(size)));
+        }
+        for expression in expressions {
+            let old = expression.len() <= 4096
+                && crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(
+                    &expression,
+                )
+                .is_some_and(f64::is_finite)
+                && fold_xslt10_numeric_literal(&expression).is_some();
+            let retained = (expression.len() <= 4096)
+                .then(|| fold_finite_xpath_literal(&expression))
+                .flatten();
+            assert_eq!(retained.is_some(), old, "length {}", expression.len());
+            if old {
+                assert_eq!(retained, fold_xslt10_numeric_literal(&expression));
+            }
+        }
     }
 }

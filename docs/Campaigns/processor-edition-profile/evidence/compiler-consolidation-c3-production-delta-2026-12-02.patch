@@ -1,0 +1,65 @@
+--- crates/fastxslt/src/compile/instruction_compiler.rs (C2)
++++ crates/fastxslt/src/compile/instruction_compiler.rs (C3)
+@@ -1,4 +1,5 @@
+ //! Private compilation of XSLT sequence constructors and instructions.
++use crate::xpath::static_string_experiment::quoted_literal as xpath_string_literal;
+ 
+ use crate::xdm::atomic_value_experiment::{AtomicValue, BuiltinAtomicType};
+ use crate::xdm::owned_tree_experiment::{
+@@ -3322,18 +3323,6 @@
+     Ok(StringComparison::Codepoint)
+ }
+ 
+-fn xpath_string_literal(expression: &str) -> Option<&str> {
+-    if expression.len() < 2 {
+-        return None;
+-    }
+-    let quote = expression.as_bytes()[0];
+-    if !matches!(quote, b'\'' | b'"') || expression.as_bytes().last() != Some(&quote) {
+-        return None;
+-    }
+-    let value = &expression[1..expression.len() - 1];
+-    (!value.as_bytes().contains(&quote)).then_some(value)
+-}
+-
+ fn parse_generated_temporary_root(expression: &str) -> Option<(&str, Option<&str>)> {
+     let argument = generated_root_argument(expression)?;
+     let argument = argument.strip_prefix('$')?;
+--- crates/fastxslt/src/xpath/constant_numeric_experiment.rs (C2)
++++ crates/fastxslt/src/xpath/constant_numeric_experiment.rs (C3)
+@@ -1,4 +1,5 @@
+ //! Checked exact-rational constants for the admitted conditional-expression slice.
++use crate::xpath::static_string_experiment::quoted_literal as xpath_string_literal;
+ 
+ use std::cmp::Ordering;
+ 
+@@ -589,18 +590,6 @@
+     } else {
+         Ok("NaN".to_owned())
+     }
+-}
+-
+-fn xpath_string_literal(expression: &str) -> Option<&str> {
+-    for quote in ['\'', '"'] {
+-        if let Some(value) = expression
+-            .strip_prefix(quote)
+-            .and_then(|value| value.strip_suffix(quote))
+-        {
+-            return (!value.contains(quote)).then_some(value);
+-        }
+-    }
+-    None
+ }
+ 
+ pub(super) fn canonical_finite_decimal(lexical: &str) -> Option<String> {
+--- crates/fastxslt/src/xpath/static_string_experiment.rs (C2)
++++ crates/fastxslt/src/xpath/static_string_experiment.rs (C3)
+@@ -277,7 +277,7 @@
+     }
+ }
+ 
+-fn quoted_literal(source: &str) -> Option<&str> {
++pub(crate) fn quoted_literal(source: &str) -> Option<&str> {
+     for quote in ['\'', '"'] {
+         if let Some(value) = source
+             .strip_prefix(quote)

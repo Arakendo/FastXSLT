@@ -316,7 +316,10 @@ pub(super) fn literal_number_value(expression: &str) -> bool {
                                     .chain(fraction.bytes())
                                     .all(|b| b.is_ascii_digit())
                         })
-                        && finite_numeric_value(argument))
+                        && crate::xpath::constant_numeric_experiment::fold_finite_xpath_literal(
+                            argument,
+                        )
+                        .is_some())
             },
         )
 }
@@ -355,14 +358,6 @@ pub(super) fn mixed_boolean_equality_value(expression: &str) -> bool {
                     (boolean(left) && scalar(right)) || (scalar(left) && boolean(right))
                 })
         })
-}
-
-pub(super) fn finite_numeric_value(expression: &str) -> bool {
-    expression.len() <= 4096
-        && crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(expression)
-            .is_some_and(f64::is_finite)
-        && crate::xpath::constant_numeric_experiment::fold_xslt10_numeric_literal(expression)
-            .is_some()
 }
 
 pub(super) fn literal_boolean_value(expression: &str) -> bool {

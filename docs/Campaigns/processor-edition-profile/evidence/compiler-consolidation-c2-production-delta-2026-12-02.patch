@@ -1,0 +1,112 @@
+--- a/crates/fastxslt/src/xpath/constant_numeric_experiment.rs
++++ b/crates/fastxslt/src/xpath/constant_numeric_experiment.rs
+@@ -114,6 +114,14 @@
+     // Preserve the existing terminating-result and checked-exact admission gates.
+     rational_to_decimal(value.exact)?;
+     value.double.filter(|value| value.is_finite())
++}
++
++/// Fold only finite `XPath` numeric-literal syntax, retaining the canonical result.
++/// Broader numeric conversion callers continue to use their existing entry points.
++pub(crate) fn fold_finite_xpath_literal(expression: &str) -> Option<String> {
++    super::constant_boolean_experiment::parse_xpath_number_literal(expression)
++        .filter(|value| value.is_finite())?;
++    fold_xslt10_numeric_literal(expression)
+ }
+ 
+ pub(crate) fn fold_xslt10_numeric_literal(expression: &str) -> Option<String> {
+--- a/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/matched_integration.rs
++++ b/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/matched_integration.rs
+@@ -42,8 +42,8 @@
+ #[path = "value_admission/mod.rs"]
+ mod value_admission;
+ use value_admission::{
+-    finite_numeric_value, literal_boolean_pair_value, literal_boolean_value,
+-    literal_delimiter_value, literal_number_value, literal_string_boolean_value,
++    literal_boolean_pair_value, literal_boolean_value, literal_delimiter_value,
++    literal_number_value, literal_string_boolean_value,
+ };
+ 
+ #[path = "keys/mod.rs"]
+@@ -1806,16 +1806,14 @@
+     {
+         return lower_selected_value_of(document, element, version, escaping);
+     }
+-    if let Some(number) =
+-        selected_introspection::version_number(document, element, expression, version)
+-    {
+-        // value-of converts the numeric property to text. This does not admit
+-        // it as a string-valued variable or into other typed expression owners.
++    if let Some(mut literal) = selected_constant_value(document, element, expression, version) {
++        // Preserve the canonical value once; shared construction calls its lowerer once.
++        // Neither literals nor numeric introspection gain variable-initializer admission.
+         return compile_value_of_with_validated_options(
+             document,
+             element,
+             escaping,
+-            &mut |_, _, _, _| Ok(ValueExpression::LiteralString(number.to_string())),
++            &mut |_, _, _, _| Ok(ValueExpression::LiteralString(std::mem::take(&mut literal))),
+         );
+     }
+     let numeric_variable = selected_numeric_variable(expression, version);
+@@ -1918,6 +1916,23 @@
+     ))
+ }
+ 
++fn selected_constant_value(
++    document: &Document,
++    element: NodeId,
++    expression: &str,
++    version: LocalVersion,
++) -> Option<String> {
++    selected_introspection::version_number(document, element, expression, version)
++        .map(|number| number.to_string())
++        .or_else(|| {
++            (!matches!(version, LocalVersion::ModernWitness(_)) && expression.len() <= 4096)
++                .then(|| {
++                    crate::xpath::constant_numeric_experiment::fold_finite_xpath_literal(expression)
++                })
++                .flatten()
++        })
++}
++
+ fn lower_selected_value_of(
+     document: &Document,
+     element: NodeId,
+@@ -1985,7 +2000,6 @@
+         || !matches!(version, LocalVersion::ModernWitness(_))
+             && value_admission::focus_equality(path)
+         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_value(path)
+-        || !matches!(version, LocalVersion::ModernWitness(_)) && finite_numeric_value(path)
+         || !matches!(version, LocalVersion::ModernWitness(_))
+             && value_admission::comparison_value(path)
+         || !matches!(version, LocalVersion::ModernWitness(_)) && literal_boolean_pair_value(path)
+--- a/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/value_admission/mod.rs
++++ b/crates/fastxslt/src/compile/instruction_compiler/processor_edition_reference/value_admission/mod.rs
+@@ -316,7 +316,10 @@
+                                     .chain(fraction.bytes())
+                                     .all(|b| b.is_ascii_digit())
+                         })
+-                        && finite_numeric_value(argument))
++                        && crate::xpath::constant_numeric_experiment::fold_finite_xpath_literal(
++                            argument,
++                        )
++                        .is_some())
+             },
+         )
+ }
+@@ -355,14 +358,6 @@
+                     (boolean(left) && scalar(right)) || (scalar(left) && boolean(right))
+                 })
+         })
+-}
+-
+-pub(super) fn finite_numeric_value(expression: &str) -> bool {
+-    expression.len() <= 4096
+-        && crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(expression)
+-            .is_some_and(f64::is_finite)
+-        && crate::xpath::constant_numeric_experiment::fold_xslt10_numeric_literal(expression)
+-            .is_some()
+ }
+ 
+ pub(super) fn literal_boolean_value(expression: &str) -> bool {
