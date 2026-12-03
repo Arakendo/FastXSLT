@@ -6,16 +6,17 @@ standards scope are decided.
 
 ## Current critical path
 
-Completed checkpoint: [bounded compiler consolidation](../Campaigns/processor-edition-profile/evidence/compiler-consolidation-checkpoint-2026-12-02.md)
-after accepted B31 (30/30, selected1290→1347/3173; ordinary2504/3173 unchanged).
-B31 is committed as e9e2d2fe. C1 shares Boolean operator recognition/assembly;
-C2 also reuses canonical finite numeric results rather than folding twice.
-All gates and WASM pass, and both full corpus reports remain byte-identical to B31.
-[C2 evidence](../Campaigns/processor-edition-profile/evidence/compiler-consolidation-c2-2026-12-02.md) records net+17 production lines and the bounded work reduction.
-[C3](../Campaigns/processor-edition-profile/evidence/compiler-consolidation-c3-2026-12-02.md) removes two duplicate literal recognizers (net -22 lines); both reports remain byte-identical and all gates/WASM pass.
-[C4](../Campaigns/processor-edition-profile/evidence/compiler-consolidation-c4-2026-12-02.md) removes the equivalent path-predicate recognizer (net -12 lines), with the same preservation gates passing.
-Value-admission duplication remains an explicit follow-up. No B32 breadth,
-public/default/promotion change, or wholesale guard removal is authorized by C1.
+Current operation: B32 bounded corpus breadth, authorized for up to30 slices
+under the existing early-stop rules. C1-C4 and the maintainer sequencing decision
+are committed as70c50fa6. Standalone consolidation is no longer a prerequisite;
+consolidate when a concrete feature would otherwise duplicate semantics or a
+measured defect requires it. [Live register](../Campaigns/processor-edition-profile/breadth-workflow.md#live-b32-register---2026-12-02).
+
+The [C4 checkpoint](../Campaigns/processor-edition-profile/evidence/compiler-consolidation-c4-2026-12-02.md)
+preserves selected1347/3173 and ordinary2504/3173 byte-identically. Boolean
+composition is shared, numeric literal folding reuses its canonical result, and
+three duplicate literal recognizers are removed. Broader admission duplication
+remains; no public/default/promotion changes or wholesale guard removal.
 Detailed gains and historical dispositions remain in the
 [B31 completion review](../Campaigns/processor-edition-profile/evidence/b31-completion-review-2026-11-21.md).
 Literal/source-path ID iteration is complete; copy54 now stops at xsl:copy.

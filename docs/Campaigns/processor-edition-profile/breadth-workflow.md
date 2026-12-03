@@ -6619,3 +6619,17 @@ Completed: **0/30**. Start selected1347/3173; ordinary2504/3173, conserved C4
 reports. Next: fresh refusal ranking and shared-owner preflight before declaring
 S1. No active semantic slice yet; no known unresolved provisional blocker.
 Consolidation checkpoints are not counted as breadth slices.
+
+B32 S1 active: named-parent wildcard attribute match, unchanged axes129 witness.
+Scope/exclusions and fresh ranking: [progress](evidence/b32-progress-2026-12-02.md).
+Completed0/30; no automatic adjacent expansion.
+
+### B32 S1 complete - live count1/30
+
+Named-parent wildcard attribute matching admitted through shared typed patterns.
+Selected1347, ordinary2504; both full reports byte-identical, exact gain0.
+axes129 now reaches its independent scalar AVT refusal (span648..706), having
+passed the named template-pattern blocker (615..644). Named blocker closed;
+no unexplained regression. Focused460/1, workspace2794/105, all gates/WASM pass.
+No active slice, no provisional blocker. Next: shared AVT preflight, not automatic
+scope expansion. [Progress](evidence/b32-progress-2026-12-02.md).

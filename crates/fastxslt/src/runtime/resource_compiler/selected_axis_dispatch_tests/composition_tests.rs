@@ -2020,3 +2020,48 @@ fn selected_b31_namespace_scalar_boundaries() {
         }
     }
 }
+
+#[test]
+fn selected_b32_parent_attribute_wildcard_pattern() {
+    let source = input("<r xmlns:p='urn:p'><n a='A' p:b='B'/><p:n a='C'/><other a='D'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:apply-templates select="@*" mode="visit"/>|<xsl:value-of select="name(.)"/>;</xsl:for-each></xsl:template><xsl:template match="n/@*" mode="visit">named:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*" mode="visit">wild:<xsl:value-of select="."/>;</xsl:template><xsl:template match="n/@*">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(
+            &program,
+            &source,
+            "named:A;named:B;|n;wild:C;|p:n;wild:D;|other;",
+        );
+        let priority = style.replace(
+            r#"match="@*" mode="visit""#,
+            r#"match="@*" mode="visit" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "wild:A;wild:B;|n;wild:C;|p:n;wild:D;|other;",
+        );
+        assert!(
+            execute(
+                &program,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for excluded in ["n/@a", "r/n/@*", "/n/@*", "n//@*", "n/@*[1]", "n/@*|text()"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("n/@*", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}

@@ -160,6 +160,7 @@ fn validate_selected_module(
                 if !selected_pattern_admitted(part, &compiled, edition)
                     || (matches!(part, "@*" | "attribute::*" | "child::*")
                         || selected_named_attribute_pattern(part)
+                        || selected_parent_attribute_wildcard_pattern(part)
                         || selected_qualified_element_pattern(part))
                         && optional_attribute(document, child, None, "match").map(str::trim)
                             != Some(part)
@@ -419,6 +420,7 @@ fn selected_pattern_admitted(
             | "comment()"
             | "processing-instruction()"
     ) || selected_named_attribute_pattern(lexical)
+        || selected_parent_attribute_wildcard_pattern(lexical)
         || selected_qualified_element_pattern(lexical)
         || lexical
             .strip_prefix('/')
@@ -459,6 +461,10 @@ fn selected_qualified_element_pattern(lexical: &str) -> bool {
         && lexical
             .split_once(':')
             .is_some_and(|(prefix, local)| is_ascii_ncname(prefix) && is_ascii_ncname(local))
+}
+
+fn selected_parent_attribute_wildcard_pattern(lexical: &str) -> bool {
+    lexical.len() <= 4096 && lexical.strip_suffix("/@*").is_some_and(is_ascii_ncname)
 }
 
 fn selected_named_attribute_pattern(lexical: &str) -> bool {
