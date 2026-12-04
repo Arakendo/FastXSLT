@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete9/9; B28 accepted; B29 accepted; B30 accepted; B31 accepted30/30; consolidation C4 complete; B32 active1/30; C01 closed; B29 C01 closed; selected1347; ordinary2504**.
+Status: **R0 complete9/9; B28 accepted; B29 accepted; B30 accepted; B31 accepted30/30; consolidation C4 complete; B32 active3/30; C01 closed; B29 C01 closed; selected1348; ordinary2504**.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -18,8 +18,8 @@ duplicate literal recognizers (net -22 production lines); both reports remain
 byte-identical. [C4](evidence/compiler-consolidation-c4-2026-12-02.md) removes one
 more equivalent path-predicate recognizer (net -12 lines), with unchanged reports
 and all gates/WASM passing. Broader recognition debt remains. Maintainer ended standalone consolidation as a
-prerequisite and authorized B32. [S1](evidence/b32-progress-2026-12-02.md) is complete
-at1/30: a named match blocker removed, no exact gain; both reports unchanged. Resume unchanged-case breadth; consolidate
+prerequisite and authorized B32. [S1-S3](evidence/b32-progress-2026-12-02.md) are complete
+at3/30: selected1348 (+1, axes129), ordinary2504 unchanged. All gates/WASM pass. Resume unchanged-case breadth; consolidate
 when a concrete feature would otherwise duplicate semantics. See the
 [sequencing decision and live register](breadth-workflow.md#maintainer-sequencing-decision---2026-12-02).
 

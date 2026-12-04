@@ -17,6 +17,18 @@ pub(crate) fn compile_literal_result_attributes(
     document: &Document,
     element: NodeId,
 ) -> Result<Vec<LiteralAttribute>, CompileFailure> {
+    compile_literal_result_attributes_with_namespace_count(
+        document,
+        element,
+        uses_xslt10_compatibility(document, element),
+    )
+}
+
+pub(super) fn compile_literal_result_attributes_with_namespace_count(
+    document: &Document,
+    element: NodeId,
+    allow_namespace_count: bool,
+) -> Result<Vec<LiteralAttribute>, CompileFailure> {
     let mut attributes = Vec::new();
     for attribute in document.attributes(element) {
         let name = document
@@ -26,10 +38,11 @@ pub(crate) fn compile_literal_result_attributes(
             continue;
         }
         let lexical = document.string_value(*attribute);
-        let value = parse_literal_attribute_value_with_context(
+        let value = parse_literal_attribute_value_with_namespace_count(
             &lexical,
             document.location(*attribute),
             Some((document, element)),
+            allow_namespace_count,
         )?;
         attributes.push(LiteralAttribute {
             name: name.clone(),
@@ -45,6 +58,21 @@ pub(super) fn parse_literal_attribute_value_with_context(
     location: &SourceLocation,
     static_context: Option<(&Document, NodeId)>,
 ) -> Result<LiteralAttributeValue, CompileFailure> {
+    parse_literal_attribute_value_with_namespace_count(
+        lexical,
+        location,
+        static_context,
+        static_context
+            .is_some_and(|(document, element)| uses_xslt10_compatibility(document, element)),
+    )
+}
+
+fn parse_literal_attribute_value_with_namespace_count(
+    lexical: &str,
+    location: &SourceLocation,
+    static_context: Option<(&Document, NodeId)>,
+    allow_namespace_count: bool,
+) -> Result<LiteralAttributeValue, CompileFailure> {
     if lexical == "{position()}" {
         return Ok(LiteralAttributeValue::ContextPosition);
     }
@@ -57,10 +85,7 @@ pub(super) fn parse_literal_attribute_value_with_context(
     if matches!(lexical, "{name()}" | "{name(.)}") {
         return Ok(LiteralAttributeValue::ContextLexicalName);
     }
-    if lexical == "{count(namespace::*)}"
-        && static_context
-            .is_some_and(|(document, element)| uses_xslt10_compatibility(document, element))
-    {
+    if lexical == "{count(namespace::*)}" && allow_namespace_count {
         return Ok(LiteralAttributeValue::Xslt10ContextNamespaceCount(
             crate::xpath::path_experiment::qualified_nodes::parse("namespace::*", location.clone())
                 .map_err(super::map_path_failure)?,

@@ -8,15 +8,15 @@ use super::{
     BooleanExpression, CompileFailure, DeclaredVersion, Document, Edition, Instruction, NodeId,
     NodeKind, SourceLocation, ValueExpression, XSLT_NAMESPACE, boolean_expression_compiler,
     compile_apply_imports, compile_apply_templates, compile_copy_of,
-    compile_forward_fallbacks_with_body, compile_if_with_lowerers, compile_literal_element_parts,
-    compile_local_variable_name, compile_message_with_body, compile_select_variable,
-    compile_sequence_with_element_lowerer, compile_static_atomic_variable, compile_text,
-    compile_text_after_attribute_validation, compile_text_tree_variable_with_mode,
-    compile_value_of_with_validated_options, compiler, computed_element_compiler,
-    conditional_instruction_compiler, ensure_fallback_attributes, ensure_no_meaningful_children,
-    has_local_version, invalid, is_ascii_ncname, is_xslt_element, is_xslt10_template_element,
-    literal_attribute_compiler, meaningful_children, module_version, number_compiler,
-    optional_attribute, parse_literal_document_call, probe_declared_version,
+    compile_forward_fallbacks_with_body, compile_if_with_lowerers,
+    compile_literal_element_parts_with_namespace_count, compile_local_variable_name,
+    compile_message_with_body, compile_select_variable, compile_sequence_with_element_lowerer,
+    compile_static_atomic_variable, compile_text, compile_text_after_attribute_validation,
+    compile_text_tree_variable_with_mode, compile_value_of_with_validated_options, compiler,
+    computed_element_compiler, conditional_instruction_compiler, ensure_fallback_attributes,
+    ensure_no_meaningful_children, has_local_version, invalid, is_ascii_ncname, is_xslt_element,
+    is_xslt10_template_element, literal_attribute_compiler, meaningful_children, module_version,
+    number_compiler, optional_attribute, parse_literal_document_call, probe_declared_version,
     require_probe_attribute_set, required_attribute, template_invocation_compiler, unsupported,
     validate_exclude_result_prefixes, value_expression_compiler, xpath_string_literal,
     xslt10_static_introspection_compiler,
@@ -1229,6 +1229,12 @@ fn selected_literal(
         let value = document
             .value(*attr)
             .ok_or_else(|| refusal(document, child))?;
+        if matches!(edition, Edition::Legacy)
+            && matches!(value, "{name(.)}" | "{count(namespace::*)}")
+        {
+            // Canonical scalar AVTs; namespace-count eligibility follows the selected policy.
+            continue;
+        }
         if value.contains(['{', '}']) {
             let Some(expression) = value
                 .strip_prefix('{')
@@ -1248,7 +1254,12 @@ fn selected_literal(
             }
         }
     }
-    let (mut literal, excluded) = compile_literal_element_parts(document, child)?;
+    let (mut literal, excluded) = compile_literal_element_parts_with_namespace_count(
+        document,
+        child,
+        matches!(edition, Edition::Legacy)
+            || super::super::uses_xslt10_compatibility(document, child),
+    )?;
     if !excluded.is_empty() {
         return Err(refusal(document, child));
     }

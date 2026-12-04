@@ -2065,3 +2065,62 @@ fn selected_b32_parent_attribute_wildcard_pattern() {
         }
     }
 }
+
+#[test]
+fn selected_b32_context_name_avt() {
+    let source = input("<r xmlns:p='urn:p'><p:n p:a='v'/><n a='w'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:template match="/"><out root="{{name(.)}}"><xsl:for-each select="r/*"><n name="{{name(.)}}"><xsl:for-each select="@*"><a name="{{name(.)}}"/></xsl:for-each></n></xsl:for-each></out></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(
+            &program,
+            &source,
+            r#"<out root=""><n name="p:n"><a name="p:a"></a></n><n name="n"><a name="a"></a></n></out>"#,
+        );
+        for excluded in [
+            "{name()}",
+            "prefix{name(.)}",
+            "{local-name(.)}",
+            "{count(child::*)}",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("{name(.)}", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_namespace_count_avt() {
+    let source = input("<r xmlns:p='urn:p'><p:n p:a='v'/><n a='w'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:template match="/"><out count="{{count(namespace::*)}}"><xsl:for-each select="r/*"><n count="{{count(namespace::*)}}"><xsl:for-each select="@*"><a count="{{count(namespace::*)}}"/></xsl:for-each></n></xsl:for-each></out></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(
+            &program,
+            &source,
+            r#"<out count="0"><n count="2"><a count="0"></a></n><n count="2"><a count="0"></a></n></out>"#,
+        );
+        for excluded in [
+            "{count(child::*)}",
+            "prefix{count(namespace::*)}",
+            "{count(namespace::p)}",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("{count(namespace::*)}", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}

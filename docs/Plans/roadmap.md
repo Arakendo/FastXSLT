@@ -6,7 +6,8 @@ standards scope are decided.
 
 ## Current critical path
 
-Current operation: B32 bounded corpus breadth, authorized for up to30 slices
+Current operation: B32 bounded corpus breadth, complete3/30 (selected1348,
+ordinary2504), authorized for up to30 slices
 under the existing early-stop rules. C1-C4 and the maintainer sequencing decision
 are committed as70c50fa6. Standalone consolidation is no longer a prerequisite;
 consolidate when a concrete feature would otherwise duplicate semantics or a

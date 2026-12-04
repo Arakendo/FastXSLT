@@ -807,6 +807,18 @@ fn compile_literal_element_parts(
     document: &Document,
     element: NodeId,
 ) -> Result<(Instruction, Vec<NodeId>), CompileFailure> {
+    compile_literal_element_parts_with_namespace_count(
+        document,
+        element,
+        uses_xslt10_compatibility(document, element),
+    )
+}
+
+fn compile_literal_element_parts_with_namespace_count(
+    document: &Document,
+    element: NodeId,
+    allow_namespace_count: bool,
+) -> Result<(Instruction, Vec<NodeId>), CompileFailure> {
     validate_extension_element_prefixes(document, element)?;
     if is_declared_extension_element(document, element) {
         return Err(unsupported(
@@ -819,7 +831,12 @@ fn compile_literal_element_parts(
     validate_exclude_result_prefixes(document, element)?;
     let (computed_attributes, computed_attribute_nodes) =
         compile_computed_attributes(document, element)?;
-    let mut attributes = compile_literal_result_attributes(document, element)?;
+    let mut attributes =
+        literal_attribute_compiler::compile_literal_result_attributes_with_namespace_count(
+            document,
+            element,
+            allow_namespace_count,
+        )?;
     if uses_xslt10_compatibility(document, element) {
         attributes.retain(|literal| {
             !computed_attributes

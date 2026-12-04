@@ -6633,3 +6633,21 @@ passed the named template-pattern blocker (615..644). Named blocker closed;
 no unexplained regression. Focused460/1, workspace2794/105, all gates/WASM pass.
 No active slice, no provisional blocker. Next: shared AVT preflight, not automatic
 scope expansion. [Progress](evidence/b32-progress-2026-12-02.md).
+
+B32 S2 active: exact whole-value {name(.)} AVT, axes129 witness. Completed1/30.
+Namespace count explicitly excluded after local-version gate preflight.
+Scope: [progress](evidence/b32-progress-2026-12-02.md#s2---context-lexical-name-avt).
+
+B32 S2 complete2/30: isolated context-name AVT blocker closed; gain0. Both reports
+unchanged; all gates/WASM pass. S3 active: explicit selected qualification of
+existing namespace-count AVT lowering, per bounded scope in progress record.
+
+### B32 S3 complete - live count3/30
+
+S2/S3 admit exact context-name and namespace-count AVTs through shared lowering.
+Selected1348 (+1 batch total, axes129); ordinary2504 unchanged. S2 gain0 closed
+the isolated name AVT blocker; S3 gain1. Unsupported initialization -1; mismatches,
+execution failures and expected-error credits unchanged. Focused462/1,
+workspace2796/105; all gates/WASM pass;497 hashes verified. No provisional blocker.
+S1 committed asf964ddf8; S2/S3 uncommitted. Next: fresh refusal ranking for S4.
+[Evidence](evidence/b32-progress-2026-12-02.md#s3-outcome).
