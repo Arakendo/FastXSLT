@@ -7183,3 +7183,27 @@ Before extending single-level numbering, verify whether ordinary named-element n
 The ordinary end-to-end test number_pattern_element_kind emitted `2/1;3/;@[1]` on an input with two item elements, a preceding item processing instruction and an item attribute. The repaired shared number-pattern evaluator emits the expected `1/;2/1;@[]`. Named element patterns and sibling-position predicates now compare node kind as well as expanded name. Sibling traversal still charges every visited candidate. Both full reports and the selected refusal trace stayed identical. The regression test, 521 selected focused tests, 2,866 workspace tests, repository checks, WASM and the source/report hashes passed. The repair leaves B33 at 16/30. Reassess single-level numbering with a named from boundary against the unchanged first refusals.
 
 [Selected replay](evidence/b33-c05-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-c05-baseline-report-2026-12-05.txt), [run identity](evidence/b33-c05-run-identity-2026-12-05.json).
+
+### B33 pre-S17 processor-policy review, 2026-12-05
+
+Replayed the unchanged Lotus numbering06, numbering20, numbering24 and numbering25 stylesheets and sources with XslCompiledTransform. Compared the parsed output root's InnerText to the archived result root's InnerText as an independent diagnostic. Cases 06, 24 and 25 agreed on text. Case 20 differed on notes outside every chapter: the archive numbers them starting at 1, while XslCompiledTransform emits the format punctuation with no number. Notes inside chapters were numbered in both. This check awards no corpus credit.
+
+The ordinary evaluator deliberately numbers a self-matching context without a matching from ancestor. Its original evidence records the contrary, doubts-annotated Microsoft 84687 expectation. The published 1.0 Recommendation describes the ancestor search restriction; the numbering errata E23 and E24 address other cases. Applying the ordinary interpretation in the selected strict profile is the open policy question. Recommend retaining the shared rule and recording the interoperability difference. Keep the selected guard pending disposition. S17 has not started; both verified counts remain those of C05.
+
+[Ordinary numbering decision and doubts evidence](../oasis-xslt10/evidence/numbers/oasis-xslt10-single-number-self-before-from-boundary-2026-09-15.md) · [XSLT 1.0 numbering](https://www.w3.org/TR/xslt-10/#number) · [XSLT 1.0 errata](https://www.w3.org/1999/11/REC-xslt-19991116-errata/).
+
+### B33 S17 declared, 2026-12-05
+
+The maintainer approved the existing shared single-level numbering rule for the selected profile, including self-matching nodes outside a matching from ancestor. The difference from XslCompiledTransform observed above is a known compatibility difference. Lotus numbering06, numbering20, numbering24 and numbering25 first refuse an explicit single level with one unqualified ASCII element name as the from pattern. Admit that shape up to 4,096 bytes, with an empty effective XPath default namespace and the already bounded optional static decimal format. Keep the implicit count and shared numbering executor; exclude explicit counts, other levels, broader patterns and new formatting. Verify matching, absent and overlapping boundaries, empty-number controls, cancellation, budgets and both profiles before closure.
+
+### B33 S17 complete and S18 declared, 2026-12-05
+
+All four Lotus numbering witnesses became exact, and no other refusal trace changed. Selected exact rose from 1,493 to 1,497/3,173 and successful executions from 1,550 to 1,554. The ordinary report stayed byte-identical at 2,504. All 523 focused tests, repository/WASM gates and hashes passed. [Selected replay](evidence/b33-s17-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s17-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s17-run-identity-2026-12-05.json).
+
+Sixteen unchanged first refusals include Lotus match14, math08, sort31 and variable23 at global variable or parameter declarations with a positive integer literal. Admit childless unqualified ASCII-named global bindings with only name and select attributes, with one through fifteen ASCII digits and a nonzero value. Reuse shared integer lowering and invocation-owned global resolution. Exclude arithmetic, signs, fractions, zero, aliases, types, new read expressions and constructed defaults. Pin numeric value and string rendering, parameter precedence, isolation, limits, cancellation and adjacent refusals. Stop after both replays and the repository/WASM gates.
+
+### B33 S18 complete, 2026-12-05
+
+Lotus position96 now passes the archived output using a numeric global as a positional predicate. Selected exact rose to 1,498/3,173 (+58 across B33). Five expected-error cases now receive duplicate-global diagnostic credit; credits rose from 131 to 136. A targeted diagnostic replay confirmed Lotus match14 reached FXST1005 for a variable reference in a 1.0 match pattern. Sixteen traces advanced to later refusals. XML mismatches and execution failures remained six and 15. The ordinary report stayed byte-identical at 2,504/3,173.
+
+All 525 selected focused tests, 2,870 workspace tests, repository checks and the official WASM build passed. Both report hashes and 501 source hashes verified. B33 is active at 18/30. [Selected replay](evidence/b33-s18-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s18-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s18-run-identity-2026-12-05.json).

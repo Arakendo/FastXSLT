@@ -200,6 +200,11 @@ knowledge, edition recognition and actual capability must not impersonate one
 another. Accepted ownership does not promote the test-only reference or choose
 production defaults/public profile APIs.
 
+For ambiguous standards text, apply [ADR-0025's interpretation rule](docs/ADR/ADR-0025-compilation-graph-scoped-processor-edition-policy.md#resolving-ambiguity-in-the-selected-edition).
+Check the selected edition and its errata first. Record and test a compatible
+later W3C clarification in the existing evidence, then proceed autonomously.
+Escalate material conflicts that remain or changes to an established contract.
+
 Follow ADR-0026 for the current ADR-0025 integration campaign. Before further
 feature expansion, establish a finite promotion ledger for maintainer review.
 Keep approved scope closed between reviewed revisions; report corpus movement

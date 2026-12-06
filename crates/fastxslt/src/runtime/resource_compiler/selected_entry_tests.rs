@@ -688,3 +688,125 @@ fn variable_backed_attribute_retention_uses_result_text_budget() {
         }
     }
 }
+
+#[test]
+fn selected_global_positive_integer_type_and_parameter_isolation() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::{
+        MultipleMatchPolicy, execute_program_with_parameters,
+        runtime_context::{
+            GlobalDocumentContext, InvocationParameter, materialize_global_defaults,
+        },
+        serialize_xml,
+    };
+    use crate::xdm::atomic_value_experiment::{AtomicValue, BuiltinAtomicType};
+    use std::collections::BTreeMap;
+
+    let source = Document::from_parsed(
+        parse_document("urn:integer-source", b"<r/>", super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    let defaults = BTreeMap::new();
+    let supplied = ["v", "p"]
+        .map(|name| {
+            (
+                name.to_owned(),
+                InvocationParameter {
+                    value: AtomicValue::string("from-host").into(),
+                    tunnel: false,
+                },
+            )
+        })
+        .into_iter()
+        .collect();
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:variable name="v" select="000000000000007"/><xsl:param name="p" select="999999999999999"/><xsl:template match="/"><xsl:value-of select="$v"/>|<xsl:value-of select="$p"/></xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        for (parameters, p_type, p_value) in [
+            (&defaults, BuiltinAtomicType::Integer, "999999999999999"),
+            (&supplied, BuiltinAtomicType::String, "from-host"),
+            (&defaults, BuiltinAtomicType::Integer, "999999999999999"),
+        ] {
+            let globals = materialize_global_defaults(
+                &compiled,
+                Some(&source),
+                parameters,
+                "integer-default",
+                &GlobalDocumentContext {
+                    multiple_match_policy: MultipleMatchPolicy::UseLast,
+                    resource_snapshot: None,
+                    denied_resources: None,
+                    dynamic_documents: &std::cell::RefCell::default(),
+                },
+                &mut InvocationControl::unbounded(),
+            )
+            .unwrap();
+            assert_eq!(
+                globals.atomics["v"].atomic_type(),
+                BuiltinAtomicType::Integer
+            );
+            assert_eq!(globals.atomics["v"].lexical(), "7");
+            assert_eq!(globals.atomics["p"].atomic_type(), p_type);
+            assert_eq!(globals.atomics["p"].lexical(), p_value);
+            let run = |control: &mut InvocationControl| {
+                let result = execute_program_with_parameters(
+                    &compiled,
+                    &source,
+                    parameters,
+                    MultipleMatchPolicy::UseLast,
+                    "integer-binding",
+                    control,
+                )?;
+                serialize_xml(&result, &compiled.output, "integer-binding", 1024, control)
+            };
+            let expected = format!("7|{p_value}");
+            for limit in [0, expected.len() - 1, expected.len()] {
+                let mut control = InvocationControl::new(
+                    CancellationToken::new(),
+                    WorkLimits {
+                        serialized_bytes: limit,
+                        ..WorkLimits::unbounded()
+                    },
+                );
+                if limit == expected.len() {
+                    assert_eq!(run(&mut control).unwrap(), expected);
+                } else {
+                    assert_eq!(run(&mut control).unwrap_err().code, "FXCT0002");
+                }
+            }
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XsltInstruction, 1);
+            assert_eq!(run(&mut cancelled).unwrap_err().code, "FXCT0001");
+            assert_eq!(run(&mut InvocationControl::unbounded()).unwrap(), expected);
+        }
+    }
+}
+
+#[test]
+fn selected_global_positive_integer_refuses_adjacent_defaults() {
+    for kind in ["variable", "param"] {
+        for attrs in [
+            "name='v' select='0'",
+            "name='v' select='000000000000000'",
+            "name='v' select='0000000000000001'",
+            "name='v' select='1000000000000000'",
+            "name='v' select='-2'",
+            "name='v' select='+2'",
+            "name='v' select='2.5'",
+            "name='v' select='1e2'",
+            "name='v' select='２'",
+            "name='v' select='2 + 2'",
+            "name='q:v' xmlns:q='urn:q' select='2'",
+            "name='v' as='item()' select='2'",
+        ] {
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:{kind} {attrs}/><xsl:template match="/"/></xsl:stylesheet>"#
+            );
+            let err = selected(&[(PRINCIPAL, &sheet)]).unwrap_err();
+            assert_eq!(err.category, FailureCategory::Unsupported, "{kind} {attrs}");
+            assert_eq!(err.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}

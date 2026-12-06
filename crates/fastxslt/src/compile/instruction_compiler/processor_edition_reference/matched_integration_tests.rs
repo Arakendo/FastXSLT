@@ -46,7 +46,7 @@ fn selected_constant_global_parameter_does_not_admit_other_global_semantics() {
         r#"<xsl:param name="p" select="document('other')"/>"#,
         r#"<xsl:param name="p" select="$other"/>"#,
         r#"<xsl:param name="p" select="string(.)"/>"#,
-        r#"<xsl:param name="p" select="1"/>"#,
+        r#"<xsl:param name="p" select="-1"/>"#,
         r#"<xsl:param name="p" select="&quot;x&quot;"/>"#,
         r#"<xsl:param name="p" select="'x'" required="yes"/>"#,
         r#"<xsl:variable name="p" select="document($other)"/>"#,
@@ -1447,7 +1447,7 @@ fn processor_policy_matched_integration_refuses_unpropagated_routes() {
         r#"<xsl:template match="item"><xsl:element name="result"><xsl:attribute name="a">v</xsl:attribute></xsl:element></xsl:template>"#,
         r#"<xsl:template match="item"><xsl:element name="result"><xsl:value-of select="system-property('xsl:vendor')"/></xsl:element></xsl:template>"#,
         r#"<xsl:include href="urn:dependency"/>"#,
-        r#"<xsl:variable name="g" select="1"/>"#,
+        r#"<xsl:variable name="g" select="1.5"/>"#,
     ] {
         let sheet = document("urn:guard", format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="2.0">{declarations}</xsl:stylesheet>"#).as_bytes());
         assert!(matches!(

@@ -352,8 +352,8 @@ fn lower_selected_global(
     })
 }
 
-// Selected globals admit constant strings, a childless empty-string default,
-// and one literal document root.
+// Selected globals admit constant strings, bounded positive integers,
+// a childless empty-string default, and one literal document root.
 // Reads remain limited by the separately guarded selected expressions.
 fn validate_selected_global_binding(
     document: &Document,
@@ -375,6 +375,13 @@ fn validate_selected_global_binding(
     };
     if literal_document_global(document, element, select) {
         return ensure_no_meaningful_children(document, element, "global binding");
+    }
+    if selected_positive_integer_literal(select)
+        && document.children(element).is_empty()
+        && optional_attribute(document, element, None, "name")
+            .is_some_and(|name| name.is_ascii() && is_ascii_ncname(name))
+    {
+        return Ok(());
     }
     let string_argument = select
         .strip_prefix("string(")
@@ -1442,11 +1449,10 @@ fn selected_decimal_number_format(format: &str) -> bool {
         .is_some_and(|padding| padding.bytes().all(|b| b == b'0'))
 }
 
-fn selected_number_value(value: &str) -> bool {
-    value == "position()"
-        || (value.len() <= 15
-            && value.bytes().all(|byte| byte.is_ascii_digit())
-            && !value.trim_start_matches('0').is_empty())
+fn selected_positive_integer_literal(value: &str) -> bool {
+    value.len() <= 15
+        && value.bytes().all(|byte| byte.is_ascii_digit())
+        && !value.trim_start_matches('0').is_empty()
 }
 
 fn selected_number(
@@ -1454,11 +1460,21 @@ fn selected_number(
     element: NodeId,
     bindings: &[String],
 ) -> Result<Instruction, CompileFailure> {
-    let explicit_single = document.attributes(element).len() == 1
-        && optional_attribute(document, element, None, "level") == Some("single");
     let format = optional_attribute(document, element, None, "format");
+    let explicit_single = optional_attribute(document, element, None, "level") == Some("single")
+        && match optional_attribute(document, element, None, "from") {
+            None => document.attributes(element).len() == 1,
+            Some(from) => {
+                document.attributes(element).len() == 2 + usize::from(format.is_some())
+                    && from.len() <= 4096
+                    && from.is_ascii()
+                    && is_ascii_ncname(from)
+                    && compiler::effective_xpath_default_namespace(document, element).is_none()
+                    && format.is_none_or(selected_decimal_number_format)
+            }
+        };
     let admitted_value = optional_attribute(document, element, None, "value")
-        .is_some_and(selected_number_value)
+        .is_some_and(|value| value == "position()" || selected_positive_integer_literal(value))
         && document.attributes(element).len() == 1 + usize::from(format.is_some())
         && format.is_none_or(selected_decimal_number_format);
     if !explicit_single && !admitted_value {

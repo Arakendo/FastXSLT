@@ -7,7 +7,7 @@ standards scope are decided.
 ## Current critical path
 
 B33 has resumed bounded corpus breadth after the [accepted B32 review](../Campaigns/processor-edition-profile/evidence/b32-completion-review-2026-12-05.md).
-S16 held at 1,493/3,173 selected exact (+53 across B33) after closing the [variable attribute budget finding](../Campaigns/processor-edition-profile/evidence/b33-c02-variable-attribute-result-budget.md). B33 resumed after verifying the repair for [following-sibling candidate allocation](../Campaigns/processor-edition-profile/evidence/b33-c03-following-sibling-candidate-allocation.md). Ordinary remained 2,504/3,173. The [C01 resource-control repair](../Campaigns/processor-edition-profile/evidence/b33-c01-cdata-serialization.md) passed verification before CDATA admission.
+S18 reached 1,498/3,173 selected exact (+58 across B33) after closing the [variable attribute budget finding](../Campaigns/processor-edition-profile/evidence/b33-c02-variable-attribute-result-budget.md). B33 resumed after verifying the repair for [following-sibling candidate allocation](../Campaigns/processor-edition-profile/evidence/b33-c03-following-sibling-candidate-allocation.md). Ordinary remained 2,504/3,173. The [C01 resource-control repair](../Campaigns/processor-edition-profile/evidence/b33-c01-cdata-serialization.md) passed verification before CDATA admission.
 C1-C4 and the maintainer sequencing decision
 are committed as70c50fa6. Standalone consolidation is no longer a prerequisite;
 consolidate when a concrete feature would otherwise duplicate semantics or a

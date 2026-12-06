@@ -1165,7 +1165,7 @@ fn selected_single_level_numbering_matches_omitted_level() {
             "level='any'",
             "level='{$v}'",
             "level='single' count='a'",
-            "level='single' from='r'",
+            "level='single' from='r/s'",
             "level='single' format='01'",
             "level='single' value='1'",
         ] {
@@ -1340,5 +1340,77 @@ fn selected_positive_literal_number_refuses_adjacent_shapes() {
         let error = selected(&[(PRINCIPAL, &sheet)]).unwrap_err();
         assert_eq!(error.category, FailureCategory::Unsupported, "{attributes}");
         assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn selected_single_from_number_with_present_absent_and_self_boundaries() {
+    let source = input(
+        "<r><section><a/><b/><a/></section><other><a/><a/></other><section><a/></section></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:number level="single" from="section"/>:<xsl:for-each select="a"><xsl:number level="single" from="section" format="(01)"/></xsl:for-each>;</xsl:for-each></xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        let expected = "1:(01)(02);1:(01)(02);2:(01);";
+        super::source_arithmetic::measured_controls(
+            &compiled,
+            &source,
+            expected,
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 4);
+        assert!(
+            execute(&compiled, &source, "from-cancel", &mut cancel)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        assert_eq!(
+            execute(
+                &compiled,
+                &source,
+                "from-reuse",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn selected_single_from_number_bounds() {
+    let sheet_for = |attrs: &str| {
+        format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><xsl:number {attrs}/></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let longest = "a".repeat(4096);
+    let within = sheet_for(&format!("level='single' from='{longest}'"));
+    assert!(selected(&[(PRINCIPAL, &within)]).is_ok());
+    let overlong = format!("level='single' from='{longest}a'");
+    for attrs in [
+        "from='section'",
+        "level='single' from=''",
+        "level='single' from='a|b'",
+        "level='single' from='*'",
+        "level='single' from='a/b'",
+        "level='single' from='a[1]'",
+        "xmlns:q='urn:q' level='single' from='q:a'",
+        "level='single' from='é'",
+        "level='single' from='a' xpath-default-namespace='urn:t'",
+        "level='single' from='a' count='a'",
+        "level='single' from='a' value='1'",
+        "level='single' from='a' format='i'",
+        "level='any' from='a'",
+        "level='multiple' from='a'",
+        overlong.as_str(),
+    ] {
+        let sheet = sheet_for(attrs);
+        let err = selected(&[(PRINCIPAL, &sheet)]).unwrap_err();
+        assert_eq!(err.category, FailureCategory::Unsupported, "{attrs}");
+        assert_eq!(err.location.unwrap().resource, PRINCIPAL);
     }
 }

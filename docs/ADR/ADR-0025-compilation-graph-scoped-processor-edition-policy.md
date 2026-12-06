@@ -55,6 +55,45 @@ modern processor semantics with modern preprocessing. Orthogonal combinations
 may remain private differential controls; they are not supported product
 profiles. This decision freezes no public selector or default.
 
+### Resolving ambiguity in the selected edition
+
+1. Apply the normative text of the selected edition, read with its applicable
+   official errata. An erratum that corrects a requirement governs the corrected
+   reading. Preserve explicit requirements and any discretion the edition
+   deliberately grants the implementation.
+2. If materially different readings remain, prefer the reading clarified by a
+   later finalized W3C Recommendation. Identify the precise case both passages
+   cover and check the later edition's compatibility notes and change history.
+   The clarification must fit the earlier text without depending on a new
+   feature, a changed data model, or an intentional change in behavior.
+3. Use independent processors, archived expectations and suite doubt annotations
+   to test the readings and document interoperability. Agreement, popularity
+   and case yield carry no normative weight. Preserve original expectations.
+4. Record the chosen reading and its scope in the existing case or campaign
+   evidence. Cite the edition and sections, applicable errata checked, the basis
+   for treating later wording as clarification, known divergences and a focused
+   executable witness. When the evidence settles the question within an
+   existing contract, proceed autonomously. If a material conflict remains,
+   present the alternatives for a documented maintainer decision. Changes to
+   an established architectural or compatibility contract also require review.
+
+For example, Lotus `numbering20` asks how to number a self-matching note
+outside every chapter. XSLT 1.0 §7.7 restricts the ancestor search. Errata
+E23 and E24 address other numbering cases. XSLT 2.0 §12.2 explicitly treats
+the tree root as a boundary, supporting the approved result for this note.
+FastXSLT and the archive emit `(1)` for the first such note;
+`XslCompiledTransform` emits `()`. The decision covers the self-matching
+case. The existing empty-result test for a counted ancestor without its
+required boundary remains a separate case. [XSLT 1.0 §7.7](https://www.w3.org/TR/xslt-10/#number),
+[1.0 errata](https://www.w3.org/1999/11/REC-xslt-19991116-errata/),
+[XSLT 2.0 §12.2](https://www.w3.org/TR/xslt20/#number),
+[S17 scope and decision](../Campaigns/processor-edition-profile/breadth-workflow.md#b33-s17-declared-2026-12-05).
+
+The same instruction illustrates the limit of this rule. XSLT 2.0 explicitly
+changed the combination of `value` with `count` on `xsl:number` to a static
+error. The 1.0 reading gives `value` precedence. A 1.0 processor keeps that
+precedence. [XSLT 2.0, Appendix J](https://www.w3.org/TR/xslt20/#incompatibilities).
+
 ### Recognition, capability and introspection
 
 Implementation knowledge, edition-defined recognition and implemented capability
@@ -197,3 +236,5 @@ incremental and evidence-led; this decision does not promote experimental code.
   declared versions, governs recognition, compatibility, error timing,
   introspection and artifact qualification through the shared compiler/runtime.
   Numbered ADR-0025; production support remains subject to the validation gates.
+- 2026-12-05 -- Added an interpretation rule for genuine edition ambiguity and
+  recorded the S17 numbering example and a documented language-change counterexample.
