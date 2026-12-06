@@ -4,6 +4,9 @@ use super::*;
 #[path = "selected_axis_dispatch_tests/composition_tests.rs"]
 mod composition;
 
+#[path = "selected_axis_dispatch_tests/pattern_tests.rs"]
+mod patterns;
+
 #[test]
 fn selected_b17_explicit_child_dispatch() {
     use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
@@ -813,5 +816,83 @@ fn selected_b20_indexed_wildcard_axes() {
                 }
             }
         }
+    }
+}
+
+#[path = "selected_axis_dispatch_tests/copy_tests.rs"]
+mod copy_tests;
+
+#[test]
+fn selected_following_sibling_node_dispatch_preserves_order_and_focus() {
+    use crate::execution_control_experiment::WorkDomain;
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    use std::fmt::Write as _;
+    let source = composition::input(
+        "<r a='empty-axis'><before/>before<center/> <!--c--><?go pi?><e/>after<tail/></r>",
+    );
+    let dispatch = r#"<xsl:apply-templates select="following-sibling::node()"/>"#;
+    let mut templates = String::new();
+    for (pattern, label, value) in [
+        ("text()", "T", "."),
+        ("comment()", "C", "."),
+        ("processing-instruction()", "P", "."),
+        ("*", "E", "name(.)"),
+    ] {
+        write!(templates, r#"<xsl:template match="{pattern}">{label}<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>=<xsl:value-of select="{value}"/>;</xsl:template>"#).unwrap();
+    }
+    for version in ["1.0", "2.0", "3.0"] {
+        for (strip, expected) in [
+            (
+                "",
+                "T1/6= ;C2/6=c;P3/6=pi;E4/6=e;T5/6=after;E6/6=tail;|center",
+            ),
+            (
+                "<xsl:strip-space elements='*'/>",
+                "C1/5=c;P2/5=pi;E3/5=e;T4/5=after;E5/5=tail;|center",
+            ),
+        ] {
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/">{dispatch}<xsl:for-each select="r/@a">{dispatch}</xsl:for-each><xsl:for-each select="r/tail">{dispatch}</xsl:for-each><xsl:for-each select="r/center">{dispatch}|<xsl:value-of select="name(.)"/></xsl:for-each></xsl:template>{templates}</xsl:stylesheet>"#
+            );
+            let program = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+            composition::controls(&program, &source, expected);
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 3);
+            assert!(
+                execute(&program, &source, "sibling-cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "sibling-reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_following_sibling_node_dispatch_exclusions() {
+    let select = "following-sibling::node()";
+    for (expression, attributes, content) in [
+        (select, "mode='visit'", ""),
+        (select, "", "<xsl:with-param name='p' select='1'/>"),
+        (select, "", "<xsl:sort select='.'/>"),
+        ("following-sibling::node()[1]", "", ""),
+        ("following-sibling::node()/..", "", ""),
+    ] {
+        let sheet = format!(
+            "<xsl:stylesheet xmlns:xsl='http://www.w3.org/1999/XSL/Transform' version='1.0'><xsl:template match='/'><xsl:apply-templates select='{expression}' {attributes}>{content}</xsl:apply-templates></xsl:template></xsl:stylesheet>"
+        );
+        let err = selected(&[(PRINCIPAL, &sheet)]).unwrap_err();
+        assert_eq!(err.code, "FXAR0031", "{expression} {attributes} {content}");
+        assert_eq!(err.category, FailureCategory::Unsupported);
+        assert_eq!(err.location.unwrap().resource, PRINCIPAL);
     }
 }

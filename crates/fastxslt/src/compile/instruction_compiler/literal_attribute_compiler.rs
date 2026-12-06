@@ -107,10 +107,7 @@ fn parse_literal_attribute_value_with_namespace_count(
             local: name.to_owned(),
         }));
     }
-    if let Some(variable) = lexical
-        .strip_prefix("{$")
-        .and_then(|value| value.strip_suffix('}'))
-    {
+    if let Some(variable) = whole_variable_spelling(lexical) {
         if is_ascii_ncname(variable) {
             return Ok(LiteralAttributeValue::Variable(variable.to_owned()));
         }
@@ -432,6 +429,10 @@ fn push_avt_text(parts: &mut Vec<Xslt10AvtPart>, text: &mut String) {
     }
 }
 
+pub(super) fn whole_variable_spelling(lexical: &str) -> Option<&str> {
+    lexical.strip_prefix("{$")?.strip_suffix('}')
+}
+
 fn parse_variable_and_path(
     lexical: &str,
     location: &SourceLocation,
@@ -595,7 +596,7 @@ fn single_dynamic_expression(lexical: &str) -> Option<(&str, &str, &str)> {
     .then_some((prefix, expression, suffix))
 }
 
-fn unescape_static_braces(lexical: &str) -> Option<String> {
+pub(super) fn unescape_static_braces(lexical: &str) -> Option<String> {
     let mut characters = lexical.chars().peekable();
     let mut result = String::with_capacity(lexical.len());
     while let Some(character) = characters.next() {

@@ -48,15 +48,16 @@ pub(super) fn variable_string_value(
         #[cfg(test)]
         None,
     )
+    .map(Cow::into_owned)
 }
 
-pub(super) fn variable_string_value_at(
-    inputs: &SequenceInputs<'_>,
+pub(in crate::runtime) fn variable_string_value_at<'a>(
+    inputs: &'a SequenceInputs<'_>,
     name: &str,
-    variables: &RuntimeVariables,
+    variables: &'a RuntimeVariables,
     control: &mut InvocationControl,
     #[cfg(test)] location: Option<&crate::xdm::owned_tree_experiment::SourceLocation>,
-) -> Result<String, ExecutionFailure> {
+) -> Result<Cow<'a, str>, ExecutionFailure> {
     variable_string_value_for(
         inputs,
         name,
@@ -69,46 +70,49 @@ pub(super) fn variable_string_value_at(
     )
 }
 
-fn variable_string_value_for(
-    inputs: &SequenceInputs<'_>,
+fn variable_string_value_for<'a>(
+    inputs: &'a SequenceInputs<'_>,
     name: &str,
-    variables: &RuntimeVariables,
+    variables: &'a RuntimeVariables,
     control: &mut InvocationControl,
     #[cfg(test)] location: Option<&crate::xdm::owned_tree_experiment::SourceLocation>,
     #[cfg(test)] comparison: bool,
-) -> Result<String, ExecutionFailure> {
+) -> Result<Cow<'a, str>, ExecutionFailure> {
     if let Some(value) = variables.atomics.get(name) {
-        return Ok(atomic_string_value(value));
+        return Ok(atomic_string_lexical(value));
     }
     if variables.allows_global_fallback(name)
         && let Some(owner) = inputs.initializing_globals
     {
-        return owner.read_legacy_string(name, control);
+        return owner.read_legacy_string(name, control).map(Cow::Owned);
     }
     if variables.allows_global_fallback(name)
         && let Some(value) = inputs.globals.atomics.get(name)
     {
-        return Ok(atomic_string_value(value));
+        return Ok(atomic_string_lexical(value));
     }
     if let Some(values) = variables.atomic_sequences.get(name) {
-        return Ok(values.first().map_or_else(String::new, atomic_string_value));
+        return Ok(values
+            .first()
+            .map_or(Cow::Borrowed(""), atomic_string_lexical));
     }
     if let Some(values) = variables.detached_source_node_strings(name) {
-        return Ok(values.first().map_or("", String::as_str).to_owned());
+        return Ok(Cow::Borrowed(values.first().map_or("", String::as_str)));
     }
     if let Some((owner, nodes)) = variables.retained_source(inputs.globals, name) {
         return nodes.first().map_or_else(
-            || Ok(String::new()),
+            || Ok(Cow::Borrowed("")),
             |node| {
                 owner
                     .string_value_controlled(*node, control)
+                    .map(Cow::Owned)
                     .map_err(|failure| control_failure(failure, inputs.request_id))
             },
         );
     }
     if let Some(nodes) = variables.source_nodes_in_context(inputs, name)? {
         let Some(node) = nodes.first() else {
-            return Ok(String::new());
+            return Ok(Cow::Borrowed(""));
         };
         let source = inputs.source.ok_or_else(|| {
             failure(
@@ -120,25 +124,28 @@ fn variable_string_value_for(
         })?;
         return source
             .string_value_controlled(*node, control)
+            .map(Cow::Owned)
             .map_err(|failure| control_failure(failure, inputs.request_id));
     }
     if let Some(document) = variables.literal_document(inputs.globals, name) {
         return super::literal_document_value_evaluator::document_string_value(
             inputs, document, control,
-        );
+        )
+        .map(Cow::Owned);
     }
     if let Some(tree) = variables.temporary_tree(inputs.globals, name) {
-        return runtime_context::temporary_tree_string_value(tree, inputs.request_id, control);
+        return runtime_context::temporary_tree_string_value(tree, inputs.request_id, control)
+            .map(Cow::Owned);
     }
     if variables.allows_global_fallback(name) && inputs.globals.empty_sequences.contains(name) {
-        return Ok(String::new());
+        return Ok(Cow::Borrowed(""));
     }
     #[cfg(test)]
     if variables.allows_global_fallback(name)
         && let Some(reader) = &inputs.globals.demand_string_reference
         && let Some(value) = reader.read(name, location, comparison, control)?
     {
-        return Ok(value);
+        return Ok(Cow::Owned(value));
     }
     Err(failure(
         "FXRT0002",
@@ -150,12 +157,18 @@ fn variable_string_value_for(
 
 /// `XPath` 1.0 display conversion must not erase the stored numeric sign.
 pub(in crate::runtime) fn atomic_string_value(value: &AtomicValue) -> String {
+    atomic_string_lexical(value).into_owned()
+}
+
+fn atomic_string_lexical(value: &AtomicValue) -> Cow<'_, str> {
     if value.atomic_type() == BuiltinAtomicType::Double
         && let Ok(number) = value.lexical().parse::<f64>()
     {
-        return crate::xpath::constant_numeric_experiment::xslt10_double_lexical(number);
+        return Cow::Owned(
+            crate::xpath::constant_numeric_experiment::xslt10_double_lexical(number),
+        );
     }
-    value.lexical().to_owned()
+    Cow::Borrowed(value.lexical())
 }
 
 pub(super) fn variable_numeric_lexical_value(

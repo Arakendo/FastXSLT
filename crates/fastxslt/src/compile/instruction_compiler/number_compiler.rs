@@ -24,18 +24,7 @@ pub(super) fn compile(document: &Document, element: NodeId) -> Result<Instructio
     )
 }
 
-// Selected-profile integration is intentionally limited to default counting and
-// format. Other numbering attributes still have local-version-sensitive owners.
-pub(super) fn compile_format_only(
-    document: &Document,
-    element: NodeId,
-    xslt10: bool,
-) -> Result<Instruction, CompileFailure> {
-    ensure_only_attributes(document, element, &["format"], "xsl:number")?;
-    compile_with_format_compatibility(document, element, xslt10)
-}
-
-fn compile_with_format_compatibility(
+pub(super) fn compile_with_format_compatibility(
     document: &Document,
     element: NodeId,
     format_xslt10: bool,

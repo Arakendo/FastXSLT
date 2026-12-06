@@ -868,9 +868,10 @@ pub(super) fn compile_value_expression_with_processor(
     {
         ValueExpression::Xslt10CurrentPredicatePath(path)
     } else if static_context.compatibility == ValueCompatibilityMode::Xslt10
-        && let Some((attribute, value)) = parse_xslt10_same_name_attribute_descendants(expression)
+        && let Some(predicate) = parse_xslt10_same_name_attribute_descendants(expression)
+            .map_err(|detail| invalid("XPST0003", detail, location))?
     {
-        ValueExpression::Xslt10FirstDescendantSameNameAttribute { attribute, value }
+        predicate.lower()
     } else if expression.contains('[')
         && let Ok(path) = match static_context.compatibility {
             ValueCompatibilityMode::Modern => parse_location_path(expression, location.clone()),
@@ -2624,27 +2625,83 @@ fn compile_xslt10_current_path(
         .map_err(map_path_failure)
 }
 
-fn parse_xslt10_same_name_attribute_descendants(expression: &str) -> Option<(String, String)> {
-    let predicate = expression.trim().strip_prefix("//*[")?.strip_suffix(']')?;
-    let (left, right) = predicate.split_once("and")?;
-    let compact_left = left.split_whitespace().collect::<String>();
-    let compact_right = right.split_whitespace().collect::<String>();
-    let attribute_comparison = if compact_left == "name()=name(current())" {
-        right
-    } else if compact_right == "name()=name(current())" {
-        left
-    } else {
-        return None;
-    };
-    let (attribute, value) = attribute_comparison.split_once('=')?;
-    let attribute = attribute.trim().strip_prefix('@')?;
-    if !is_ascii_ncname(attribute) {
-        return None;
+pub(super) struct SameNameAttributePredicate<'a> {
+    attribute: &'a str,
+    value: &'a str,
+}
+
+impl SameNameAttributePredicate<'_> {
+    pub(super) fn lower(&self) -> ValueExpression {
+        ValueExpression::Xslt10FirstDescendantSameNameAttribute {
+            attribute: self.attribute.to_owned(),
+            value: self.value.to_owned(),
+        }
     }
-    Some((
-        attribute.to_owned(),
-        xpath_string_literal(value.trim())?.to_owned(),
-    ))
+}
+
+/// Returns borrowed operands, or a syntax error for a split function name in
+/// this otherwise recognized predicate.
+pub(super) fn parse_xslt10_same_name_attribute_descendants(
+    expression: &str,
+) -> Result<Option<SameNameAttributePredicate<'_>>, &'static str> {
+    let Some(predicate) = expression
+        .trim()
+        .strip_prefix("//*[")
+        .and_then(|s| s.strip_suffix(']'))
+    else {
+        return Ok(None);
+    };
+    let Some((left, right)) = boolean_expression_compiler::split_top_level_and(predicate) else {
+        return Ok(None);
+    };
+    let (attribute_test, comparison) = if left.starts_with('@') {
+        (left, right)
+    } else {
+        (right, left)
+    };
+    let Some((attribute, literal)) = attribute_test
+        .strip_prefix('@')
+        .and_then(|test| test.split_once('='))
+    else {
+        return Ok(None);
+    };
+    let attribute = attribute.trim();
+    let literal = literal.trim();
+    let Some(value) = xpath_string_literal(literal) else {
+        return Ok(None);
+    };
+    if !is_ascii_ncname(attribute) || value.contains(&literal[..1]) {
+        return Ok(None);
+    }
+
+    // Each punctuation mark delimits a token. Whitespace can surround a
+    // function name, but cannot join separate name tokens into a function.
+    let mut rest = comparison;
+    let mut split_name = false;
+    for token in ["name", "(", ")", "=", "name", "(", "current", "(", ")", ")"] {
+        rest = rest.trim_start_matches([' ', '\t', '\r', '\n']);
+        if let Some(tail) = rest.strip_prefix(token) {
+            rest = tail;
+        } else if token.len() > 1 {
+            for letter in token.chars() {
+                let Some(tail) = rest.strip_prefix(letter) else {
+                    return Ok(None);
+                };
+                rest = tail.trim_start_matches([' ', '\t', '\r', '\n']);
+            }
+            split_name = true;
+        } else {
+            return Ok(None);
+        }
+    }
+    if !rest.is_empty() {
+        return Ok(None);
+    }
+    if split_name {
+        Err("whitespace splits an XPath function name")
+    } else {
+        Ok(Some(SameNameAttributePredicate { attribute, value }))
+    }
 }
 
 fn compile_empty_location_path(

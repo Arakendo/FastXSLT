@@ -37,9 +37,10 @@ pub(super) fn compile(
         if is_if
             && !matches!(version, LocalVersion::ModernWitness(_))
             && expression.len() <= 4096
-            && expression
+            && (expression
                 .strip_prefix("following-sibling::")
                 .is_some_and(super::super::is_ascii_ncname)
+                || descendant_child_path_equality(expression))
         {
             return super::boolean_expression_compiler::compile(
                 document,
@@ -111,6 +112,27 @@ pub(super) fn compile(
             },
         )
     }
+}
+
+fn descendant_child_path_equality(expression: &str) -> bool {
+    let Some((element, comparison)) = expression
+        .strip_prefix("//")
+        .and_then(|path| path.strip_suffix(']'))
+        .and_then(|path| path.split_once('['))
+    else {
+        return false;
+    };
+    let Some((left, right)) = comparison.split_once('=') else {
+        return false;
+    };
+    let right = right.trim_matches([' ', '\t', '\r', '\n']);
+    let named = super::super::is_ascii_ncname;
+    named(element)
+        && named(left.trim_matches([' ', '\t', '\r', '\n']))
+        && right.split_once('/').map_or_else(
+            || named(right),
+            |(parent, child)| named(parent) && named(child),
+        )
 }
 
 fn self_axis_condition(

@@ -363,6 +363,8 @@ fn selected_b27_root_descendant_union_dispatch() {
                 )
             };
             for (selection, expected) in [
+                ("//a", "1/2:A;2/2:C;|focus"),
+                ("//missing", "|focus"),
                 ("//b|//a", "1/3:A;2/3:B;3/3:C;|focus"),
                 ("//a|//a", "1/2:A;2/2:C;|focus"),
                 ("//a|//r", "1/3:R;2/3:A;3/3:C;|focus"),

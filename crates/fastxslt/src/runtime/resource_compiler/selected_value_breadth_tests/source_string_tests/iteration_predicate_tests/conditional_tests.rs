@@ -595,3 +595,59 @@ fn selected_b29_literal_round_condition() {
         assert!(format!("{error:?}").contains("XPST0008"));
     }
 }
+
+#[test]
+fn selected_descendant_child_path_equality_condition() {
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:if test="//g[a = b]">D</xsl:if>|<xsl:if test="//g[a = b/c]">N</xsl:if></xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        for (xml, expected) in [
+            (
+                "<r><g><a>x</a><a>z</a><b><c>q</c><c>z</c></b></g></r>",
+                "|N",
+            ),
+            ("<r><g><a>01</a><b>1</b></g><g><a>1</a></g></r>", "|"),
+            ("<r><g><a/><b/></g></r>", "D|"),
+            ("<r><g><a xmlns='urn:other'>x</a><b>x</b></g></r>", "|"),
+        ] {
+            let input = super::super::super::source_numbers::input(xml);
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input,
+                    "condition",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        let input = super::super::super::source_numbers::input("<g><a>x</a><b><c>x</c></b></g>");
+        super::super::super::source_arithmetic::measured_controls(
+            &compiled,
+            &input,
+            "D|N",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XdmStringValueNode,
+                WorkDomain::XPathOperation,
+            ],
+        );
+        for excluded in [
+            "//g[a != b]",
+            "//g[a/b = c]",
+            "//g[a = b/c/d]",
+            "//g[@a = b]",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("//g[a = b]", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}

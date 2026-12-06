@@ -233,7 +233,7 @@ fn selected_numbering_does_not_bypass_static_scope_or_admit_other_options() {
         };
         assert_eq!(failure.code, "XPST0008");
         for attribute in [
-            "value='1'",
+            "value='0'",
             "level='any'",
             "count='item'",
             "from='doc'",

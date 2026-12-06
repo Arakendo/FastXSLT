@@ -449,3 +449,66 @@ fn selected_b28_following_current_boolean_value() {
         }
     }
 }
+
+#[test]
+fn selected_current_name_attribute_value_uses_outer_focus_and_first_match() {
+    let source = super::super::source_numbers::input(
+        "<r><p:n xmlns:p='urn:a' cell='1'/><q:n xmlns:q='urn:a' cell='2'>other</q:n><p:n xmlns:p='urn:b' cell='2'>first</p:n><p:n xmlns:p='urn:a' cell='2'>later</p:n><none cell='1'/></r>",
+    );
+    let predicate = "//*[name()=name(current()) and @cell='2']";
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r"/></xsl:template><xsl:template match="r"><xsl:apply-templates select="*[@cell='1']"/></xsl:template><xsl:template match="*"><xsl:value-of select="{predicate}"/>;</xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        super::super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            "first;;",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XPathOperation,
+                WorkDomain::XdmStringValueNode,
+            ],
+        );
+        let invalid = style.replace("name(current())", "name(cur rent())");
+        let result = selected(&[(PRINCIPAL, &invalid)]);
+        if version == "1.0" {
+            assert_eq!(result.unwrap_err().code, "XPST0003");
+        } else {
+            let compiled = result.unwrap();
+            let empty = super::super::source_numbers::input("<r/>");
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &empty,
+                    "unreached",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                ""
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &source,
+                    "reached",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap_err()
+                .contains("XPST0003")
+            );
+        }
+        for excluded in [
+            "//*[name()=name(current()) and @cell=2]",
+            "//*[name()=name(current()) and @cell='2'][1]",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace(predicate, excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}

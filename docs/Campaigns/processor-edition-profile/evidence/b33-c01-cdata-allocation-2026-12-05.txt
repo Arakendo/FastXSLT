@@ -1,0 +1,13 @@
+cargo test --release -p fastxslt --all-features bounded_cdata_failure_allocation -- --nocapture
+rustc 1.95.0 (59807616e 2026-04-14)
+cargo 1.95.0 (f2d3ce0bd 2026-03-21)
+
+cdata-allocation pattern="x" input=16384 reference=true limit=64 destination_capacity=64 prefix=9 peak=32890 total=32890 allocations=4
+cdata-allocation pattern="x" input=16384 reference=false limit=64 destination_capacity=64 prefix=9 peak=122 total=122 allocations=2
+cdata-allocation pattern="x" input=1048576 reference=true limit=64 destination_capacity=64 prefix=9 peak=2097274 total=2097274 allocations=4
+cdata-allocation pattern="x" input=1048576 reference=false limit=64 destination_capacity=64 prefix=9 peak=122 total=122 allocations=2
+cdata-allocation pattern="]]>x" input=16384 reference=true limit=64 destination_capacity=64 prefix=9 peak=114688 total=131194 allocations=6
+cdata-allocation pattern="]]>x" input=16384 reference=false limit=64 destination_capacity=64 prefix=57 peak=122 total=122 allocations=2
+cdata-allocation pattern="]]>x" input=1048576 reference=true limit=64 destination_capacity=64 prefix=9 peak=7340032 total=8388730 allocations=6
+cdata-allocation pattern="]]>x" input=1048576 reference=false limit=64 destination_capacity=64 prefix=57 peak=122 total=122 allocations=2
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2886 filtered out; finished in 0.01s

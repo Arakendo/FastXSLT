@@ -130,7 +130,7 @@ fn selected_b19_document_kind_iteration() {
                 ""
             );
             let copy_xml = xml.replace("method=\"text\"", "method=\"xml\" omit-xml-declaration=\"yes\"")
-                .replace("<xsl:value-of select=\"position()\"/>/<xsl:value-of select=\"last()\"/>:<xsl:value-of select=\".\"/>;", "<xsl:copy/>");
+                .replace("<xsl:value-of select=\"position()\"/>/<xsl:value-of select=\"last()\"/>:<xsl:value-of select=\".\"/>;", "<xsl:copy use-attribute-sets=\"still-guarded\"/>");
             let error = selected(&[(PRINCIPAL, &copy_xml)]).unwrap_err();
             assert_eq!(error.category, FailureCategory::Unsupported);
             let used = measured.consumed(WorkDomain::XPathNodeVisit);
@@ -752,7 +752,7 @@ fn selected_b29_descendant_direct_text_iteration() {
                 "!focus"
             );
             for selection in [
-                "//Author/text()[1]",
+                "//Author/text()[2]",
                 "//Author//text()",
                 "//p:Author/text()",
                 "//Author/node()",

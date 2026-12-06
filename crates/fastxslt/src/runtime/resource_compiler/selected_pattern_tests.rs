@@ -184,7 +184,7 @@ fn selected_b17_simple_node_kind_patterns() {
         );
         for excluded in [
             "@a[1]",
-            "processing-instruction('pi')",
+            "processing-instruction('pi')|text()",
             "node()[1]",
             "comment()[1]",
         ] {

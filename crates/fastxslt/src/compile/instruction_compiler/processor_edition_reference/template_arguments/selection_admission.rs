@@ -1,5 +1,5 @@
 //! Private selected dispatch eligibility; shared `XPath` owns semantics.
-use super::is_ascii_ncname;
+use super::super::{is_ascii_ncname, rooted_named_child_path};
 
 pub(super) fn refuses(select: &str) -> bool {
     !matches!(
@@ -13,6 +13,8 @@ pub(super) fn refuses(select: &str) -> bool {
             | "text()"
             | "comment()"
             | "./comment()"
+            | ".//comment()"
+            | ".//text()"
             | "./processing-instruction()"
             | "processing-instruction()"
             | "@*/self::node()"
@@ -44,12 +46,13 @@ pub(super) fn refuses(select: &str) -> bool {
     ) && !select.strip_prefix("..//").is_some_and(is_ascii_ncname)
         && !select.strip_prefix(".//").is_some_and(is_ascii_ncname)
         && !select.strip_prefix("../@").is_some_and(is_ascii_ncname)
+        && !explicit_relative_pi_target(select)
         && !direct_named_attribute(select)
         && !rooted_named_child_path(select)
         && !rooted_descendant_attribute(select)
         && !kind_selection_union(select)
         && !indexed_attribute(select)
-        && !super::super::value_admission::child_attribute_equality(select)
+        && !super::super::value_admission::dispatch_child_attribute_equality(select)
         && !self_named_existence(select)
         && !(select.len() <= 4096
             && select.split_once("/@").is_some_and(|(child, attribute)| {
@@ -62,7 +65,7 @@ pub(super) fn refuses(select: &str) -> bool {
         && !named_ancestral_union(select)
         && !named_forward_union(select)
         && !named_sibling_union(select)
-        && !named_root_descendant_union(select)
+        && !named_root_descendant_selection(select)
         && !preceding_parent_following(select)
         && !following_parent_child(select)
         && !indexed_sibling_chain(select)
@@ -264,12 +267,12 @@ fn named_sibling_union(select: &str) -> bool {
         })
 }
 
-fn named_root_descendant_union(select: &str) -> bool {
+fn named_root_descendant_selection(select: &str) -> bool {
     if select.len() > 4096 {
         return false;
     }
     let mut alternatives = select.split('|');
-    (2..=8).contains(&alternatives.clone().count())
+    (1..=8).contains(&alternatives.clone().count())
         && alternatives.all(|path| path.trim().strip_prefix("//").is_some_and(is_ascii_ncname))
 }
 
@@ -278,15 +281,6 @@ fn direct_named_attribute(select: &str) -> bool {
         && ["@", "attribute::"]
             .iter()
             .any(|prefix| select.strip_prefix(prefix).is_some_and(is_ascii_ncname))
-}
-
-fn rooted_named_child_path(select: &str) -> bool {
-    let Some(path) = select.strip_prefix('/') else {
-        return false;
-    };
-    select.len() <= 4096
-        && (1..=8).contains(&path.split('/').count())
-        && path.split('/').all(is_ascii_ncname)
 }
 
 fn rooted_descendant_attribute(select: &str) -> bool {
@@ -327,4 +321,14 @@ fn indexed_attribute(select: &str) -> bool {
                     && index.parse::<u32>().is_ok()
             })
     })
+}
+
+// Eligibility only; target interpretation stays in the shared XPath compiler.
+fn explicit_relative_pi_target(select: &str) -> bool {
+    select.len() <= 4096
+        && select
+            .strip_prefix("./processing-instruction(")
+            .and_then(|tail| tail.strip_suffix(')'))
+            .and_then(super::xpath_string_literal)
+            .is_some_and(|target| target == "*" || is_ascii_ncname(target))
 }

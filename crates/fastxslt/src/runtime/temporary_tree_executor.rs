@@ -537,17 +537,9 @@ fn copy_temporary_focus(
                 children,
             }])
         }
-        TemporaryNodeKind::Attribute { name, value } => {
-            control
-                .charge(WorkDomain::ResultNode, 1)
-                .map_err(|failure| control_failure(failure, inputs.request_id))?;
-            Ok(vec![ResultNode::PendingAttribute(
-                super::result_tree::ResultAttribute {
-                    name: name.clone(),
-                    value: value.clone(),
-                },
-            )])
-        }
+        TemporaryNodeKind::Attribute { name, value } => Ok(vec![ResultNode::PendingAttribute(
+            super::copied_attribute(name, value, inputs.request_id, control)?,
+        )]),
     }
 }
 
@@ -579,17 +571,9 @@ fn copy_temporary_node(
         TemporaryNodeKind::ProcessingInstruction { target, value } => {
             copy_temporary_processing_instruction(target, value, inputs.request_id, control)
         }
-        TemporaryNodeKind::Attribute { name, value } => {
-            control
-                .charge(WorkDomain::ResultNode, 1)
-                .map_err(|failure| control_failure(failure, inputs.request_id))?;
-            Ok(vec![ResultNode::PendingAttribute(
-                super::result_tree::ResultAttribute {
-                    name: name.clone(),
-                    value: value.clone(),
-                },
-            )])
-        }
+        TemporaryNodeKind::Attribute { name, value } => Ok(vec![ResultNode::PendingAttribute(
+            super::copied_attribute(name, value, inputs.request_id, control)?,
+        )]),
         TemporaryNodeKind::Element {
             name,
             namespaces,
@@ -605,13 +589,7 @@ fn copy_temporary_node(
                     else {
                         unreachable!("temporary element attribute index identifies an attribute")
                     };
-                    control
-                        .charge(WorkDomain::ResultNode, 1)
-                        .map_err(|failure| control_failure(failure, inputs.request_id))?;
-                    Ok(super::result_tree::ResultAttribute {
-                        name: name.clone(),
-                        value: value.clone(),
-                    })
+                    super::copied_attribute(name, value, inputs.request_id, control)
                 })
                 .collect::<Result<Vec<_>, ExecutionFailure>>()?;
             let mut children = Vec::new();
@@ -665,13 +643,12 @@ fn shallow_copy_temporary_attributes(
         let TemporaryNodeKind::Attribute { name, value } = &tree.nodes[node].kind else {
             unreachable!("temporary element attribute indexes identify attributes")
         };
-        control
-            .charge(WorkDomain::ResultNode, 1)
-            .map_err(|failure| control_failure(failure, inputs.request_id))?;
-        copied.push(super::result_tree::ResultAttribute {
-            name: name.clone(),
-            value: value.clone(),
-        });
+        copied.push(super::copied_attribute(
+            name,
+            value,
+            inputs.request_id,
+            control,
+        )?);
     }
     Ok((copied, generated))
 }
@@ -761,14 +738,8 @@ pub(super) fn execute_temporary_copy(
             }])
         }
         TemporaryNodeKind::Attribute { name, value } if recover_unattached_attributes => {
-            control
-                .charge(WorkDomain::ResultNode, 1)
-                .map_err(|failure| control_failure(failure, inputs.request_id))?;
             Ok(vec![super::result_tree::pending_attribute(
-                super::result_tree::ResultAttribute {
-                    name: name.clone(),
-                    value: value.clone(),
-                },
+                super::copied_attribute(name, value, inputs.request_id, control)?,
                 true,
             )])
         }

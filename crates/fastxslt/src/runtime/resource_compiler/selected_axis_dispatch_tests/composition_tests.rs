@@ -3,7 +3,7 @@ use super::*;
 use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
 use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
 
-fn input(xml: &str) -> Document {
+pub(super) fn input(xml: &str) -> Document {
     Document::from_parsed(
         parse_document(
             "urn:axis-composition",
@@ -15,7 +15,7 @@ fn input(xml: &str) -> Document {
     .unwrap()
 }
 
-fn controls(program: &StylesheetProgram, source: &Document, expected: &str) {
+pub(super) fn controls(program: &StylesheetProgram, source: &Document, expected: &str) {
     let mut measured = InvocationControl::unbounded();
     assert_eq!(
         execute(program, source, "composed", &mut measured).unwrap(),
@@ -608,8 +608,8 @@ fn selected_b23_relative_comment_pi_dispatch() {
             controls(&selected(&[(PRINCIPAL, &root)]).unwrap(), &source, "|");
             for excluded in [
                 "./comment()[1]",
-                "./processing-instruction('p')",
-                ".//comment()",
+                "./processing-instruction('p')[1]",
+                ".//comment()[1]",
                 "./processing-instruction()[2]",
             ] {
                 let error = selected(&[(PRINCIPAL, &xml.replace(selector, excluded))]).unwrap_err();
@@ -1075,7 +1075,7 @@ fn selected_b31_wildcard_attribute_pattern() {
             .unwrap_err()
             .contains("FXCT0001")
         );
-        for pattern in ["@a[1]", "@p:a", "@*|n", "@*[1]"] {
+        for pattern in ["@a[1]", "@p:a[1]", "@*|n", "@*[1]"] {
             assert_eq!(
                 selected(&[(
                     PRINCIPAL,
@@ -1275,7 +1275,14 @@ fn selected_b31_named_attribute_pattern() {
             .unwrap_err()
             .contains("FXCT0001")
         );
-        for excluded in ["@a[1]", "@p:a", "@p:*", "attribute::a", "@a|text()", "n/@a"] {
+        for excluded in [
+            "@a[1]",
+            "@p:a[1]",
+            "@p:*[1]",
+            "attribute::a",
+            "@a|text()",
+            "n/@a",
+        ] {
             assert_eq!(
                 selected(&[(
                     PRINCIPAL,
@@ -1667,7 +1674,7 @@ fn selected_b31_qualified_element_pattern() {
                 .category,
             FailureCategory::Invalid
         );
-        for excluded in ["p:*", "@p:n", "p:n[1]", "p:n|text()", "r/p:n"] {
+        for excluded in ["p:*[1]", "@p:n[1]", "p:n[1]", "p:n|text()", "r/p:n"] {
             assert_eq!(
                 selected(&[(PRINCIPAL, &style.replace("p:n", excluded))])
                     .unwrap_err()
@@ -2022,51 +2029,6 @@ fn selected_b31_namespace_scalar_boundaries() {
 }
 
 #[test]
-fn selected_b32_parent_attribute_wildcard_pattern() {
-    let source = input("<r xmlns:p='urn:p'><n a='A' p:b='B'/><p:n a='C'/><other a='D'/></r>");
-    for version in ["1.0", "2.0", "3.0"] {
-        let style = format!(
-            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:apply-templates select="@*" mode="visit"/>|<xsl:value-of select="name(.)"/>;</xsl:for-each></xsl:template><xsl:template match="n/@*" mode="visit">named:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*" mode="visit">wild:<xsl:value-of select="."/>;</xsl:template><xsl:template match="n/@*">wrong-mode</xsl:template></xsl:stylesheet>"#
-        );
-        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
-        controls(
-            &program,
-            &source,
-            "named:A;named:B;|n;wild:C;|p:n;wild:D;|other;",
-        );
-        let priority = style.replace(
-            r#"match="@*" mode="visit""#,
-            r#"match="@*" mode="visit" priority="1""#,
-        );
-        controls(
-            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
-            &source,
-            "wild:A;wild:B;|n;wild:C;|p:n;wild:D;|other;",
-        );
-        assert!(
-            execute(
-                &program,
-                &source,
-                "active-cancel",
-                &mut InvocationControl::unbounded()
-                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
-            )
-            .unwrap_err()
-            .contains("FXCT0001")
-        );
-        for excluded in ["n/@a", "r/n/@*", "/n/@*", "n//@*", "n/@*[1]", "n/@*|text()"] {
-            assert_eq!(
-                selected(&[(PRINCIPAL, &style.replace("n/@*", excluded))])
-                    .unwrap_err()
-                    .category,
-                FailureCategory::Unsupported,
-                "{excluded}"
-            );
-        }
-    }
-}
-
-#[test]
 fn selected_b32_context_name_avt() {
     let source = input("<r xmlns:p='urn:p'><p:n p:a='v'/><n a='w'/></r>");
     for version in ["1.0", "2.0", "3.0"] {
@@ -2121,6 +2083,122 @@ fn selected_b32_namespace_count_avt() {
                 FailureCategory::Unsupported,
                 "{excluded}"
             );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_context_string_avt() {
+    let source = input("<r><n a='&quot;&amp;'>A&amp;B<x>C</x>D</n></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:template match="/"><out v="{{.}}"><xsl:for-each select="r/n"><n v="{{.}}"><xsl:for-each select="@*"><a v="{{.}}"/></xsl:for-each></n></xsl:for-each></out></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(
+            &program,
+            &source,
+            r#"<out v="A&amp;BCD"><n v="A&amp;BCD"><a v="&quot;&amp;"></a></n></out>"#,
+        );
+        for excluded in ["{ . }", "prefix{.}", "{string(.)}", "{text()}"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("{.}", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_named_attribute_avt() {
+    let source = input("<r xmlns:p='urn:p'><n a='&quot;&amp;'/><n p:a='wrong'/><n/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:template match="/"><out v="{{@a}}"><xsl:for-each select="r/n"><n v="{{@a}}"/></xsl:for-each></out></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(
+            &program,
+            &source,
+            r#"<out v=""><n v="&quot;&amp;"></n><n v=""></n><n v=""></n></out>"#,
+        );
+        for excluded in ["{ @a }", "prefix{@a}", "{@*}", "{@a[1]}", "{attribute::a}"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("{@a}", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_static_brace_avt() {
+    let source = input("<r><n/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (lexical, expected) in [
+            ("{{font:helvetica}}", "{font:helvetica}"),
+            ("{{", "{"),
+            ("}}", "}"),
+            ("{{{{}}}}", "{{}}"),
+            ("a{{}}z", "a{}z"),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:template match="/"><out><xsl:for-each select="r/n"><n v="{lexical}"/></xsl:for-each></out></xsl:template></xsl:stylesheet>"#
+            );
+            controls(
+                &selected(&[(PRINCIPAL, &style)]).unwrap(),
+                &source,
+                &format!(r#"<out><n v="{expected}"></n></out>"#),
+            );
+            for excluded in ["{", "}", "{{{.}}}", "{{x}{.}", "{unknown()}"] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace(lexical, excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{excluded}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_relative_descendant_comment_and_text_dispatch() {
+    let source = input(
+        "<r>outside<a>A<!--first--><b> <!--nested--></b>C<?p ignored?><!--last--></a>tail<!--outside--></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for (strip, expected) in [
+            ("", "first;nested;last;|A; ;C;"),
+            ("<xsl:strip-space elements='*'/>", "first;nested;last;|A;C;"),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/a"><xsl:apply-templates select=".//comment()" mode="visit"/>|<xsl:apply-templates select=".//text()" mode="visit"/></xsl:for-each></xsl:template><xsl:template match="comment()" mode="visit"><xsl:value-of select="."/>;</xsl:template><xsl:template match="text()" mode="visit"><xsl:value-of select="."/>;</xsl:template></xsl:stylesheet>"#
+            );
+            controls(
+                &selected(&[(PRINCIPAL, &style)]).unwrap(),
+                &source,
+                expected,
+            );
+            for excluded in [
+                ".//text()[1]",
+                ".//text()|.//comment()",
+                ".//processing-instruction()",
+            ] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace(".//text()", excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported
+                );
+            }
         }
     }
 }

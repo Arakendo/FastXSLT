@@ -1,5 +1,8 @@
 //! Differential output, charge-point and namespace-unwind controls.
 
+#[cfg(feature = "allocation-observation")]
+mod cdata_allocation;
+
 use super::super::{NamespaceMode, NormalizationForm};
 use super::*;
 use crate::execution_control_experiment::{InvocationControl, WorkDomain, WorkLimits};
@@ -310,4 +313,161 @@ fn iterative_writer_preserves_failure_prefix_charges_and_namespace_unwind() {
             run(&node, options, true, 8192, usize::MAX, Some(charge))
         );
     }
+}
+
+#[test]
+fn cdata_payload_matches_complete_buffer_reference_across_utf8_boundaries() {
+    use unicode_normalization::UnicodeNormalization;
+
+    let mut payloads = vec![
+        String::new(),
+        "x<>&é".to_owned(),
+        "]".repeat(16385),
+        "]]>]]>]]]>tail]]".repeat(1000),
+        "😀日é".repeat(2000),
+    ];
+    for offset in 4092..=4098 {
+        for boundary in ["]]>", "]]]>", "😀]]>", "日]]>", "é]]>", "e\u{301}]]>"] {
+            payloads.push(format!("{}{boundary}tail", "x".repeat(offset)));
+        }
+    }
+    for payload in payloads {
+        for form in [
+            NormalizationForm::None,
+            NormalizationForm::Nfc,
+            NormalizationForm::Nfd,
+        ] {
+            let normalized = match form {
+                NormalizationForm::None => payload.clone(),
+                NormalizationForm::Nfc => payload.nfc().collect(),
+                NormalizationForm::Nfd => payload.nfd().collect(),
+            };
+            let expected = format!(
+                "<![CDATA[{}]]>",
+                normalized.replace("]]>", "]]]]><![CDATA[>")
+            );
+            let mut control = InvocationControl::unbounded();
+            let mut output = BudgetedString::new(expected.len(), "cdata-reference", &mut control);
+            serialize_cdata(&payload, form, &mut output).unwrap();
+            assert_eq!(output.finish(), expected);
+            assert_eq!(control.consumed(WorkDomain::SerializedByte), expected.len());
+        }
+    }
+}
+
+#[test]
+fn cdata_byte_limits_cover_both_markers_and_delimiter_expansion() {
+    let expected = "<![CDATA[é]]]]><![CDATA[>]]>";
+    for cap in 0..=expected.len() {
+        let mut control = InvocationControl::unbounded();
+        let mut output = BudgetedString::new(cap, "cdata-cap", &mut control);
+        let rendered =
+            serialize_cdata("é]]>", NormalizationForm::None, &mut output).map(|()| output.finish());
+        if cap == expected.len() {
+            assert_eq!(rendered.unwrap(), expected);
+        } else {
+            assert_eq!(rendered.unwrap_err().code, "FXSR0002", "cap {cap}");
+        }
+    }
+}
+
+#[test]
+fn cdata_xml_serialization_bounds_cancellation_and_reuse() {
+    use super::super::{SemanticResult, serialize_xml};
+    use crate::execution_control_experiment::CancellationToken;
+    use crate::xslt::golden_semantics_experiment::OutputSettings;
+
+    let payload = format!("{}]]>{}", "x".repeat(12000), "😀".repeat(2000));
+    let result = SemanticResult {
+        children: vec![element(
+            None,
+            "r",
+            vec![
+                element(None, "data", vec![ResultNode::Text(payload.clone())]),
+                element(None, "other", vec![ResultNode::Text("<&".to_owned())]),
+            ],
+        )],
+    };
+    let settings = OutputSettings {
+        method: Some("xml".to_owned()),
+        version: None,
+        html_version: None,
+        encoding: Some("UTF-8".to_owned()),
+        media_type: None,
+        doctype_system: None,
+        doctype_public: None,
+        include_content_type: None,
+        escape_uri_attributes: None,
+        byte_order_mark: None,
+        normalization_form: None,
+        character_map: Vec::new(),
+        undeclare_prefixes: None,
+        standalone: None,
+        cdata_section_elements: vec![name(None, "data")],
+        suppress_indentation_elements: Vec::new(),
+        omit_xml_declaration: true,
+        indent: None,
+    };
+    let expected = format!(
+        "<r><data><![CDATA[{}]]></data><other>&lt;&amp;</other></r>",
+        payload.replace("]]>", "]]]]><![CDATA[>")
+    );
+    let render = |cap, control: &mut InvocationControl| {
+        serialize_xml(&result, &settings, "cdata-control", cap, control)
+    };
+    let mut exact = InvocationControl::new(
+        CancellationToken::new(),
+        WorkLimits {
+            serialized_bytes: expected.len(),
+            ..WorkLimits::unbounded()
+        },
+    );
+    assert_eq!(render(expected.len(), &mut exact).unwrap(), expected);
+    assert_eq!(exact.consumed(WorkDomain::SerializedByte), expected.len());
+    for cap in [21, expected.len() - 1] {
+        assert_eq!(
+            render(cap, &mut InvocationControl::unbounded())
+                .unwrap_err()
+                .code,
+            "FXSR0002"
+        );
+        let mut limited = InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                serialized_bytes: cap,
+                ..WorkLimits::unbounded()
+            },
+        );
+        assert_eq!(render(cap, &mut limited).unwrap_err().code, "FXCT0002");
+    }
+
+    // Locate faults by bytes successfully written, independently of the number
+    // of markup charges. Both sides of the embedded terminator must be interruptible.
+    let body_start = "<r><data><![CDATA[".len();
+    let split_end = body_start + 12000 + "]]]]><![CDATA[>".len();
+    let body_end = split_end + 8000;
+    let mut before_split = false;
+    let mut after_split = false;
+    for charge in 0..64 {
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::SerializedByte, charge);
+        match render(expected.len(), &mut cancel) {
+            Ok(bytes) => {
+                assert_eq!(bytes, expected);
+                break;
+            }
+            Err(failure) => {
+                assert_eq!(failure.code, "FXCT0001");
+                assert_eq!(failure.request_id.as_deref(), Some("cdata-control"));
+                let written = cancel.consumed(WorkDomain::SerializedByte);
+                before_split |= written > body_start && written < body_start + 12000;
+                after_split |= written > split_end && written < body_end;
+            }
+        }
+    }
+    assert!(before_split && after_split);
+    assert_eq!(
+        render(expected.len(), &mut InvocationControl::unbounded()).unwrap(),
+        expected
+    );
 }

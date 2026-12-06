@@ -1220,3 +1220,101 @@ fn selected_b30_literal_text_sort() {
         }
     }
 }
+
+#[test]
+fn selected_paired_child_path_text_keys_in_dispatch() {
+    let xml = "<r><n id='A'><p><k>b</k><k>a</k></p><s>2</s></n><n id='B'><p><k>b</k></p><s>1</s></n><n id='C'><p><k>b</k></p><s>1</s></n><n id='D'><p><k xmlns='urn:q'>z</k></p></n></r>";
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:b33:source",
+            xml.as_bytes(),
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r/n" mode="sorted"><xsl:sort select="p/k" order="descending"/><xsl:sort select="s" data-type="text"/></xsl:apply-templates></xsl:template><xsl:template match="n" mode="sorted"><xsl:value-of select="@id"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        sort_controls(&compiled, &source, "B:1/4;C:2/4;A:3/4;D:4/4;");
+        let mut cancelled =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XdmStringValueNode, 1);
+        assert!(
+            execute(&compiled, &source, "cancel-key", &mut cancelled)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        for excluded in [
+            style.replace("p/k", "p/k/t/u"),
+            style.replace("p/k", "p/@k"),
+            style.replace("data-type=\"text\"", "data-type=\"number\""),
+            style.replace(
+                "</xsl:apply-templates>",
+                "<xsl:sort select='s'/></xsl:apply-templates>",
+            ),
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_attribute_then_child_text_sort_in_dispatch() {
+    let xml = br#"<r>
+        <n id="A" group="x"><key>a</key><key>z</key></n>
+        <n id="B" group="x"><key>b</key></n>
+        <n id="C" group="x"><key>b</key></n>
+        <n id="D"><key>a</key></n>
+        <n id="E" group="x"><key xmlns="urn:other">z</key></n>
+        <n id="F" xmlns:q="urn:other" q:group="x"><key>y</key></n>
+    </r>"#;
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:b33:dispatch-sort",
+            xml,
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+            <xsl:output method="text"/>
+            <xsl:template match="/"><xsl:apply-templates select="r/n" mode="sorted">
+                <xsl:sort select="@group"/><xsl:sort select="key" data-type="text" order="descending"/>
+            </xsl:apply-templates></xsl:template>
+            <xsl:template match="n" mode="sorted"><xsl:value-of select="@id"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template>
+            </xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        sort_controls(&compiled, &source, "F:1/6;D:2/6;B:3/6;C:4/6;A:5/6;E:6/6;");
+        for excluded in [
+            style
+                .replace("\"@group\"", "\"group\"")
+                .replace("\"key\"", "\"@key\""),
+            style.replace("\"key\"", "\"p/key\""),
+            style.replace("\"text\" order", "\"number\" order"),
+            style.replace("\"descending\"", "\"{@order}\""),
+            style.replace(
+                "</xsl:apply-templates>",
+                "<xsl:sort select='key'/></xsl:apply-templates>",
+            ),
+            style.replace(
+                "</xsl:apply-templates>",
+                "<xsl:with-param name='p' select='1'/></xsl:apply-templates>",
+            ),
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}

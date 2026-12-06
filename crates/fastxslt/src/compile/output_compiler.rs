@@ -611,6 +611,36 @@ fn compile_serialization_version<'a>(
     Ok(version)
 }
 
+/// Apply the selected legacy output ceiling to a lowered declaration or the
+/// final output settings after includes and imports have been composed.
+pub(crate) fn selected_legacy_output_limitation(settings: &OutputSettings) -> Option<&'static str> {
+    let utf8 = settings
+        .encoding
+        .as_deref()
+        .is_none_or(|value| value.eq_ignore_ascii_case("UTF-8"));
+    if settings.media_type.is_some() && (settings.method.as_deref() != Some("text") || !utf8) {
+        return Some("composed media type exceeds the selected text output profile");
+    }
+    let xml_utf8 = settings.method.as_deref() == Some("xml") && utf8;
+    if settings.standalone.is_some() && (!xml_utf8 || settings.omit_xml_declaration) {
+        return Some("composed standalone setting exceeds the selected XML output profile");
+    }
+    let cdata_admitted = match settings.cdata_section_elements.as_slice() {
+        [] => true,
+        [_] => xml_utf8 && settings.normalization_form.is_none(),
+        _ => false,
+    };
+    if !cdata_admitted {
+        return Some("composed CDATA output exceeds the selected legacy output profile");
+    }
+    if let Some(version) = &settings.version
+        && (version != "1.0" || !xml_utf8)
+    {
+        return Some("composed serialization version exceeds the selected legacy output profile");
+    }
+    None
+}
+
 fn compile_cdata_section_elements(
     document: &Document,
     element: NodeId,

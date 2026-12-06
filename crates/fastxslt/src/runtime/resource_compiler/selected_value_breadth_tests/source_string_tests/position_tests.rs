@@ -995,3 +995,33 @@ fn selected_b28_root_descendant_indexed_value() {
         }
     }
 }
+
+#[test]
+fn selected_first_child_kind_per_named_descendant() {
+    let source = super::super::source_numbers::input(
+        "<r><g><g><!--inner-->i<!--skip-->j</g><!--outer--> <!--skip-->o</g><g xmlns='urn:other'><!--wrong-->w</g><g><!--last-->l</g><g/></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for (strip, middle) in [("", " "), ("<xsl:strip-space elements='*'/>", "o")] {
+            let style = format!(
+                r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="//g/text()[1]"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:for-each>|<xsl:for-each select="//g/comment()[1]"><xsl:value-of select="."/>;</xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+            super::super::source_arithmetic::measured_controls(
+                &program,
+                &source,
+                &format!("1/3:i;2/3:{middle};3/3:l;|inner;outer;last;"),
+                &[WorkDomain::XPathNodeVisit, WorkDomain::XdmStringValueNode],
+            );
+            for other in ["(//g/text())[1]", "//g/text()[2]", "//g/text()[1]/.."] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace("//g/text()[1]", other))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported,
+                    "{other}"
+                );
+            }
+        }
+    }
+}

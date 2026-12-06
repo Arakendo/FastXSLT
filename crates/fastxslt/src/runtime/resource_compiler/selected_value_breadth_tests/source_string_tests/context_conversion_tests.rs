@@ -456,7 +456,19 @@ fn selected_b31_root_descendant_value() {
             .unwrap_err()
             .contains("FXCT0001")
         );
-        for key in [".//v", "//p:v", "//v/b"] {
+        let nested = super::super::source_numbers::input(
+            "<r xmlns:p='urn:p'><p:v><b>wrong parent</b></p:v><v><p:b>wrong child</p:b><v><b>first<n>!</n></b></v><b>later</b></v><n/></r>",
+        );
+        let nested_style = style
+            .replace("//v", "//v/b")
+            .replace("//missing", "//v/missing");
+        super::super::source_arithmetic::measured_controls(
+            &selected(&[(PRINCIPAL, &nested_style)]).unwrap(),
+            &nested,
+            "first!;first!:;",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::XdmStringValueNode],
+        );
+        for key in [".//v", "//p:v", "//v/b/c"] {
             assert_eq!(
                 selected(&[(
                     PRINCIPAL,
@@ -508,6 +520,35 @@ fn selected_b31_named_ancestor_attribute_value() {
                     .category,
                 FailureCategory::Unsupported
             );
+        }
+    }
+}
+
+#[test]
+fn selected_descendant_element_first_child_text_value() {
+    let source = super::super::source_numbers::input(
+        "<r xmlns:p='urn:p'><p:g>wrong</p:g><g><g> <!--break-->inner<b>nested</b>tail</g>outer</g></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for (strip, expected) in [("", " |"), ("<xsl:strip-space elements='*'/>", "inner|")] {
+            let style = format!(
+                r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="//g/text()"/>|<xsl:value-of select="//missing/text()"/></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+            super::super::source_arithmetic::measured_controls(
+                &compiled,
+                &source,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::XdmStringValueNode],
+            );
+            for excluded in ["//g/text()[1]", "//g/comment()", "//g/a/text()"] {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &style.replace("//g/text()", excluded))])
+                        .unwrap_err()
+                        .category,
+                    FailureCategory::Unsupported
+                );
+            }
         }
     }
 }

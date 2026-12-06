@@ -1973,7 +1973,7 @@ fn xslt10_current_name_predicates_retain_the_outer_source_focus() {
     resources
         .admit(
             SOURCE,
-            b"<doc><a><a><x/></a></a><b/><a><y/><z/></a></doc>".to_vec(),
+            b"<doc><a><a xmlns='urn:inner'><x/></a></a><b/><a><y/><z/></a></doc>".to_vec(),
         )
         .expect("admit current-name-predicate source");
     resources
@@ -2024,6 +2024,63 @@ fn xslt10_current_name_and_attribute_predicate_selects_the_first_matching_descen
         results.by_request["current-name-attribute"].serialized,
         "second"
     );
+}
+
+#[test]
+fn xslt10_current_name_attribute_predicate_compares_lexical_qnames() {
+    const SOURCE: &str = "urn:fastxslt:current-name-attribute:source";
+    const STYLESHEET: &str = "urn:fastxslt:current-name-attribute:stylesheet";
+    let mut resources = ResourceSetBuilder::new(ResourceLimits::new(2, 8_192, 16_384));
+    resources
+        .admit(
+            SOURCE,
+            br#"<doc><p:item xmlns:p="urn:a" cell="1"/><q:item xmlns:q="urn:a" cell="2">other prefix</q:item><p:item xmlns:p="urn:b" cell="2">rebound</p:item><p:item xmlns:p="urn:a" cell="2">later</p:item></doc>"#.to_vec(),
+        )
+        .expect("admit current-name attribute source");
+    resources
+        .admit(
+            STYLESHEET,
+            br#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="doc/*[@cell='1']"/></xsl:template><xsl:template match="*"><xsl:value-of select="//*[name()=name(current()) and @cell='2']"/></xsl:template></xsl:stylesheet>"#.to_vec(),
+        )
+        .expect("admit current-name attribute stylesheet");
+    let snapshot = resources.seal();
+    let program = compile_resource(&snapshot, STYLESHEET)
+        .expect("compile current-name and attribute predicate");
+    let mut builder = TransformSetBuilder::new(snapshot, program, 1, policy(8_192));
+    builder
+        .add(request("current-name-attribute", "result", SOURCE))
+        .expect("admit current-name attribute request");
+
+    let results = execute_transform_set(builder.seal())
+        .expect("execute current-name and attribute predicate");
+    assert_eq!(
+        results.by_request["current-name-attribute"].serialized,
+        "rebound"
+    );
+}
+
+#[test]
+fn xslt10_current_name_predicate_preserves_function_name_tokens() {
+    const STYLE: &str = "urn:current-name:tokens";
+    for (comparison, valid) in [
+        ("name () = name ( current () )", true),
+        ("n ame()=name(current())", false),
+        ("name()=na me(current())", false),
+        ("name()=name(cur rent())", false),
+    ] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:template match="/"><xsl:value-of select="//*[@brand='sand' and {comparison}]"/></xsl:template></xsl:stylesheet>"#
+        );
+        let mut resources = ResourceSetBuilder::new(ResourceLimits::new(1, 8192, 8192));
+        resources.admit(STYLE, style.into_bytes()).unwrap();
+        let compiled = compile_resource(&resources.seal(), STYLE);
+        if valid {
+            compiled.expect("spaces between XPath tokens are legal");
+        } else {
+            let failure = compiled.expect_err("split names fail during compilation");
+            assert_eq!(failure.code, "XPST0003", "{comparison}");
+        }
+    }
 }
 
 #[test]
@@ -2202,7 +2259,7 @@ fn xslt10_variable_named_parent_children_retain_first_names_in_sequence() {
     resources
         .admit(
             SOURCE,
-            b"<doc><a><x/><y/><x/></a><a><z/><y/></a><b><x/></b></doc>".to_vec(),
+            b"<doc><a><x/><y/><x xmlns='urn:other'/></a><a><z/><y/></a><b><x/></b></doc>".to_vec(),
         )
         .expect("admit variable-parent source");
     resources
@@ -5507,6 +5564,43 @@ fn xslt10_copy_of_attribute_content_retains_only_copied_text_and_attribute_value
     let snapshot = resources.seal();
     let program = compile_resource(&snapshot, STYLESHEET)
         .expect("compile XSLT 1.0 computed-attribute copy-of recovery");
+    let doc = Document::from_parsed(
+        parse_document(
+            SOURCE,
+            "<doc><a mark='水'>é<b>ignored</b>ab</a></doc>".as_bytes(),
+            XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let run = |control: &mut InvocationControl| {
+        super::execute_compiled_stylesheet_controlled_for_test(
+            &program,
+            &doc,
+            "attribute-copy",
+            control,
+        )
+    };
+    for (limit, accepted) in [(0, 0), (3, 2), (6, 4)] {
+        let mut limits = WorkLimits::unbounded();
+        limits.result_text_bytes = limit;
+        let mut control = InvocationControl::new(CancellationToken::new(), limits);
+        assert!(run(&mut control).unwrap_err().contains("FXCT0002"));
+        assert_eq!(control.consumed(WorkDomain::ResultTextByte), accepted);
+    }
+    let mut cancelled =
+        InvocationControl::unbounded().cancelling_on_charge(WorkDomain::ResultTextByte, 1);
+    assert!(run(&mut cancelled).unwrap_err().contains("FXCT0001"));
+    assert_eq!(cancelled.consumed(WorkDomain::ResultTextByte), 2);
+    let mut exact = WorkLimits::unbounded();
+    exact.result_text_bytes = 7;
+    let mut control = InvocationControl::new(CancellationToken::new(), exact);
+    assert_eq!(
+        run(&mut control).unwrap(),
+        r#"<out nodes="éab" elements="" source-attribute="水"></out>"#
+    );
+    assert_eq!(control.consumed(WorkDomain::ResultTextByte), 7);
+
     let mut builder = TransformSetBuilder::new(snapshot, program, 1, policy(8_192));
     builder
         .add(request("computed-attribute-copy-of", "result", SOURCE))
@@ -8538,6 +8632,44 @@ fn xslt10_number_count_and_from_accept_static_pattern_unions() {
 }
 
 #[test]
+fn number_pattern_element_kind() {
+    const STYLESHEET: &str = "urn:fastxslt:number-element-kind";
+    const SOURCE: &str = "urn:fastxslt:number-element-kind-source";
+    let mut resources = ResourceSetBuilder::new(ResourceLimits::new(2, 8_192, 16_384));
+    resources
+        .admit(
+            STYLESHEET,
+            br#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+                <xsl:output method="text"/>
+                <xsl:template match="/">
+                    <xsl:for-each select="doc/item">
+                        <xsl:number level="single" count="item"/>
+                        <xsl:text>/</xsl:text>
+                        <xsl:number level="single" count="item[2]"/>
+                        <xsl:text>;</xsl:text>
+                    </xsl:for-each>
+                    <xsl:text>@[</xsl:text>
+                    <xsl:for-each select="doc/@item"><xsl:number level="single" count="item"/></xsl:for-each>
+                    <xsl:text>]</xsl:text>
+                </xsl:template>
+            </xsl:stylesheet>"#.to_vec(),
+        )
+        .unwrap();
+    resources
+        .admit(
+            SOURCE,
+            br#"<doc item="x"><?item pi?><item/><item/></doc>"#.to_vec(),
+        )
+        .unwrap();
+    let snapshot = resources.seal();
+    let program = compile_resource(&snapshot, STYLESHEET).unwrap();
+    let mut builder = TransformSetBuilder::new(snapshot, program, 1, policy(4_096));
+    builder.add(request("kinds", "result", SOURCE)).unwrap();
+    let results = execute_transform_set(builder.seal()).unwrap();
+    assert_eq!(results.by_request["kinds"].serialized, "1/;2/1;@[]");
+}
+
+#[test]
 fn xslt10_number_patterns_distinguish_nodes_elements_and_attributes() {
     const STYLESHEET: &str = "urn:fastxslt:number-node-kinds";
     const SOURCE: &str = "urn:fastxslt:number-node-kinds-source";
@@ -11317,6 +11449,46 @@ fn xslt10_substring_preserves_non_finite_numeric_rules() {
         results.by_request["non-finite-substring"].serialized,
         "[]|[]|[12345]|[]"
     );
+}
+
+#[test]
+fn xslt10_child_path_equality_charges_both_strings_until_the_first_match() {
+    let style = br#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/><xsl:template match="/"><xsl:if test="//g[a = b/c]">Y</xsl:if></xsl:template></xsl:stylesheet>"#;
+    let mut resources = ResourceSetBuilder::new(ResourceLimits::new(1, 8192, 8192));
+    resources.admit(STYLESHEET_ID, style.to_vec()).unwrap();
+    let compiled = compile_resource(&resources.seal(), STYLESHEET_ID).unwrap();
+    let source = Document::from_parsed(
+        parse_document(
+            SOURCE_ID,
+            b"<r><g><a><n>value</n></a><a>unused</a><b><c>value</c><c>unused</c></b></g></r>",
+            XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let run = |control: &mut InvocationControl| {
+        super::execute_compiled_stylesheet_controlled_for_test(&compiled, &source, "equal", control)
+    };
+    let domain = WorkDomain::XdmStringValueNode;
+    // Three visits for a/n/text(), two for c/text(). Later pairs stay unread.
+    for limit in [0, 4, 5] {
+        let mut limits = WorkLimits::unbounded();
+        limits.xdm_string_value_nodes = limit;
+        let mut control = InvocationControl::new(CancellationToken::new(), limits);
+        let result = run(&mut control);
+        if limit == 5 {
+            assert_eq!(result.unwrap(), "Y");
+        } else {
+            assert!(result.unwrap_err().contains("FXCT0002"));
+        }
+        assert_eq!(control.consumed(domain), limit);
+    }
+    for accepted in [1, 4] {
+        let mut control = InvocationControl::unbounded().cancelling_on_charge(domain, accepted);
+        assert!(run(&mut control).unwrap_err().contains("FXCT0001"));
+        assert_eq!(control.consumed(domain), accepted);
+    }
+    assert_eq!(run(&mut InvocationControl::unbounded()).unwrap(), "Y");
 }
 
 #[test]

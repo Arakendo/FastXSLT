@@ -566,6 +566,16 @@ impl InvocationControl {
         }
     }
 
+    /// Observe the token during uncharged navigation without signalling a
+    /// worker's first real work charge or advancing a charge-indexed fault.
+    pub(crate) fn poll_cancellation(&self, domain: WorkDomain) -> Result<(), ControlFailure> {
+        if self.cancellation.cancelled.load(Ordering::Acquire) {
+            Err(ControlFailure::Cancelled { domain })
+        } else {
+            Ok(())
+        }
+    }
+
     pub(crate) fn charge(
         &mut self,
         domain: WorkDomain,

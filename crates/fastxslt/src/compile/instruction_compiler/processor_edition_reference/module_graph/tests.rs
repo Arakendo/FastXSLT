@@ -538,10 +538,10 @@ fn selected_include_import_replays_impincl02() {
 }
 
 #[test]
-fn selected_constant_attributes_do_not_admit_avts_or_xslt_controls() {
+fn selected_constant_attributes_do_not_admit_general_avts_or_xslt_controls() {
     for attribute in [
         "a=\"{1+1}\"",
-        "a=\"{{literal}}\"",
+        "a=\"{{{1+1}}}\"",
         "xsl:use-attribute-sets=\"n\"",
         "xmlns:p=\"urn:p\" p:a=\"constant\"",
     ] {
@@ -560,7 +560,7 @@ fn selected_constant_attributes_do_not_admit_avts_or_xslt_controls() {
     }
     let style = sheet(
         "1.0",
-        "<xsl:template match=\"/\"><out a=\"Ω&amp;&quot;\" empty=\"\"/></xsl:template>",
+        "<xsl:template match=\"/\"><out a=\"Ω&amp;&quot;\" empty=\"\" braces=\"{{literal}}\"/></xsl:template>",
     );
     assert!(compile(&style, Edition::Legacy, &mut InvocationControl::unbounded()).is_ok());
 }

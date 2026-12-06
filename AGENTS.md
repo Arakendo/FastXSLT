@@ -209,8 +209,13 @@ proceed through known defects or promote with unresolved provisional blockers.
 Review after three semantic tranches by default (not chat turns/commits), or
 at the ADR's earlier triggers. The processor-edition-profile post-promotion
 campaign has a maintainer-approved thirty-slice interval from B24 (2026-11-04),
-replacing the ten-slice interval used from B12 through B23; carry its live
-register across sessions and retain all early-stop rules. Unsupported features
+replacing the ten-slice interval used from B12 through B23. From B33 onward,
+complete the review at 30/30 and self-authorize Continue for the next ordinary
+batch when the [campaign workflow](docs/Campaigns/processor-edition-profile/breadth-workflow.md#review-report)
+clean-review conditions hold. The same workflow grants standing maintainer approval
+for bounded post-promotion repairs to an existing contract. Record and verify
+the repair before resuming breadth. Escalate unresolved decisions immediately. Carry the live
+register and unproductive-slice streak across sessions and batch reviews. Unsupported features
 can remain explicit; existing accepted
 gates cannot be waived. Do not retrofit historical campaigns during this pilot.
 

@@ -266,7 +266,21 @@ pub(in crate::runtime) fn compile_selected_legacy_resource(
         limits.external_subset,
     )
     .map_err(dependency_failure)?;
-    selected_profile_graph::compile(&graph, control, true)
+    let program = selected_profile_graph::compile(&graph, control, true)?;
+    if let Some(detail) =
+        crate::compile::golden_stylesheet_experiment::selected_legacy_output_limitation(
+            &program.output,
+        )
+    {
+        return Err(failure_at(
+            "FXAR0031",
+            FailureCategory::Unsupported,
+            None,
+            graph.document.location(graph.root).clone(),
+            detail,
+        ));
+    }
+    Ok(program)
 }
 
 #[cfg(test)]

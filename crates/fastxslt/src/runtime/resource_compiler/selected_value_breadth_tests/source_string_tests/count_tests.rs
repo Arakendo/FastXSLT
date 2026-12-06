@@ -38,7 +38,7 @@ fn selected_b26_named_child_count() {
             for expr in [
                 "count(r/div)",
                 "count(//div/b)",
-                "count(/r)",
+                "count(/r[1])",
                 "count(p:div)",
                 "count(div[1])",
                 "count($v)",
@@ -616,5 +616,81 @@ fn selected_b26_negated_attribute_count() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn selected_absolute_named_child_count_keeps_document_origin() {
+    let source = super::super::source_numbers::input(
+        "<r xmlns:p='urn:other'> <a> <b/><b/><p:b/><nest><b/></nest></a><p:a><b/></p:a><a><b/></a><scope><r><a><b/></a></r></scope><scope/></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for strip in ["", "<xsl:strip-space elements='*'/>"] {
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}<xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="count(/r)"/>|<xsl:for-each select="r/scope"><xsl:value-of select="position()"/>:<xsl:value-of select="count(/r/a/b)"/>/<xsl:value-of select="count(/r/missing/b)"/>;</xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            let program = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+            let expected = "1|1:3/0;2:3/0;";
+            super::super::source_arithmetic::measured_controls(
+                &program,
+                &source,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+            let mut cancel =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 3);
+            assert!(
+                execute(&program, &source, "count-cancel", &mut cancel)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &program,
+                    &source,
+                    "count-reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_absolute_named_child_count_lexical_and_step_limits() {
+    let source = super::super::source_numbers::input(
+        "<r><a><b><c><d><e><f><g/></f></e></d></c></b></a></r>",
+    );
+    let exact = format!("count(/{})", "v".repeat(4096 - "count(/)".len()));
+    let overlong = exact.replacen("/v", "/vv", 1);
+    for (expression, expected) in [("count(/r/a/b/c/d/e/f/g)", "1"), (exact.as_str(), "0")] {
+        let compiled = count_program("1.0", "", expression).unwrap();
+        assert_eq!(
+            execute(
+                &compiled,
+                &source,
+                "count-boundary",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+    for expression in [
+        overlong.as_str(),
+        "count(/r/a/b/c/d/e/f/g/h)",
+        "count(r/a/b)",
+        "count(/r/a/@v)",
+        "count(/r/a/*)",
+        "count(/r/p:a/b)",
+        "count(/r/é/b)",
+        "count(/r/a[1]/b)",
+        "count(/r/child::a/b)",
+    ] {
+        let err = count_program("1.0", "", expression).unwrap_err();
+        assert_eq!(err.category, FailureCategory::Unsupported, "{expression}");
+        assert_eq!(err.location.unwrap().resource, PRINCIPAL);
     }
 }

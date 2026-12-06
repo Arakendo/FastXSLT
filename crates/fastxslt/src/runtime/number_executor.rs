@@ -796,6 +796,14 @@ fn evaluate_pattern<'a>(
     })
 }
 
+fn is_named_element(
+    source: &Document,
+    node: NodeId,
+    name: &crate::xml::quick_xml_experiment::ExpandedName,
+) -> bool {
+    source.kind(node) == NodeKind::Element && source.name(node) == Some(name)
+}
+
 fn pattern_matches(
     source: &Document,
     node: NodeId,
@@ -821,14 +829,14 @@ fn pattern_matches(
             source.kind(node) == NodeKind::Attribute
         }
         EvaluatedNumberPattern::Direct(NumberPattern::Element(name)) => {
-            source.name(node) == Some(name)
+            is_named_element(source, node, name)
         }
         EvaluatedNumberPattern::Direct(NumberPattern::ElementWithAttributeValue {
             element,
             attribute,
             value,
         }) => {
-            if source.name(node) == Some(element) {
+            if is_named_element(source, node, element) {
                 let mut matched = false;
                 for &candidate in source.attributes(node) {
                     charge_node_visit(control, request_id)?;
@@ -848,7 +856,7 @@ fn pattern_matches(
             element,
             predicate,
         }) => {
-            source.name(node) == Some(element)
+            is_named_element(source, node, element)
                 && sibling_element_position(source, node, element, request_id, control)?
                     .is_some_and(|position| position_predicate_matches(position, *predicate))
         }
@@ -895,7 +903,7 @@ fn sibling_element_position(
     let mut position = 0usize;
     for &sibling in source.children(parent) {
         charge_node_visit(control, request_id)?;
-        if source.name(sibling) == Some(name) {
+        if is_named_element(source, sibling, name) {
             position = position.saturating_add(1);
         }
         if sibling == node {

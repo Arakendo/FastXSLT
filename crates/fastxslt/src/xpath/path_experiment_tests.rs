@@ -9,6 +9,10 @@ use crate::execution_control_experiment::{InvocationControl, WorkDomain};
 use crate::xdm::owned_tree_experiment::{Document, NodeKind, SourceLocation};
 use crate::xml::quick_xml_experiment::{ParseLimits, parse_document};
 
+#[cfg(feature = "allocation-observation")]
+#[path = "path_experiment/child_candidate_allocation_tests.rs"]
+mod child_candidate_allocation_tests;
+
 fn location() -> SourceLocation {
     SourceLocation {
         resource: "memory:stylesheet.xsl".to_owned(),
@@ -3071,3 +3075,141 @@ mod sibling_string_control;
 
 #[path = "path_sequence_position_tests.rs"]
 mod sequence_position;
+
+#[test]
+fn following_sibling_controlled_axis_and_named_predicate() {
+    use crate::execution_control_experiment::{CancellationToken, ControlFailure, WorkLimits};
+
+    let document = Document::from_parsed(
+        parse_document(
+            "memory:following.xml",
+            br#"<r xmlns:q="urn:foreign" a="v"><ctx/>text<q:hit/><!--c--><?p v?><hit/><hit/><tail/></r>"#,
+            ParseLimits { max_events: 32, max_depth: 4 },
+        ).unwrap(),
+    ).unwrap();
+    let root = document.children(document.document_node())[0];
+    let children = document.children(root);
+    let first = children[0];
+    assert_eq!(children.len(), 8);
+    let visits = WorkDomain::XPathNodeVisit;
+    let limited = |cap| {
+        InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                xpath_node_visits: cap,
+                ..WorkLimits::unbounded()
+            },
+        )
+    };
+    let check = |context, expression, expected: &[_], cost: usize| {
+        let path = parse_xslt10_location_path(expression, location()).unwrap();
+        let evaluate = |control: &mut InvocationControl| {
+            evaluate_location_path_controlled(&document, context, &path, control)
+        };
+        for cap in [0, cost - 1] {
+            let mut control = limited(cap);
+            assert_eq!(
+                evaluate(&mut control).unwrap_err(),
+                ControlFailure::BudgetExhausted {
+                    domain: visits,
+                    limit: cap,
+                    consumed: cap,
+                    attempted: 1
+                },
+                "{expression}"
+            );
+        }
+        let mut cancel = InvocationControl::unbounded().cancelling_on_charge(visits, cost - 1);
+        assert_eq!(
+            evaluate(&mut cancel).unwrap_err(),
+            ControlFailure::Cancelled { domain: visits }
+        );
+        assert_eq!(cancel.consumed(visits), cost - 1);
+        let mut exact = limited(cost);
+        assert_eq!(evaluate(&mut exact).unwrap(), expected, "{expression}");
+        assert_eq!(exact.consumed(visits), cost);
+    };
+    check(first, "following-sibling::node()", &children[1..], 7);
+    check(children[3], "following-sibling::node()", &children[4..], 4);
+    check(first, "following-sibling::hit[2]", &children[6..7], 7);
+
+    // The outer child step visits eight nodes. The predicate stops on the
+    // first matching sibling. A foreign 'hit' matches only the wildcard.
+    check(root, "ctx[following-sibling::hit]", &children[..1], 8 + 5);
+    check(root, "ctx[following-sibling::*]", &children[..1], 8 + 2);
+    check(root, "ctx[following-sibling::absent]", &[], 8 + 7);
+
+    let axis = parse_xslt10_location_path("following-sibling::node()", location()).unwrap();
+    for context in [
+        document.document_node(),
+        document.attributes(root)[0],
+        children[7],
+    ] {
+        let mut control = limited(0);
+        assert!(
+            evaluate_location_path_controlled(&document, context, &axis, &mut control)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(control.consumed(visits), 0);
+    }
+    for context in [document.document_node(), document.attributes(root)[0]] {
+        let token = CancellationToken::new();
+        token.cancel();
+        let mut control = InvocationControl::new(token, WorkLimits::unbounded());
+        assert!(
+            evaluate_location_path_controlled(&document, context, &axis, &mut control)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(control.consumed(visits), 0);
+    }
+}
+
+#[test]
+fn following_sibling_controlled_late_context_lookup() {
+    use crate::execution_control_experiment::{CancellationToken, ControlFailure, WorkLimits};
+
+    let xml = format!("<r>{}</r>", "<n/>".repeat(4096));
+    let document = Document::from_parsed(
+        parse_document(
+            "memory:late-sibling.xml",
+            xml.as_bytes(),
+            ParseLimits {
+                max_events: 16388,
+                max_depth: 4,
+            },
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let root = document.children(document.document_node())[0];
+    let children = document.children(root);
+    let last = *children.last().unwrap();
+    let axis = parse_xslt10_location_path("following-sibling::node()", location()).unwrap();
+
+    // The last node has no suffix, so a cancellation observed here happens
+    // while locating it, before any candidate visit can observe the token.
+    let token = CancellationToken::new();
+    token.cancel();
+    let visits = WorkDomain::XPathNodeVisit;
+    let mut cancel = InvocationControl::new(token, WorkLimits::unbounded());
+    assert_eq!(
+        evaluate_location_path_controlled(&document, last, &axis, &mut cancel),
+        Err(ControlFailure::Cancelled { domain: visits })
+    );
+    assert_eq!(cancel.consumed(visits), 0);
+
+    let mut exact = InvocationControl::new(
+        CancellationToken::new(),
+        WorkLimits {
+            xpath_node_visits: 1,
+            ..WorkLimits::unbounded()
+        },
+    );
+    assert_eq!(
+        evaluate_location_path_controlled(&document, children[4094], &axis, &mut exact).unwrap(),
+        [last]
+    );
+    assert_eq!(exact.consumed(visits), 1);
+}

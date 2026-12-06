@@ -279,7 +279,8 @@ fn collect_descendant_elements(
 }
 
 fn same_lexical_name(source: &Document, left: NodeId, right: NodeId) -> bool {
-    source.name(left) == source.name(right) && source.prefix(left) == source.prefix(right)
+    source.prefix(left) == source.prefix(right)
+        && source.name(left).map(|name| &name.local) == source.name(right).map(|name| &name.local)
 }
 
 fn lexical_name(source: &Document, node: NodeId) -> String {

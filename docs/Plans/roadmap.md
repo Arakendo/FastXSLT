@@ -6,12 +6,12 @@ standards scope are decided.
 
 ## Current critical path
 
-Current operation: B32 bounded corpus breadth, complete3/30 (selected1348,
-ordinary2504), authorized for up to30 slices
-under the existing early-stop rules. C1-C4 and the maintainer sequencing decision
+B33 has resumed bounded corpus breadth after the [accepted B32 review](../Campaigns/processor-edition-profile/evidence/b32-completion-review-2026-12-05.md).
+S16 held at 1,493/3,173 selected exact (+53 across B33) after closing the [variable attribute budget finding](../Campaigns/processor-edition-profile/evidence/b33-c02-variable-attribute-result-budget.md). B33 resumed after verifying the repair for [following-sibling candidate allocation](../Campaigns/processor-edition-profile/evidence/b33-c03-following-sibling-candidate-allocation.md). Ordinary remained 2,504/3,173. The [C01 resource-control repair](../Campaigns/processor-edition-profile/evidence/b33-c01-cdata-serialization.md) passed verification before CDATA admission.
+C1-C4 and the maintainer sequencing decision
 are committed as70c50fa6. Standalone consolidation is no longer a prerequisite;
 consolidate when a concrete feature would otherwise duplicate semantics or a
-measured defect requires it. [Live register](../Campaigns/processor-edition-profile/breadth-workflow.md#live-b32-register---2026-12-02).
+measured defect requires it. [Live register](../Campaigns/processor-edition-profile/breadth-workflow.md#live-b33-register-2026-12-05).
 
 The [C4 checkpoint](../Campaigns/processor-edition-profile/evidence/compiler-consolidation-c4-2026-12-02.md)
 preserves selected1347/3173 and ordinary2504/3173 byte-identically. Boolean

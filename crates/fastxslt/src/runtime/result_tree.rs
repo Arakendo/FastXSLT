@@ -20,7 +20,7 @@ use crate::xslt::golden_semantics_experiment::{
 use super::runtime_context::{RuntimeVariables, SequenceInputs};
 use super::value_evaluator::{
     evaluate_binary_numeric_value, evaluate_xslt10_concat, normalized_node_string,
-    normalized_node_string_length, xslt10_variable_string_value,
+    normalized_node_string_length, xslt10_variable_string_lexical, xslt10_variable_string_value,
 };
 use super::{
     ExecutionFailure, FailureCategory, SequenceContext, control_failure, failure, failure_at,
@@ -230,6 +230,21 @@ pub(super) fn materialize_literal_attributes(
     attributes
         .iter()
         .map(|attribute| match &attribute.value {
+            LiteralAttributeValue::Variable(name) => {
+                materialize_variable_attribute(attribute, name, ["", "", ""], &context, control)
+            }
+            LiteralAttributeValue::Xslt10TextAndLiteralVariableConcat {
+                prefix,
+                literal,
+                variable,
+                suffix,
+            } => materialize_variable_attribute(
+                attribute,
+                variable,
+                [prefix, literal, suffix],
+                &context,
+                control,
+            ),
             LiteralAttributeValue::Xslt10SequenceConstructor(instructions) => {
                 materialize_xslt10_sequence_attribute(
                     inputs,
@@ -249,6 +264,50 @@ pub(super) fn materialize_literal_attributes(
             ),
         })
         .collect()
+}
+
+fn materialize_variable_attribute(
+    attribute: &LiteralAttribute,
+    variable: &str,
+    [prefix, literal, suffix]: [&str; 3],
+    context: &AttributeContext<'_>,
+    control: &mut InvocationControl,
+) -> Result<ResultAttribute, ExecutionFailure> {
+    charge_result_node(control, context.request_id)?;
+    let lexical = xslt10_variable_string_lexical(
+        context.inputs,
+        variable,
+        context.variables,
+        control,
+        #[cfg(test)]
+        Some(&attribute.location),
+    )
+    .map_err(|mut error| {
+        if error.location.is_none() {
+            error.location = Some(attribute.location.clone());
+        }
+        error
+    })?;
+    // Borrow existing variable text. Node/tree conversions can produce owned
+    // evaluation scratch; charge before transferring it to the semantic result.
+    let bytes = prefix.len() + literal.len() + lexical.len() + suffix.len();
+    control
+        .charge(WorkDomain::ResultTextByte, bytes)
+        .map_err(|error| control_failure(error, context.request_id))?;
+    let value = if bytes == lexical.len() {
+        lexical.into_owned()
+    } else {
+        let mut value = String::with_capacity(bytes);
+        value.push_str(prefix);
+        value.push_str(literal);
+        value.push_str(&lexical);
+        value.push_str(suffix);
+        value
+    };
+    Ok(ResultAttribute {
+        name: attribute.name.clone(),
+        value,
+    })
 }
 
 pub(super) fn materialize_computed_attributes(
@@ -452,7 +511,11 @@ fn materialize_xslt10_copy_of_attribute(
             crate::xdm::owned_tree_experiment::NodeKind::Text
                 | crate::xdm::owned_tree_experiment::NodeKind::Attribute
         ) {
-            value.push_str(source.value(node).unwrap_or_default());
+            let fragment = source.value(node).unwrap_or_default();
+            control
+                .charge(WorkDomain::ResultTextByte, fragment.len())
+                .map_err(|failure| control_failure(failure, context.request_id))?;
+            value.push_str(fragment);
         }
     }
     Ok(ResultAttribute {

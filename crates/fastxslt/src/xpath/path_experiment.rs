@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::execution_control_experiment::{ControlFailure, InvocationControl, WorkDomain};
@@ -2355,7 +2356,7 @@ pub(crate) fn evaluate_location_path_controlled(
         for node in current {
             let candidates = step_candidates(document, node, step, control)?;
             let mut named_candidates = Vec::new();
-            for child in candidates {
+            for &child in candidates.iter() {
                 if !step.uses_descendant_axis()
                     && !step.uses_descendant_or_self_axis()
                     && !step.uses_following_axis()
@@ -2667,13 +2668,16 @@ fn evaluate_axis_predicate(
     })
 }
 
-fn step_candidates(
-    document: &Document,
+fn step_candidates<'a>(
+    document: &'a Document,
     node: NodeId,
     step: &PathStep,
     control: &mut InvocationControl,
-) -> Result<Vec<NodeId>, ControlFailure> {
-    if step.uses_attribute_axis() {
+) -> Result<Cow<'a, [NodeId]>, ControlFailure> {
+    if step.uses_following_sibling_axis() {
+        return following_siblings(document, node, control).map(Cow::Borrowed);
+    }
+    let candidates = if step.uses_attribute_axis() {
         Ok(document.attributes(node).to_vec())
     } else if step.uses_ancestor_axis() {
         Ok(ancestor_nodes(document, node, false))
@@ -2689,15 +2693,14 @@ fn step_candidates(
         descendant_or_self_nodes(document, node, control)
     } else if step.uses_following_axis() {
         following_nodes(document, node, control)
-    } else if step.uses_following_sibling_axis() {
-        Ok(following_siblings(document, node))
     } else if step.uses_preceding_axis() {
         preceding_nodes(document, node, control)
     } else if step.uses_preceding_sibling_axis() {
         Ok(preceding_siblings(document, node))
     } else {
-        Ok(document.children(node).to_vec())
-    }
+        return Ok(Cow::Borrowed(document.children(node)));
+    }?;
+    Ok(Cow::Owned(candidates))
 }
 
 fn step_matches_candidate(document: &Document, child: NodeId, name_test: &PathStep) -> bool {
@@ -2849,17 +2852,29 @@ fn candidate_has_namespace(
             == Some(required)
 }
 
-fn following_siblings(document: &Document, context: NodeId) -> Vec<NodeId> {
+fn following_siblings<'a>(
+    document: &'a Document,
+    context: NodeId,
+    control: &InvocationControl,
+) -> Result<&'a [NodeId], ControlFailure> {
+    if document.kind(context) == NodeKind::Attribute {
+        return Ok(&[]);
+    }
     let Some(parent) = document.parent(context) else {
-        return Vec::new();
+        return Ok(&[]);
     };
-    document
-        .children(parent)
-        .iter()
-        .copied()
-        .skip_while(|candidate| *candidate != context)
-        .skip(1)
-        .collect()
+    let mut children = document.children(parent);
+    while !children.is_empty() {
+        // Locating the context is navigation overhead. Candidate visits are
+        // charged by the caller only when it consumes the returned siblings.
+        control.poll_cancellation(WorkDomain::XPathNodeVisit)?;
+        let (chunk, rest) = children.split_at(children.len().min(256));
+        if let Some(index) = chunk.iter().position(|&child| child == context) {
+            return Ok(&children[index + 1..]);
+        }
+        children = rest;
+    }
+    Ok(&[])
 }
 
 fn ancestor_nodes(document: &Document, context: NodeId, include_self: bool) -> Vec<NodeId> {
@@ -3058,7 +3073,7 @@ fn has_named_following_sibling(
     required: &str,
     control: &mut InvocationControl,
 ) -> Result<bool, ControlFailure> {
-    for sibling in following_siblings(document, node) {
+    for &sibling in following_siblings(document, node, control)? {
         control.charge(WorkDomain::XPathNodeVisit, 1)?;
         if document.kind(sibling) == NodeKind::Element
             && (required == "*" || node_has_unnamespaced_name(document, sibling, required))

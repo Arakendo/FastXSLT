@@ -63,10 +63,20 @@ pub(super) fn compile(
                 return Err(refusal(document, *attribute));
             }
         }
-        if let Some(select) = optional_attribute(document, element, None, "select")
-            && selection_admission::refuses(select)
-        {
-            return Err(refusal(document, element));
+        if let Some(select) = optional_attribute(document, element, None, "select") {
+            if select == "following-sibling::node()"
+                && matches!(
+                    version,
+                    LocalVersion::LegacyNormal | LocalVersion::LegacyForward
+                )
+                && document.attributes(element).len() == 1
+                && document.children(element).is_empty()
+            {
+                return compile_apply_templates(document, element);
+            }
+            if selection_admission::refuses(select) {
+                return Err(refusal(document, element));
+            }
         }
     }
     if !named && let Some(instruction) = super::selected_sorting::compile_apply(document, element)?

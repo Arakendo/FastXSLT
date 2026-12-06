@@ -127,7 +127,7 @@ fn selected_global_avt_stays_bounded_and_rejects_unbound_names() {
         ("prefix{concat('x',$color)}", "FXAR0031"),
         ("{concat($color,'x')}", "FXAR0031"),
         ("{concat('x',string($color))}", "FXAR0031"),
-        ("{$color}", "FXAR0031"),
+        ("{$missing}", "FXAR0031"),
     ] {
         let principal = document("principal", format!(r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="2.0"><xsl:variable name="color" select="'red'"/><xsl:template match="/"><div style="{value}"/></xsl:template></xsl:stylesheet>"#).as_bytes());
         let Err(StrictPreprocessingFailure::Compile(error)) = compile(

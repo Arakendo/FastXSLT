@@ -28,7 +28,11 @@ fn selected_b23_child_attribute_equality() {
                 for excluded in [
                     "a[@k!='yes']",
                     "a[@p:k='yes']",
-                    "*[@k='yes']",
+                    if dispatch {
+                        "*[@p:k='yes']"
+                    } else {
+                        "*[@k='yes']"
+                    },
                     "a[@k='yes'][1]",
                     "a[@k='yes']/b",
                     "a[@k=$v]",
@@ -40,6 +44,20 @@ fn selected_b23_child_attribute_equality() {
                     assert_eq!(error.location.unwrap().resource, PRINCIPAL);
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn wildcard_child_attribute_string_dispatch() {
+    let source = input("<r><a cell='1'/><b cell='01'/><c/><d cell=''/><e cell='1'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (literal, expected) in [("'1'", "1/2:a;2/2:e;"), ("&quot;&quot;", "1/1:d;")] {
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="*[@cell={literal}]" mode="v"/></xsl:for-each></xsl:template><xsl:template match="*" mode="v"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name()"/>;</xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+            controls(&compiled, &source, expected);
         }
     }
 }

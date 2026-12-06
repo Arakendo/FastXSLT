@@ -87,6 +87,7 @@ use mode_declaration_compiler::{
     validate_mode_declaration as validate_mode, validate_same_precedence_mode_declaration_conflicts,
 };
 pub(super) use output_compiler::default_output_settings;
+pub(crate) use output_compiler::selected_legacy_output_limitation;
 use output_compiler::{compile_output, merge_output};
 
 pub(super) const XSLT_NAMESPACE: &str = "http://www.w3.org/1999/XSL/Transform";

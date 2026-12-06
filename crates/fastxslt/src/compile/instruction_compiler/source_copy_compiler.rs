@@ -13,12 +13,29 @@ pub(super) fn compile_copy(
     document: &Document,
     element: NodeId,
 ) -> Result<Instruction, CompileFailure> {
+    compile_copy_with_body(
+        document,
+        element,
+        uses_xslt10_compatibility(document, element),
+        &mut compile_sequence_excluding,
+    )
+}
+
+pub(super) fn compile_copy_with_body(
+    document: &Document,
+    element: NodeId,
+    recover_late_attributes: bool,
+    compile_body: &mut impl FnMut(
+        &Document,
+        NodeId,
+        &[NodeId],
+    ) -> Result<Vec<Instruction>, CompileFailure>,
+) -> Result<Instruction, CompileFailure> {
     ensure_only_attributes(document, element, &["use-attribute-sets"], "xsl:copy")?;
     let mut attribute_nodes = Vec::new();
     let attribute_set_names = compile_attribute_set_use_names(document, element, None)?;
     let mut attributes: Vec<ComputedAttribute> = Vec::new();
     let mut content_started = false;
-    let recover_late_attributes = uses_xslt10_compatibility(document, element);
     for child in meaningful_children(document, element) {
         if !is_xslt_element(document, child, "attribute") {
             content_started |= !is_attribute_only_copy_of(document, child);
@@ -50,7 +67,7 @@ pub(super) fn compile_copy(
     Ok(Instruction::Copy {
         attributes,
         attribute_set_names,
-        body: compile_sequence_excluding(document, element, &attribute_nodes)?,
+        body: compile_body(document, element, &attribute_nodes)?,
         recover_unattached_attributes: recover_late_attributes,
         location: document.location(element).clone(),
     })

@@ -2471,21 +2471,15 @@ fn execute_source_element_copy(
             inputs.request_id,
             control,
         )?]),
-        NodeKind::Attribute => {
-            control
-                .charge(WorkDomain::ResultNode, 1)
-                .map_err(|failure| control_failure(failure, inputs.request_id))?;
-            Ok(vec![result_tree::pending_attribute(
-                ResultAttribute {
-                    name: source
-                        .name(node)
-                        .expect("source attribute has a name")
-                        .clone(),
-                    value: source.string_value(node),
-                },
-                recover_unattached_attributes,
-            )])
-        }
+        NodeKind::Attribute => Ok(vec![result_tree::pending_attribute(
+            copied_attribute(
+                source.name(node).expect("source attribute has a name"),
+                source.value(node).expect("source attribute has a value"),
+                inputs.request_id,
+                control,
+            )?,
+            recover_unattached_attributes,
+        )]),
     }
 }
 
@@ -5676,6 +5670,22 @@ fn variable_atomic_values<'a>(
     ))
 }
 
+fn copied_attribute(
+    name: &ExpandedName,
+    value: &str,
+    request_id: &str,
+    control: &mut InvocationControl,
+) -> Result<ResultAttribute, ExecutionFailure> {
+    control
+        .charge(WorkDomain::ResultNode, 1)
+        .and_then(|()| control.charge(WorkDomain::ResultTextByte, value.len()))
+        .map_err(|failure| control_failure(failure, request_id))?;
+    Ok(ResultAttribute {
+        name: name.clone(),
+        value: value.to_owned(),
+    })
+}
+
 fn copy_source_node(
     source: &Document,
     request_id: &str,
@@ -5715,16 +5725,16 @@ fn copy_source_node(
                 .attributes(node)
                 .iter()
                 .map(|attribute| {
-                    control
-                        .charge(WorkDomain::ResultNode, 1)
-                        .map_err(|failure| control_failure(failure, request_id))?;
-                    Ok(ResultAttribute {
-                        name: source
+                    copied_attribute(
+                        source
                             .name(*attribute)
-                            .expect("source attribute has a name")
-                            .clone(),
-                        value: source.string_value(*attribute),
-                    })
+                            .expect("source attribute has a name"),
+                        source
+                            .value(*attribute)
+                            .expect("source attribute has a value"),
+                        request_id,
+                        control,
+                    )
                 })
                 .collect::<Result<Vec<_>, ExecutionFailure>>()?;
             Ok(vec![ResultNode::Element {
@@ -5747,21 +5757,15 @@ fn copy_source_node(
             )?;
             Ok(copied)
         }
-        NodeKind::Attribute => {
-            control
-                .charge(WorkDomain::ResultNode, 1)
-                .map_err(|failure| control_failure(failure, request_id))?;
-            Ok(vec![result_tree::pending_attribute(
-                ResultAttribute {
-                    name: source
-                        .name(node)
-                        .expect("source attribute has a name")
-                        .clone(),
-                    value: source.string_value(node),
-                },
-                recover_unattached_attributes,
-            )])
-        }
+        NodeKind::Attribute => Ok(vec![result_tree::pending_attribute(
+            copied_attribute(
+                source.name(node).expect("source attribute has a name"),
+                source.value(node).expect("source attribute has a value"),
+                request_id,
+                control,
+            )?,
+            recover_unattached_attributes,
+        )]),
         NodeKind::Comment => Ok(vec![construct_comment(
             source.value(node).unwrap_or_default(),
             request_id,
@@ -6625,18 +6629,12 @@ fn apply_shallow_copy_template(
             inputs.request_id,
             control,
         )?]),
-        NodeKind::Attribute => {
-            control
-                .charge(WorkDomain::ResultNode, 1)
-                .map_err(|failure| control_failure(failure, inputs.request_id))?;
-            Ok(vec![ResultNode::PendingAttribute(ResultAttribute {
-                name: source
-                    .name(node)
-                    .expect("source attribute has a name")
-                    .clone(),
-                value: source.string_value(node),
-            })])
-        }
+        NodeKind::Attribute => Ok(vec![ResultNode::PendingAttribute(copied_attribute(
+            source.name(node).expect("source attribute has a name"),
+            source.value(node).expect("source attribute has a value"),
+            inputs.request_id,
+            control,
+        )?)]),
         NodeKind::Comment => Ok(vec![construct_comment(
             source.value(node).unwrap_or_default(),
             inputs.request_id,

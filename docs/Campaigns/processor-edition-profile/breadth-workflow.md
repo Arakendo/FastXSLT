@@ -33,6 +33,11 @@ breadth work. ADR-0026 section6 permits this explicit finite interval; no ADR
 change is needed. All per-slice gates and earlier review triggers remain.
 Historical ten-slice batches retain their original denominators.
 
+Effective during B33 on 2026-12-05, the maintainer grants standing authority to
+continue ordinary breadth across clean thirty-slice reviews. The agent records
+the evidence and disposition at each boundary. This removes the routine approval
+pause while preserving a finite review interval and exception reporting.
+
 Proceed autonomously with a routine slice only when all conditions hold:
 
 - It stays within accepted ADRs and existing semantic ownership.
@@ -69,8 +74,7 @@ no automatic commit, push, release or default-change authority.
    Preserve prior reports and source/toolchain identity. Unsupported is valid.
 6. Record exact movement, all disposition changes and regressions separately
    from ordinary declaration-driven / modern baseline movement. Replay that
-   baseline for shared compiler/runtime changes; otherwise report its latest
-   measured identity and mark any unmeasured movement unknown, never assumed zero.
+   baseline after each slice as well. Retain both full report identities.
 7. Close the slice when its objective, verification and replay are complete.
    Increment the completed semantic-slice count once. Reassess the next failure
    within the same batch, unless a review trigger applies.
@@ -90,18 +94,23 @@ handoff or stopping. Context compaction, commits and resumed sessions never rese
 it. Handoffs must link this file and carry the batch ID, completed count, active
 slice and stop state. Do not relabel an unfinished objective to evade review.
 
-Stop and return to the maintainer immediately if:
+**Standing repair authority, effective B33 (2026-12-05).** Pause dependent breadth, record the witness and scope, then automatically repair and continue for:
 
-- a new architectural decision, ownership seam, standards-policy ambiguity or
-  modification to an accepted ADR is needed;
-- a correctness, security, authority or resource-control blocker appears;
-- an unexplained corpus regression appears;
-- work needs to expand beyond the declared slice, or would materially expand
-  the selected profile beyond ordinary breadth;
-- public/default/supported-profile/promotion behavior would change;
-- two consecutive slices gain no corpus cases and close no named risk or blocker;
-  carry this streak across batches and handoffs rather than resetting it silently;
-- thirty semantic slices have completed in the current batch.
+- Violations of an existing resource-control contract.
+- Incorrect shared-engine behavior whose semantics are established.
+- Unnecessary allocations removable within the existing architecture.
+- Regressions with independently verified expectations.
+
+Verify the focused failure, both full profiles, repository gates and WASM before resuming breadth. Count repairs separately from semantic slices. Carry open findings across handoffs. C03 is the first repair covered by this direction.
+
+Interrupt the maintainer for a repair decision only when:
+
+- An accepted architectural decision needs revision.
+- The resource-accounting contract itself needs to change.
+- Multiple materially different semantic or implementation choices exist.
+- A regression or verification failure cannot be resolved within the approved scope.
+
+Keep the existing campaign boundary. Public APIs, changes of authority, defaults and promotion require their own decision. Re-rank at the declared stopping point rather than widening a slice into adjacent work. Review after two consecutive slices with neither a case gain nor a named risk or blocker closed; carry that streak across batches and handoffs. Use the four triggers above to decide whether a repair needs maintainer input.
 
 An interrupted or blocked slice remains visible and does not count as completed.
 Record provisional blockers with witnesses, affected owner and why work must
@@ -111,8 +120,8 @@ worked around by quietly choosing a new case.
 
 ## Review report
 
-At the thirty-slice boundary (or earlier trigger), stop before starting another
-slice and request maintainer review. Report:
+At 30/30, complete the batch review before opening the next register. Escalate an earlier
+exception when it needs a maintainer decision under the rules above. Include the following in either report:
 
 - selected-profile exact movement from batch start to end, per-slice and net;
 - ordinary production-baseline movement separately, with replay identities;
@@ -122,10 +131,15 @@ slice and request maintainer review. Report:
 - focused/repository verification and WASM status, including failed or unrun gates;
 - recommended next action and its scope/rationale.
 
-Record the maintainer's disposition before beginning another batch. Continue,
-defer or abandon may govern further breadth; a promotion or public change still
-requires its separate accepted gates and explicit decision. Routine breadth does
-not itself create a new promotion decision.
+**Clean review.** Record **Continue under standing maintainer authorization**
+when every slice has its required verification and both conserved replays, all
+gates pass, disposition changes are explained, and every earlier exception has
+a recorded resolution. Re-rank the current failures and name the next bounded
+objective. Open the next batch at 0/30 with links to the review and closing
+replays. Carry forward the zero-gain streak and set the next review at 30/30 or
+the first earlier trigger. Proceed without waiting for a reply.
+
+**Exception review.** Record the witness and remaining uncertainty. Correct and reverify routine implementation failures and bounded defects under standing authority. When one of the four escalation triggers applies, pause and state the specific decision or unresolved failure. Changes to campaign scope, ledger obligations, promotion or release remain maintainer decisions.
 
 ## Live B24 register
 
@@ -6651,3 +6665,521 @@ execution failures and expected-error credits unchanged. Focused462/1,
 workspace2796/105; all gates/WASM pass;497 hashes verified. No provisional blocker.
 S1 committed asf964ddf8; S2/S3 uncommitted. Next: fresh refusal ranking for S4.
 [Evidence](evidence/b32-progress-2026-12-02.md#s3-outcome).
+
+### B32 S4 active - 2026-12-04
+
+S2/S3 committed asadd9e3c3. Completed3/30. Fresh literal AVT refusal ranking
+selects exact {.}, using canonical context-string lowering, no other AVT breadth.
+[Scope](evidence/b32-progress-2026-12-04.md). No provisional blocker.
+
+### B32 S4 complete - live count4/30, 2026-12-04
+
+Exact whole {.} AVTs reuse canonical context-string lowering. Selected1349
+(+1 slice, +2 batch); ordinary2504 byte-identical. attribvaltemplate01 newly exact;
+two Microsoft AVT cases execute but remain uncredited under existing unusable
+reference rules. Unsupported -3; no mismatch/execution-failure increase.
+Focused463/1, workspace2797/105; all gates/WASM pass;497 source hashes verified.
+S2/S3 committed asadd9e3c3, S4 uncommitted. No active slice/provisional blocker.
+Next: re-rank for S5. [Evidence](evidence/b32-progress-2026-12-04.md#s4-outcome---complete430).
+
+B32 S5 active: exact named source-attribute AVT, attribvaltemplate08 witness.
+Completed4/30. [Scope](evidence/b32-progress-2026-12-04.md#s5---named-source-attribute-avt).
+
+B32 S5 complete5/30: selected1350 (+1); ordinary2504 unchanged. All gates/WASM
+pass. S6 active: static doubled-brace text only, attribvaltemplate12 witness;
+[scope](evidence/b32-progress-2026-12-04.md#s6---static-escaped-avt-braces).
+
+B32 S6 complete6/30: selected1355 (+5), ordinary2504 unchanged; all gates/WASM
+pass. S7 active: two-name descendant match, unchanged conflictres12 witness.
+[Scope](evidence/b32-progress-2026-12-04.md#s7---named-ancestordescendant-match).
+
+### B32 S7 complete - live count7/30, 2026-12-04
+
+S5-S7 selected1349 ->1357 (+8); batch +10 from1347. Ordinary2504 byte-identical
+throughout. S5 named attribute AVT +1; S6 static doubled braces +5; S7 two-name
+descendant match +2. No mismatch/execution-failure increase or provisional blocker.
+Focused466/1, workspace2800/105; all gates/WASM pass;497 hashes verified.
+S4-S7 uncommitted. No active slice. Next: fresh frontier ranking; before more AVT
+tests, apply recorded private test-cohesion extraction under ADR-0004.
+[Evidence](evidence/b32-progress-2026-12-04.md#s7-outcome---complete730).
+
+B32 S8 active: exact integral decimal priority spelling, conflictres24 unchanged
+witness. Completed7/30. [Scope](evidence/b32-progress-2026-12-04.md#s8---exact-integral-decimal-priority-spelling).
+
+B32 S8 complete8/30: selected1358 (+1), ordinary2504 unchanged; gates/WASM pass.
+S9 active: one wildcard in a relative two/three-step child match path;
+[scope](evidence/b32-progress-2026-12-04.md#s9---one-wildcard-in-a-relative-child-match-path).
+
+### B32 S9 complete - live count9/30, 2026-12-04
+
+S8 exact integral decimal priorities +1; S9 one-wildcard child match paths +4.
+Selected1362 (+15 batch); ordinary2504 byte-identical. Mismatches5, execution
+failures14, expected-error credits127 unchanged. Focused468/1, workspace2802/105;
+all gates/WASM pass;497 hashes verified. No active slice/provisional blocker.
+S4-S9 uncommitted. Next: fresh S9 frontier ranking before S10, under existing
+30-slice authorization. No routine approval required.
+[Evidence](evidence/b32-progress-2026-12-04.md#s9-outcome---complete930).
+
+B32 S10 active, complete9/30: attribute node-test match spelling;
+[scope](evidence/b32-progress-2026-12-04.md#s10---attribute-node-test-match-spelling).
+
+B32 S10 complete10/30: selected1364 (+2), ordinary2504 unchanged; gates/WASM pass.
+S11 active: descendant-rooted two-name matches;
+[scope](evidence/b32-progress-2026-12-04.md#s11---descendant-rooted-two-name-match-path).
+
+B32 S11 complete11/30: dual reports byte-identical, named descendant pattern
+blocker closed; eight cases now reach xsl:copy. Gates/WASM pass. S12 active:
+namespace-wildcard match forms; [scope](evidence/b32-progress-2026-12-04.md#s12---namespace-wildcard-match-tests).
+
+### B32 S12 complete - live count12/30, 2026-12-04
+
+S10 attribute node-test alias +2; S11 descendant-rooted two-name patterns +0
+(named blocker closed); S12 namespace-wildcard patterns +1. Selected1365
+(+18 batch), ordinary2504 byte-identical. Mismatch5/execution-failure14/error
+credit127 unchanged. Focused471/1, workspace2805/105; all gates/WASM pass;
+498 source hashes verified. No active slice or provisional blocker. S4-S12
+uncommitted. Resume fresh S12 frontier ranking for S13 under existing30-slice
+authority; no maintainer decision required.
+[Evidence](evidence/b32-progress-2026-12-04.md#s12-outcome---complete1230).
+
+B32 S13 active; complete12/30. Qualified named-attribute match;
+[scope](evidence/b32-progress-2026-12-04.md#s13---qualified-named-attribute-match).
+
+B32 S13 complete13/30: selected1366 (+1), ordinary2504 unchanged; gates/WASM pass.
+S14 active: two wildcard child steps after a name;
+[scope](evidence/b32-progress-2026-12-04.md#s14---two-wildcard-child-steps-after-a-name).
+
+B32 S14 complete14/30: selected1367 (+1), ordinary2504 unchanged; gates/WASM pass.
+S15 active: wildcard element with unqualified attribute presence;
+[scope](evidence/b32-progress-2026-12-04.md#s15---wildcard-element-with-unqualified-attribute-presence).
+
+### B32 S15 complete - live count15/30, 2026-12-04
+
+S13 qualified named attribute +1; S14 two wildcard child steps +1; S15 wildcard
+attribute presence +2. Selected1369 (+22 batch), ordinary2504 byte-identical.
+Mismatch5/execution-failure14/error-credit127 unchanged. Focused474/1,
+workspace2808/105; all gates/WASM pass;498 source hashes verified. No active
+slice/provisional blocker. S4-S15 uncommitted. Next: fresh S15 ranking for S16;
+existing30-slice authorization continues without routine approval.
+[Evidence](evidence/b32-progress-2026-12-04.md#s15-outcome---complete1530).
+
+B32 S16 active; complete15/30. Exactly representable quarter-step priorities;
+[scope](evidence/b32-progress-2026-12-04.md#s16---exactly-representable-quarter-step-template-priorities).
+
+B32 S16 complete16/30: selected1370 (+1), ordinary2504 unchanged; gates/WASM pass.
+One profile refusal advances to canonical unsupported path syntax; no regression.
+S17 active: wildcard attribute equals literal string;
+[scope](evidence/b32-progress-2026-12-04.md#s17---wildcard-element-attribute-equals-literal-string).
+
+B32 S17 complete17/30: selected1371 (+1), ordinary2504 unchanged; gates/WASM pass.
+S18 active: omitted-zero exact-quarter priorities;
+[scope](evidence/b32-progress-2026-12-04.md#s18---omitted-zero-exact-quarter-priority-spelling).
+
+### B32 S18 complete - live count18/30, 2026-12-04
+
+S16 quarter priorities +1; S17 wildcard attribute literal equality +1; S18
+omitted-zero quarter spellings +3. Selected1374 (+27 batch), ordinary2504
+byte-identical. Mismatch5/execution-failure14/error-credit127 unchanged. One
+newly executable case reaches an existing host-parser-policy exclusion and is
+uncredited; one S16 refusal advances to canonical unsupported-path syntax.
+Focused477/1, workspace2811/105; all gates/WASM pass;498 hashes verified.
+No active slice/provisional blocker. S4-S18 uncommitted. Re-rank S18 for S19;
+existing30-slice authorization continues, no routine approval required.
+[Evidence](evidence/b32-progress-2026-12-04.md#s18-outcome---complete1830).
+
+B32 S19 active; complete18/30. Text/comment literal equality patterns;
+[scope](evidence/b32-progress-2026-12-04.md#s19---textcomment-literal-string-match-predicates).
+
+B32 S19 complete19/30: selected1376 (+2), ordinary2504 unchanged; gates/WASM pass.
+S20 active: bounded PI target/content match family;
+[scope](evidence/b32-progress-2026-12-04.md#s20---bounded-pi-targetcontent-match-family).
+
+### B32 S20 complete - live count20/30, 2026-12-04
+
+S19 text/comment literal equality +2; S20 bounded PI target/content matching +1.
+Selected1377 (+30 batch), ordinary2504 byte-identical. Mismatch5/execution-
+failure14/error-credit127 unchanged. node03 advances to another guarded shape,
+uncredited. Focused479/1, workspace2813/105; all gates/WASM pass;498 hashes
+verified. No active slice/provisional blocker. S4-S20 uncommitted. Re-rank S20
+for S21 under existing30-slice authorization; no routine approval needed.
+[Evidence](evidence/b32-progress-2026-12-04.md#s20-outcome---complete2030).
+
+### B32 S21 complete - live count21/30, 2026-12-04
+
+Explicit relative PI target dispatch closes the node03 selection blocker;
+node03 now refuses xsl:copy. Selected1377 (+30 batch), ordinary2504: both full
+reports byte-identical to S20, no disposition changes. Focused480/1,
+workspace2814/105; all repository gates/WASM pass;498 hashes verified. No
+active slice or provisional blocker. S4-S21 uncommitted. Existing30-slice
+authorization continues; assess the freshly ranked copying frontier against
+shared policy/body ownership before declaring S22. No automatic widening.
+[Evidence](evidence/b32-progress-2026-12-04.md#s21-outcome---complete2130).
+
+### B32 S22 complete - live count22/30, 2026-12-04
+
+Empty shallow copy +20 exact: selected1397 (+50 batch), ordinary2504 report
+byte-identical. Expected-error credits129 (+2), mismatch5 unchanged; one new
+expected terminating-message failure and one existing unusable-error exclusion
+are separately recorded. Focused481/1, workspace2815/105; all gates/WASM pass;
+499 hashes verified. No provisional blocker. S4-S22 uncommitted.
+[Evidence](evidence/b32-progress-2026-12-04.md#s22-outcome---complete2230).
+
+### B32 S23 complete - live count23/30, 2026-12-04
+
+Selected-policy copy content +11 exact: selected1408 (+61 batch), ordinary2504
+report byte-identical. Mismatches5 ->6:84358 is independently traced to identical
+ordinary/selected output versus archival indentation and remains uncredited.
+Eight new parser-policy exclusions, two existing DTD denials, one malformed
+namespace source; execution-failure15/error-credit129 unchanged. Focused482/1,
+workspace2816/105; all gates/WASM pass;499 hashes verified. No active slice or
+unresolved provisional blocker. S4-S23 uncommitted. Fresh ranking before S24;
+no automatic attribute-set/construction/resolver expansion.
+[Evidence](evidence/b32-progress-2026-12-04.md#s23-outcome---complete2330).
+
+### B32 C01 provisional — early review at 23/30
+
+Source attribute copying transferred 4,096 value bytes with a zero result-text-byte limit and zero charge in that domain. S24 has not started. Selected 1,408/3,173 and ordinary 2,504/3,173 are the last complete replays. Resolve [C01](evidence/b32-c01-source-attribute-copy-charge.md) before further breadth.
+
+### B32 C01 closed and C02 provisional, 2026-12-05
+
+B32 remains at 23/30. C01 passed repository verification, both full replays and WASM. Selected 1,408 and ordinary 2,504 exact, both reports byte-identical to S23. The ordinary computed-attribute constructor separately retained 13 bytes under a zero limit. S24 awaits disposition of [C02](evidence/b32-c02-computed-attribute-copy-content.md).
+
+### B32 C02 closed, 2026-12-05
+
+Maintainer approved the computed-attribute repair. Per-fragment byte limits and cancellation are verified. Both reports are byte-identical to C01 at 1,408 selected and 2,504 ordinary exact. Repository and WASM gates passed. B32 resumes at 23/30 with seven authorized breadth slices available. [Closure evidence](evidence/b32-c02-computed-attribute-copy-content.md).
+### B32 S24 active, 2026-12-05
+
+Microsoft Miscellaneous 84412 refuses apply-templates selecting //CCC. The S23 ranking includes seven such CCC selections and six //Author selections. Admit one root-descendant ASCII NCName within the existing 4096-byte limit. Keep predicates, qualified names, additional steps and broader unions outside this slice. Exercise root-relative scope from a nested focus, result order and size, namespaces, empty selection, cancellation, budgets and reuse. Close after both full replays and repository/WASM verification.
+
+### S24 complete, 2026-12-05
+
+B32 reached 24/30. Single root-descendant name dispatch gained 22 exact cases, including Microsoft Miscellaneous 84406 through 84412. Selected exact increased from 1,408 to 1,430 out of 3,173 (+83 across B32). Successful executions also increased by 22. Unsupported FXAR0031 fell by 24. The other two cases reached initialization errors for a template nested in a PI constructor (84355) and a nonempty value-of (89282). Expected-error credits rose from 129 to 131. Mismatches stayed at six and execution failures at 15. The ordinary report is byte-identical at 2,504 exact.
+
+All 483 focused tests and 2,817 workspace tests passed. The official WASM build passed and the recorded source and report hashes were verified. The scope reuses the existing named descendant selection guard, now accepting one through eight alternatives. Six authorized slices remain.
+
+[Selected replay](evidence/b32-s24-selected-report-2026-12-05.txt), [ordinary replay](evidence/b32-s24-baseline-report-2026-12-05.txt), [run identity](evidence/b32-s24-run-identity-2026-12-05.json).
+### B32 S25 active, 2026-12-05
+
+Three S24 refusals share the apply-templates selector in Microsoft case 84484. Admit a wildcard child step with one unqualified attribute equal to a quoted string, up to 4096 bytes, in dispatch only. Keep numeric comparisons, qualified attributes, additional predicates and path composition guarded. Verify that a missing attribute differs from an empty value, strings compare lexically, and order, position, budgets and cancellation follow shared XPath. Close after both full replays and all repository and WASM gates.
+
+### S25 complete, 2026-12-05
+
+Wildcard child dispatch with literal attribute equality clears the first refusal in Microsoft 78302, 84422 and 84484. All three advance to a later value-of expression. Both aggregate reports are byte-identical to S24. Selected exact stays at 1,430/3,173 (+83 across B32) and ordinary exact at 2,504/3,173. Dispositions and expected-error credits are conserved. The focused tests passed across all three declared versions and the workspace passed 2,818 tests. WASM built and all recorded hashes verified. B32 stands at 25/30 with five slices available.
+
+[Selected replay](evidence/b32-s25-selected-report-2026-12-05.txt), [ordinary replay](evidence/b32-s25-baseline-report-2026-12-05.txt), [verified identity](evidence/b32-s25-run-identity-2026-12-05.json).
+
+### B32 C03 provisional, 2026-12-05
+
+B32 stops at 25/30 before S26 admission. The value-of predicate reached after S25 compares two XPath name strings. The shared ordinary evaluator also compares namespace URIs, skipping an earlier matching element when its prefix is rebound. The focused witness returned `later` in FastXSLT and `rebound` in XslCompiledTransform. Last full replays are S25, selected 1,430 and ordinary 2,504 exact out of 3,173. C03 is outside the slice denominator.
+
+The witness uses the following source and stylesheet through the ordinary resource compiler and text serializer.
+
+```xml
+<doc><p:item xmlns:p="urn:a" cell="1"/><q:item xmlns:q="urn:a" cell="2">other prefix</q:item><p:item xmlns:p="urn:b" cell="2">rebound</p:item><p:item xmlns:p="urn:a" cell="2">later</p:item></doc>
+```
+
+```xml
+<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="doc/*[@cell='1']"/></xsl:template><xsl:template match="*"><xsl:value-of select="//*[name()=name(current()) and @cell='2']"/></xsl:template></xsl:stylesheet>
+```
+
+The different-prefix element is ineligible. Both remaining candidates spell their name `p:item`, so document order selects the rebound element. The shared helper `same_lexical_name` compares expanded names and prefixes. Request a bounded shared comparison repair with rebound-prefix, different-prefix and default-namespace controls across affected callers, then replay both profiles and run repository and WASM gates before resuming breadth.
+
+### B32 C03 repair and C04 provisional, 2026-12-05
+
+The approved runtime repair compares the stored prefix and local name directly. The rebound-prefix witness now returns `rebound`, skipping the earlier different-prefix element. Default-namespace controls exercise the descendant/following test, descendant count, and positional child comparison. All three end-to-end tests passed.
+
+During S26 preflight the ordinary workbench accepted a malformed selector. Using the C03 source and stylesheet above, replace only the leftmost `name()` in the predicate:
+
+```xpath
+//*[n ame()=name(current()) and @cell='2']
+```
+
+Ordinary compilation and execution returned `rebound`. XslCompiledTransform rejected the stylesheet at `ame` during compilation. The shared value compiler's `parse_xslt10_same_name_attribute_descendants` removes all whitespace from the name comparison before matching it, joining two distinct tokens. C04 is a compiler correctness blocker outside the breadth denominator. Pause before S26. The proposed repair is confined to recognition of this predicate: preserve token boundaries, exercise legal whitespace and malformed split names, and verify diagnostic timing before selected admission.
+
+C03 closed after 2,819 workspace tests, both conserved 3,173-case replays, repository verification and the official WASM build. Both reports are byte-identical to S25 at 1,430 selected and 2,504 ordinary exact. All source and report hashes verified. B32 remains at 25/30 pending C04 review.
+
+[Selected replay](evidence/b32-c03-selected-report-2026-12-05.txt), [ordinary replay](evidence/b32-c03-baseline-report-2026-12-05.txt), [run identity](evidence/b32-c03-run-identity-2026-12-05.json).
+
+### B32 C04 closed, 2026-12-05
+
+The shared predicate recognizer preserves XPath function-name tokens and uses the shared top-level Boolean splitter. Legal whitespace between tokens compiles. Splitting either occurrence of `name` or the inner `current` fails ordinary compilation with XPST0003. All 2,820 workspace tests and repository/WASM gates passed. Both full reports are byte-identical to C03, with all captured hashes verified. [Selected replay](evidence/b32-c04-selected-report-2026-12-05.txt), [ordinary replay](evidence/b32-c04-baseline-report-2026-12-05.txt), [run identity](evidence/b32-c04-run-identity-2026-12-05.json).
+
+### B32 S26 active, 2026-12-05
+
+Microsoft 78302, 84422 and 84484 stop at value-of over all descendant elements filtered by equality to the outer current lexical name and one unqualified attribute string equality. Admit this shared first-node string-value expression in selected value-of, bounded to 4,096 bytes. Preserve source order, empty selection, traversal charges and selected static versus deferred syntax errors. Additional predicates, numeric comparisons, other consumers and general current() paths stay outside this slice. Close after focused controls, both conserved replays and repository/WASM verification.
+
+### S26 complete, 2026-12-05
+
+Microsoft 78302, 84422 and 84484 advanced from FXAR0031 to exact output. Selected exact rose from 1,430 to 1,433/3,173 (+86 across B32). Initializations and successful executions each rose by three. Mismatches, execution failures and expected-error credits were conserved. The ordinary report was byte-identical at 2,504/3,173. All 485 selected entry tests and 2,821 workspace tests passed, along with repository and WASM verification. All captured hashes verified.
+
+B32 is at 26/30 with C01–C04 closed. Four slices remain authorized. Re-rank the remaining first refusals before choosing S27.
+
+[Selected replay](evidence/b32-s26-selected-report-2026-12-05.txt), [ordinary replay](evidence/b32-s26-baseline-report-2026-12-05.txt), [run identity](evidence/b32-s26-run-identity-2026-12-05.json).
+
+### B32 S27 declared, 2026-12-05
+
+Lotus namespace30 and namespace31 first refuse relative descendant dispatch to comments and text. Both selectors reuse shared location-path navigation. Admit exactly `.//comment()` and `.//text()` for selected apply-templates. Exclude positions, unions, other node kinds and other instructions. Check subtree bounds, document order, whitespace visibility, mode, charges and cancellation, then stop this slice after both conserved replays and repository/WASM verification.
+
+### S27 complete, 2026-12-05
+
+Lotus namespace30 and namespace31 now match exactly through relative descendant dispatch. Selected exact rose from 1,433 to 1,435/3,173 (+88 across B32). Two more cases initialized and executed successfully. Mismatches, expected-error credits and execution failures were unchanged. The ordinary report was byte-identical at 2,504/3,173. All 486 focused tests, 2,822 workspace tests, repository gates and the official WASM build passed. All source and report hashes verified.
+
+[Selected replay](evidence/b32-s27-selected-report-2026-12-05.txt), [ordinary replay](evidence/b32-s27-baseline-report-2026-12-05.txt), [run identity](evidence/b32-s27-run-identity-2026-12-05.json).
+
+### B32 C05 provisional, 2026-12-05
+
+Four Microsoft cases first refuse `//DOCUMENT[TAG1 = TAG2]`. In the ordinary evaluator a reduced conditional `//g[a = b/c]` over `<r><g><a><n>value</n></a><b><c>value</c></b></g></r>` produced literal text Y with zero XDM string-value nodes charged. The same run with the string-value-node limit set to zero also produced Y. The probe used the ordinary resource compiler and the controlled execution entry with otherwise unbounded work limits. The matching branch emits literal text to isolate predicate work. The shared child-path equality evaluator charges each XPath pair comparison and calls uncontrolled document string-value traversal on each operand.
+
+B32 stops at 27/30 before S28 admission. Request a bounded repair in child-path node-set equality to propagate the existing invocation control through both string-value traversals. Pin one-less and exact limits, cancellation during traversal, short-circuiting, and reuse. Replay both profiles before selected admission. C05 is outside the slice denominator.
+
+### B32 C05 closed, 2026-12-05
+
+Both operands now traverse string values under the invoking request's control. The witness needs three node visits on the left and two on the right. Limits of zero and four fail with FXCT0002. Five succeeds even with later pairs available. Cancellation during either traversal yields FXCT0001, and the same compiled program succeeds on a fresh invocation. Repository gates, 2,823 workspace tests and WASM passed. Both 3,173-case reports are byte-identical to S27. All recorded hashes verified. [Selected replay](evidence/b32-c05-selected-report-2026-12-05.txt), [ordinary replay](evidence/b32-c05-baseline-report-2026-12-05.txt), [run identity](evidence/b32-c05-run-identity-2026-12-05.json).
+
+### B32 S28 declared, 2026-12-05
+
+Four Microsoft first refusals including 84427 use a root-descendant named element with an existential equality between child paths in an xsl:if test. Admit a single unqualified element on the left, one or two unqualified elements on the right, and one equality predicate on the named descendant, limited to 4,096 bytes. Reuse shared Boolean compilation and the C05 controlled evaluator. Attributes, literals, extra predicates, qualified names, other operators and other instructions remain outside this slice. Stop after checking pair semantics, control behavior, both full replays and repository/WASM gates.
+
+### S28 complete, 2026-12-05
+
+Four Microsoft cases advanced past the child-path equality conditional to value-of over a named child of a root-descendant selection. Both aggregate reports were byte-identical to C05 at 1,435 selected and 2,504 ordinary exact. All 487 selected-entry and 2,824 workspace tests passed, along with repository and WASM gates. All captured hashes verified.
+
+[Selected replay](evidence/b32-s28-selected-report-2026-12-05.txt), [ordinary replay](evidence/b32-s28-baseline-report-2026-12-05.txt), [run identity](evidence/b32-s28-run-identity-2026-12-05.json).
+
+### B32 S29 declared, 2026-12-05
+
+The four S28 cases now first refuse `//DOCUMENT/TAG1`. Admit one unqualified child name after one root-descendant name in selected value-of, using shared lowering. Verify first-in-document-order conversion across nested matching parents, source namespaces, empty results, budgets and reuse. Exclude terminal kind tests, predicates, qualified steps, and additional steps. Close after focused verification and both conserved replays.
+
+### S29 complete, 2026-12-05
+
+All four Microsoft witnesses now pass the named-child read and first refuse `//TAG4/text()`. Both aggregate reports are byte-identical to S28. Selected remains 1,435 exact and ordinary remains 2,504. Focused tests, repository gates, both conserved replays and WASM passed. All captured hashes verified.
+
+[Selected replay](evidence/b32-s29-selected-report-2026-12-05.txt), [ordinary replay](evidence/b32-s29-baseline-report-2026-12-05.txt), [run identity](evidence/b32-s29-run-identity-2026-12-05.json).
+
+### B32 S30 declared, 2026-12-05
+
+Admit the terminal child text test in `//NCName/text()` for selected value-of, now the first refusal in the four S29 cases. Use existing shared node-set conversion. Pin the first visible text node in document order, empty selection, preserved versus stripped whitespace and control charges. Exclude predicates, other node-kind tests and extra steps. Stop B32 for maintainer review after the focused tests, full replays and repository/WASM gates.
+
+### S30 complete and B32 review, 2026-12-05
+
+Five Microsoft cases gained exact credit: Miscellaneous 84427 and Namespace 77701, 77702, 77703 and 84474. Successful executions rose by five. The existing normalized non-XML comparison credited 84427. Mismatches, expected-error credits and execution failures stayed unchanged in S30. Selected finished at 1,440/3,173 (+93 across B32). Ordinary remained byte-identical at 2,504/3,173. All 488 focused and 2,825 workspace tests passed, repository gates and WASM passed, and final hashes verified. Stop at 30/30 pending maintainer disposition. All five provisional blockers are closed.
+
+[Completion review](evidence/b32-completion-review-2026-12-05.md).
+
+## Live B33 register, 2026-12-05
+
+B32 accepted. B33 starts at 0/30 from 1,440 selected and 2,504 ordinary exact out of 3,173. The existing early-stop rules apply.
+
+### B33 S1 declared
+
+Fresh first-refusal ranking found four sorted dispatches on member and two each on magazine and //Book. The repeated iteration refusals include first comments under named descendants. Inspecting Lotus sort03 and sort05 showed two ordered child-path text keys. Admit exactly two text keys in selected apply-templates when each key is a relative path of one to three unqualified child names (up to 4,096 bytes). Retain existing selection/mode and sort-control admission. Exclude parameters, third keys, numeric or dynamic keys, locale controls and general XPath. Pin stable ties, key precedence, first-node conversion, missing keys, post-sort focus, budgets and cancellation. Stop after focused controls, repository/WASM verification and both full replays.
+
+### B33 S1 complete, 2026-12-05
+
+Two child-path text sort keys in selected dispatch gained six exact cases: Lotus/sort_sort03#1, Lotus/sort_sort05#1, Lotus/sort_sort06#1, Lotus/sort_sort07#1, Microsoft/Sorting__81718#1, Microsoft/Sorting__81719#1. Unsupported FXAR0031 fell by six, initializations and successful executions rose by six, and all six matched. Selected exact is 1,446/3,173; mismatches, execution failures and expected-error credits stayed unchanged. The ordinary report is byte-identical to B32 at 2,504/3,173. All 489 selected entry tests, 2,826 workspace tests, repository gates and the official WASM build passed. All recorded hashes verified.
+
+B33 is at 1/30 with no provisional blocker. Fresh ranking still identifies Lotus position100/101 iteration over the first text or comment child of each named descendant. An ordinary-engine probe with nested parents returned the inner parent's first child before the outer parent's later first child, in document order. Selected entry and control checks remain for that candidate.
+
+[Selected replay](evidence/b33-s01-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s01-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s01-run-identity-2026-12-05.json).
+
+### B33 workflow update, 2026-12-05
+
+Standing authorization for clean batch continuation applies from B33 S1 onward. Current count is 1/30, both S1 replays are recorded, and the consecutive unproductive-slice count is zero.
+
+### B33 S2 declared
+
+Lotus position100#1 and position101#1/#2 first refuse iteration over the first text or comment child of each named descendant. Admit only `//NCName/text()[1]` and `//NCName/comment()[1]` in selected for-each, limited to 4,096 bytes. Reuse shared legacy path lowering. Check per-parent selection, document order across nested parents, whitespace visibility, focus size and work controls. Other positions, grouped selection, qualified names and additional steps remain outside scope. Close after both full replays and repository/WASM verification.
+
+### B33 S2 complete, 2026-12-05
+
+Lotus position100#1 and position101#1/#2 moved from selected initialization refusal to exact output. Selected exact rose from 1,446 to 1,449 of 3,173. All three newly admitted cases executed successfully. Mismatch, execution-failure and expected-error counts held steady. The ordinary replay was byte-identical at 2,504 of 3,173.
+
+The focused test covers nested parents, document order, both whitespace views, position and size, budgets, cancellation and reuse. The prior refusal test now exercises the still-excluded second child. All 490 focused and 2,827 workspace tests passed, along with the repository gates and official WASM build. Both replays conserved all 3,173 cases. B33 stands at 2/30 with nine exact gains and zero consecutive unproductive slices.
+
+[Selected replay](evidence/b33-s02-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s02-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s02-run-identity-2026-12-05.json).
+
+### B33 S3 declared
+
+Microsoft Sorting 77541#1 and 84467#1 first refuse sorted dispatch on magazine. Admit two text keys in selected apply-templates when the first selects one unqualified attribute and the second one unqualified child name. Retain the existing 4,096-byte lexical bounds, static order controls, dispatch eligibility and shared sort compiler. Exclude the reverse pairing, multistep secondary paths, numeric or dynamic controls, additional keys and parameters. Verify missing keys, ties, post-sort focus, first-node conversion, budgets and cancellation. Close after both full corpus replays and repository/WASM verification.
+
+### B33 S3 complete and C01 review, 2026-12-05
+
+Both Microsoft sorting cases (77541#1 and 84467#1) moved from initialization refusal to exact output. Selected exact rose from 1,449 to 1,451 of 3,173. Successful executions increased by two. Mismatches, execution failures and expected-error credits held steady. Ordinary was byte-identical at 2,504 of 3,173. All 491 focused and 2,828 workspace tests passed, along with repository gates and the official WASM build. Both corpus reports and the recorded source hashes verified.
+
+B33 stands at 3/30 with eleven exact gains (six in S1, three in S2, two in S3) and zero consecutive unproductive slices. Independent review of the next output declaration candidate found a pre-existing shared serializer allocation before its payload budget check. [Provisional B33 C01](evidence/b33-c01-cdata-serialization.md) records the witnesses, source finding and proposed bounded repair. Return for resource-control disposition. S4 has not started.
+
+[Selected replay](evidence/b33-s03-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s03-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s03-run-identity-2026-12-05.json).
+
+### B33 C01 closed and S4 declared, 2026-12-05
+
+The approved shared unnormalized CDATA writer repair passed 2,832 workspace tests, full repository gates and official WASM. Both 3,173-case reports were byte-identical to S3. The allocation observation, differential reference and control tests are linked from the [finding](evidence/b33-c01-cdata-serialization.md). The repair leaves B33 at 3/30.
+
+S4 targets the unchanged first refusals in Lotus output41, output43, output91–97 and output99. Admit an explicit XML output declaration with a single unprefixed ASCII NCName CDATA target (up to 4,096 bytes), empty target namespace, omitted or UTF-8 encoding and no normalization. Use the existing QName resolver, output-settings merge and shared byte serializer. Preserve these effective restrictions after graph composition. Exclude HTML/text/implicit methods, lists, qualified or default-namespaced targets, other encodings, normalization and adjacent constructors. Pin serialized bytes for target and non-target text, delimiters, budgets, cancellation, reuse and graph overrides. Stop after verification and both full replays. Downstream refusals remain separately classified.
+
+### B33 S4 complete, 2026-12-05
+
+All ten named Lotus witnesses moved from initialization refusal to successful execution and an exact OASIS XML comparison. Selected exact moved from 1,451 to 1,461/3,173. Standard-operation FXAR0031 first refusals fell from 1,212 to 1,202. Two Microsoft BVTs (017 and 085) still refuse initialization, now at variables xml and surrogates respectively. Six comparison mismatches, 15 execution failures and 131 expected-error credits remained. The ordinary report is byte-identical at 2,504/3,173.
+
+Byte-level tests checked the lexical serialization that the corpus XML comparator can normalize, including namespace exclusion and delimiter handling. Include/import tests pinned the effective output method, target set and encoding. All 494 selected entry tests, 2,835 workspace tests, repository gates and the official WASM build passed. All recorded hashes verified. B33 stands at 4/30, with 21 exact gains and zero consecutive unproductive slices. C01 is closed. The next candidate from scouting is explicit single-level numbering under Microsoft Number 84680 and 91021. Recheck the current witnesses before declaring that slice.
+
+[Selected replay](evidence/b33-s04-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s04-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s04-run-identity-2026-12-05.json).
+
+### B33 S5 declared
+
+Microsoft Number 84680 and 91021 first refuse xsl:number with level="single" as its sole attribute. Admit that literal spelling through the existing single-level numbering compiler. Check parity with omitted level for sibling positions, namespaces, root focus, budgets and cancellation. Exclude additional attributes in this form, other levels, dynamic values and count/from patterns. Close after focused tests, both conserved replays and repository/WASM gates.
+
+### B33 S5 complete and S6 declared, 2026-12-05
+
+Microsoft Number 84680 passed. Number 91021 advanced to the excluded multiple-level instruction with a from pattern. The selected profile gained one exact case (1,462/3,173). Ordinary remained byte-identical at 2,504/3,173. No case entered the refusal trace. Error credits, failures at execution and XML mismatches were unchanged. All 495 focused tests, 2,836 workspace tests, repository checks and official WASM passed. B33 reached 5/30 with 22 exact gains.
+
+[Selected replay](evidence/b33-s05-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s05-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s05-run-identity-2026-12-05.json).
+
+S6 targets the explicit XML output version in Lotus copy49 and variable11, 22, 27–30. Admit the literal serialization version 1.0 for explicitly selected XML with omitted or UTF-8 encoding. Preserve the same restrictions on composed output settings, existing merge refusals and CDATA restrictions. Exclude other versions, methods, encodings, named outputs and new merge behavior. Verify declaration bytes including omission, budget and cancellation, edition isolation and include/import overrides. Stop after repository/WASM verification and both full replays.
+
+### B33 S6 complete, 2026-12-05
+
+Lotus variable11, variable22 and variable27–30 now execute and pass the original comparisons. Lotus copy49 now reaches its copy-of attribute selection and remains unsupported. All seven first-refusal changes are accounted for. Selected exact rose from 1,462 to 1,468/3,173. No new refusal, mismatch or execution failure appeared. The six mismatches, 15 execution failures and 131 expected-error credits remain. The ordinary report is byte-identical at 2,504/3,173.
+
+All 498 focused tests, 2,839 workspace tests, repository checks and the official WASM build passed. Both reports and source hashes verified. B33 is at 6/30, with 28 exact gains and zero consecutive unproductive slices. A scout identified childless global parameter and variable defaults in Lotus attribvaltemplate09, variable36 and variable69 as the next candidate. Confirm the current first refusals before declaring a slice.
+
+[Selected replay](evidence/b33-s06-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s06-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s06-run-identity-2026-12-05.json).
+
+### B33 S7 declared
+
+Lotus attribvaltemplate09, variable36 and variable69 first refuse childless top-level parameters or variables. Admit a single name attribute with an unprefixed NCName and zero child nodes, using the existing compiler for the empty-string default. Exclude nonempty constructors, qualified binding names for this form, types, select-expression expansion and local bindings. Pin explicit empty-string parity, supplied-parameter precedence, invocation reuse, graph visibility and neighboring refusals. Stop after both full replays and the repository/WASM gates.
+
+### B33 S7 complete, 2026-12-05
+
+Childless global defaults gained two exact comparisons in Microsoft Variables 78110 and 78350. The selected profile reached 1,470/3,173 (+30 across B33). Successful executions rose by two. The ordinary report stayed byte-identical at 2,504/3,173. Execution failures, mismatches and expected-error credits were unchanged.
+
+Five first refusals moved. Lotus attribvaltemplate09 reached the literal attribute expression `{$From}`, boolean43 reached a Boolean conversion, variable36 reached a substring expression and variable69 reached an absolute source path. The Microsoft expected-error case crahedOnEmptyVariable reached format-number. No new case entered the refusal trace.
+
+All 501 focused tests, 2,842 workspace tests, repository verification and the official WASM build passed. Both report hashes and all 500 recorded source hashes verified. B33 is at 7/30.
+
+[Selected replay](evidence/b33-s07-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s07-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s07-run-identity-2026-12-05.json).
+
+### B33 C02 under review
+
+[B33 C02](evidence/b33-c02-variable-attribute-result-budget.md) reproduced nine bytes retained in a literal result attribute with a zero result-text-byte limit in both ordinary and selected execution. The selected concat form was already admitted before S7. Breadth is paused at 7/30 for the resource-control review. S8 has not started.
+
+The maintainer approved the bounded C02 repair on 2026-12-05. Verify retained UTF-8 bytes in the shared variable-backed literal attribute path before reopening admission. C02 carries no breadth credit.
+
+C02 closed with 502 focused and 2,843 workspace tests passing, repository checks and the official WASM build passing, and byte-identical selected and ordinary reports. All 500 source hashes and both report hashes verified. See the [selected replay](evidence/b33-c02-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-c02-baseline-report-2026-12-05.txt) and [run identity](evidence/b33-c02-run-identity-2026-12-05.json).
+
+### B33 S8 declared
+
+Lotus attribvaltemplate09 still first refuses `<setvar name="From" value="{$From}"/>`. Admit whole-variable unqualified attribute value templates on literal result elements when the selected legacy compiler can establish an existing visible local or global binding. Limit this slice to the existing bounded ASCII NCName grammar and 4,096-byte attribute ceiling. Keep unresolved names, qualified names, embedded text/expressions, and other consumers at their current dispositions. Use the ordinary literal attribute compiler and C02 retention path. Verify empty attribute presence, static scope and shadowing, supplied values, limits, cancellation, and reuse. Close with both full replays and repository/WASM checks.
+
+### B33 S8 complete and C03 under review, 2026-12-05
+
+Lotus attribvaltemplate09 now passes its archival comparison, retaining a present empty attribute. Lotus variable56 advanced to its for-each child selection `./*`. No new refusal appeared. Selected exact increased from 1,470 to 1,471/3,173 (+31 across B33). The six XML mismatches, 15 execution failures and 131 expected-error credits were unchanged. The ordinary report remained byte-identical at 2,504/3,173. All 503 focused tests, 2,844 workspace tests, repository gates and the official WASM build passed. Both report hashes and all 500 recorded source hashes verified.
+
+[Selected replay](evidence/b33-s08-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s08-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s08-run-identity-2026-12-05.json).
+
+B33 pauses at 8/30. Lotus dflt02 still reaches the shared following-sibling axis. A release probe of the ordinary evaluator measured 786,440 bytes of peak requested allocation before the first node visit was rejected on a 65,536-child fixture. [C03 evidence and bounded repair scope](evidence/b33-c03-following-sibling-candidate-allocation.md). S9 awaits maintainer disposition.
+
+C03 is approved under the standing repair rule. Preserve the visit charged per actual candidate and poll cancellation while locating the context. Verify order, short-circuit behavior, zero/exact/one-less budgets, cancellation and the release allocation witness before resuming breadth.
+
+### B33 C03 closed and S9 declared, 2026-12-05
+
+The shared following-sibling repair retained byte-identical reports at 1,471 selected and 2,504 ordinary. Both release-probe widths now peak at 8 bytes on first-child rejection. The two targeted XPath tests, 503 focused selected tests, 2,846 workspace tests, repository and WASM gates passed. The [C03 measurement](evidence/b33-c03-following-sibling-candidate-allocation.md), [selected report](evidence/b33-c03-selected-report-2026-12-05.txt), [ordinary report](evidence/b33-c03-baseline-report-2026-12-05.txt) and [run identity](evidence/b33-c03-run-identity-2026-12-05.json) close this finding without breadth credit.
+
+S9 targets Lotus dflt02 at the unchanged apply-templates selection `following-sibling::node()`. Admit only this exact select on an otherwise unadorned, childless apply-templates in the selected legacy profile. Preserve the shared selection, document order, effective whitespace view and invocation controls. Exclude sorting, modes, parameters, predicates, path composition and broader template matching. Stop after focused tests, both full replays and the repository/WASM gates.
+
+### B33 S9 complete, 2026-12-05
+
+Lotus dflt02 now executes and passes the original output comparison. It was the only changed refusal. Selected exact reached 1,472/3,173 (+32 across B33). Ordinary remained byte-identical at 2,504/3,173. No mismatch, execution failure or expected-error credit changed. The selected compiler admits the exact childless dispatch; the ordinary evaluator owns its XPath order and focus. The S9 tests preserve the refusal of mode, parameter, sort, predicate and path-composition variants.
+
+All 505 focused tests, 2,848 workspace tests, repository checks and the official WASM build passed. An initial Clippy failure in the new test fixture builder was fixed before the complete rerun. All 500 source hashes and both report hashes verified. B33 is active at 9/30 with no open C03 decision.
+
+[Selected replay](evidence/b33-s09-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s09-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s09-run-identity-2026-12-05.json).
+
+### B33 S10 declared, 2026-12-05
+
+Microsoft Output 84016 and 84017 first refuse an explicit text output declaration with unparameterized media-type metadata. Admit a bounded ASCII type/subtype (each component consists of letters, digits or hyphens and begins with a letter), up to 127 bytes per component, for explicit text output with omitted or UTF-8 encoding. Preserve the literal metadata and the shared text serializer. Check final composed settings, metadata retention, exact output, budgets and cancellation. Exclude parameters, non-text methods, other encodings, named outputs and new merge behavior. Use both full replays and repository/WASM gates to close the slice.
+
+### B33 S10 complete and S11 declared, 2026-12-05
+
+The two Microsoft Output cases (84016 and 84017) passed the existing normalized non-XML comparison. They were the only cases that left the refusal trace. Selected exact reached 1,474/3,173 (+34 across B33), with 1,531 successful executions. Ordinary stayed byte-identical at 2,504/3,173. Mismatches, execution failures and expected-error credits stayed unchanged. All 508 focused and 2,851 workspace tests, repository checks and official WASM build passed. Both report hashes and 500 source hashes verified.
+
+[Selected replay](evidence/b33-s10-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s10-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s10-run-identity-2026-12-05.json).
+
+S11 targets Lotus numbering09 and numbering23, Microsoft Number 84698 and Number_TestFormatPattern_1 and Number_TestFormatPattern01. Each first refuses xsl:number with the exact value expression position(). Admit this expression alone or with a single static ASCII decimal format token (zero or more zeros followed by one), optionally surrounded by literal punctuation or space, up to 64 format bytes. Exclude AVTs, grouping, language, level, count/from and other expressions. Reuse the shared numbering compiler, XPath focus and formatter. Verify width, punctuation, iteration/sort focus, cancellation, exact/short limits and reuse. Stop after both conserved replays and repository/WASM checks.
+
+### B33 S11 complete, 2026-12-05
+
+Lotus numbering09 and Microsoft Number 84698 now compare exactly. The remaining three witnesses (Lotus numbering23 and both Microsoft Number_TestFormatPattern cases) advanced to the same value-of expression, `count(/doc/chapter/note)`. No new case entered the refusal trace. Selected exact rose to 1,476/3,173 (+36 across B33), including 1,533 successful executions overall. The six XML mismatches, 15 execution failures and 131 expected-error credits stayed unchanged. The ordinary report remained byte-identical at 2,504/3,173.
+
+All 510 focused tests, 2,853 workspace tests, repository gates and the official WASM build passed. All 500 source hashes and both report hashes verified. B33 is active at 11/30. The shared absolute-path count is a concrete candidate for the next independent slice.
+
+[Selected replay](evidence/b33-s11-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s11-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s11-run-identity-2026-12-05.json).
+
+### B33 C04 declared, 2026-12-05
+
+The next three numbering cases reach an absolute child-path count. Its shared XPath evaluator copies the complete visible child ID slice before charging the first child candidate. Repair that child-axis allocation under standing authority, using the existing borrowed candidate representation. Preserve ordering, effective visibility, exact per-candidate charges and cancellation. Exclude other axes and accounting changes. Measure a wide parent at zero visits before and after, check the focused controls and replay both profiles before S12. This repair does not count as a breadth slice.
+
+### B33 C04 closed and S12 declared, 2026-12-05
+
+The allocation test reproduced width-proportional copying before the repair and passed after it. Peak requested bytes on the absolute three-step rejection dropped from 524,320 to 72 on a 65,536-child parent. Both corpus reports and all traced refusals stayed identical. The 510 focused and 2,854 workspace tests, repository/WASM gates and source/report hashes passed. [Allocation evidence](evidence/b33-c04-child-axis-allocation.md), [selected report](evidence/b33-c04-selected-report-2026-12-05.txt), [ordinary report](evidence/b33-c04-baseline-report-2026-12-05.txt), [run identity](evidence/b33-c04-run-identity-2026-12-05.json).
+
+S12 targets the first refusal of Lotus numbering23 and Microsoft Number_TestFormatPattern_1 and Number_TestFormatPattern01. For selected value-of, admit count over a document-rooted path of one through eight unqualified ASCII named child steps, under the existing 4,096-byte ceiling. Reuse the rooted named-child admission rule already used by template dispatch and the shared count evaluator. Preserve existing counts outside this slice; exclude new relative paths, axis/predicate/attribute/wildcard grammar, namespace rules and output behavior. Verify root focus across nested contexts, empty and multiple matches, effective source views, exact/short limits, cancellation and reuse. Close after both full replays and repository/WASM checks.
+
+### B33 S12 complete, 2026-12-05
+
+Lotus numbering23 and Microsoft Number_TestFormatPattern_1 and Number_TestFormatPattern01 now pass their original comparisons. They were the only changes to the refusal trace. Selected exact rose from 1,476 to 1,479/3,173 (+39 across B33), and successful executions rose from 1,533 to 1,536. The six XML mismatches, 15 execution failures and 131 expected-error credits stayed unchanged. The ordinary baseline report remained byte-identical at 2,504/3,173.
+
+A focused negative test caught the shared rooted-path helper accepting Unicode names. The selected count now enforces its declared ASCII ceiling separately, preserving dispatch behavior. All 512 focused tests, 2,856 workspace tests, repository checks and the official WASM build passed. Both report hashes and 501 source hashes verified. B33 is active at 12/30 with C04 closed.
+
+[Selected replay](evidence/b33-s12-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s12-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s12-run-identity-2026-12-05.json).
+
+### B33 S13 declared, 2026-12-05
+
+Lotus message14, Microsoft BVTs_bvt060 and Microsoft Number_format01 first refuse positive integer literal values on xsl:number. Admit unquoted positive ASCII integer literals of one through fifteen digits, all exactly representable as XPath numbers. Use the same omitted or static decimal format ceiling already exercised for position(), with no further attributes. Preserve canonical value compilation, formatting and enforcement inside constructors. Exclude zero, signs, quoted strings, decimal fractions, exponents, general expressions and new format families. Check leading zeros, large literals, exact bytes, budget boundaries, cancellation, reuse and nearby exclusions, then close with both full replays and the repository/WASM gates.
+
+### B33 S13 complete, 2026-12-05
+
+Positive integer literals in xsl:number gained four exact comparisons. The three declared witnesses passed, as did Microsoft Number 91030. Microsoft Number 91022 reached a later unsupported attribute. No new refusals appeared. Selected exact rose from 1,479 to 1,483/3,173 (+43 across B33), and successful executions rose from 1,536 to 1,540. The six XML mismatches, 15 execution failures and 131 expected-error credits held steady. The ordinary report stayed byte-identical at 2,504/3,173.
+
+All 515 focused tests, 2,859 workspace tests, repository checks and the official WASM build passed. Both report hashes and all 501 source hashes verified. B33 is active at 13/30.
+
+[Selected replay](evidence/b33-s13-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s13-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s13-run-identity-2026-12-05.json).
+
+### B33 S14 declared, 2026-12-05
+
+Lotus output66 and output67 first refuse xsl:output with an explicit XML method and standalone="no" or "yes". Admit those two-property declarations under selected legacy policy. Keep the shared output compiler, merge rules, serializer and byte controls. Limit retained standalone settings to effective UTF-8 XML with its declaration emitted. Other lexical values, implicit methods, additional properties on the declaring element and new encodings remain outside this slice. Check exact header bytes, short limits, cancellation/reuse, nearby refusals and composed output settings, then close after both corpus replays and repository/WASM gates.
+
+### B33 S14 complete, 2026-12-05
+
+Lotus output66 and output67 passed their archived comparisons. These were the only changes to the refusal trace. Successful executions rose from 1,540 to 1,542 and selected exact rose from 1,483 to 1,485/3,173 (+45 across B33). The six XML mismatches, 15 execution failures and 131 expected-error credits stayed unchanged. The ordinary report remained byte-identical at 2,504/3,173.
+
+All 518 focused tests, 2,862 workspace tests, repository checks and the official WASM build passed. Both report hashes and 501 source hashes verified. B33 is active at 14/30.
+
+[Selected replay](evidence/b33-s14-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s14-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s14-run-identity-2026-12-05.json).
+
+### B33 S15 declared, 2026-12-05
+
+Lotus output98, output100, output101, output104 and output105 first refuse the same single qualified CDATA target. Admit a single ASCII QName up to 4,096 bytes using the shared output compiler's in-scope namespace resolution, including the default namespace on unprefixed targets. Retain one expanded name after graph composition and the current UTF-8 XML method and normalization restrictions. Exclude reserved xml/xmlns prefixes, QName lists, broader lexical acceptance, new encodings and serializer changes. Check URI/local matching across aliases and shadowing, unknown prefix diagnostics, controls and graph limits. Stop after both full replays and repository/WASM verification.
+
+### B33 S15 complete, 2026-12-05
+
+Lotus output98, output100, output101 and output103 through output107 passed the archived comparisons. Those eight cases account for all changes to the refusal trace. Selected successful executions rose from 1,542 to 1,550 and exact comparisons from 1,485 to 1,493/3,173 (+53 across B33). XML mismatches (6), execution failures (15) and expected-error credits (131) held steady. The ordinary report remained byte-identical at 2,504/3,173.
+
+All 521 focused tests and 2,865 workspace tests passed, together with repository checks and the official WASM build. Both report hashes and all 501 source hashes verified. B33 is active at 15/30.
+
+[Selected replay](evidence/b33-s15-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s15-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s15-run-identity-2026-12-05.json).
+
+### B33 S16 declared, 2026-12-05
+
+Lotus copy45 first refuses explicit UTF-8 on the same XML standalone declaration. Admit optional ASCII case-insensitive UTF-8 in that declaration alongside the required XML method and yes/no standalone value. Preserve all effective graph checks, exact header bytes, work limits and the shared copy/serialization paths. Exclude other encodings, extra properties, and changes to temporary tree handling. Check explicit and implicit UTF-8, near misses, byte limits, cancellation and reuse. Close after both full replays and repository/WASM gates.
+
+### B33 S16 complete and C05 declared, 2026-12-05
+
+Lotus copy45 passed the output declaration guard and reached its temporary variable constructor. That was the only refusal trace change. Both aggregate reports remained byte-identical at 1,493 selected and 2,504 ordinary exact. All 521 focused and 2,865 workspace tests, repository checks, WASM and run hashes passed. B33 is active at 16/30. [Selected replay](evidence/b33-s16-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s16-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s16-run-identity-2026-12-05.json).
+
+Before extending single-level numbering, verify whether ordinary named-element number patterns and their sibling positions count processing instructions or attributes sharing the element's expanded name. Reproduce with an ordinary transform; if confirmed, enforce element kind at the existing shared name checks. Preserve traversal order and per-visit charging. Exclude new pattern syntax and selected admission. Close separately after both full replays, tests and WASM checks.
+
+### B33 C05 closed, 2026-12-05
+
+The ordinary end-to-end test number_pattern_element_kind emitted `2/1;3/;@[1]` on an input with two item elements, a preceding item processing instruction and an item attribute. The repaired shared number-pattern evaluator emits the expected `1/;2/1;@[]`. Named element patterns and sibling-position predicates now compare node kind as well as expanded name. Sibling traversal still charges every visited candidate. Both full reports and the selected refusal trace stayed identical. The regression test, 521 selected focused tests, 2,866 workspace tests, repository checks, WASM and the source/report hashes passed. The repair leaves B33 at 16/30. Reassess single-level numbering with a named from boundary against the unchanged first refusals.
+
+[Selected replay](evidence/b33-c05-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-c05-baseline-report-2026-12-05.txt), [run identity](evidence/b33-c05-run-identity-2026-12-05.json).

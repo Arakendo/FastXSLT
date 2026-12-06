@@ -1,0 +1,886 @@
+//! Bounded selected match patterns and priority controls.
+use super::composition::{controls, input};
+use super::*;
+use crate::execution_control_experiment::WorkDomain;
+use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+
+#[test]
+fn selected_b32_parent_attribute_wildcard_pattern() {
+    let source = input("<r xmlns:p='urn:p'><n a='A' p:b='B'/><p:n a='C'/><other a='D'/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:apply-templates select="@*" mode="visit"/>|<xsl:value-of select="name(.)"/>;</xsl:for-each></xsl:template><xsl:template match="n/@*" mode="visit">named:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*" mode="visit">wild:<xsl:value-of select="."/>;</xsl:template><xsl:template match="n/@*">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(
+            &program,
+            &source,
+            "named:A;named:B;|n;wild:C;|p:n;wild:D;|other;",
+        );
+        let priority = style.replace(
+            r#"match="@*" mode="visit""#,
+            r#"match="@*" mode="visit" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "wild:A;wild:B;|n;wild:C;|p:n;wild:D;|other;",
+        );
+        assert!(
+            execute(
+                &program,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for excluded in ["n/@a", "r/n/@*", "/n/@*", "n//@*", "n/@*[1]", "n/@*|text()"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("n/@*", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_named_descendant_pattern() {
+    let source =
+        input("<r xmlns:p='urn:p'><a><b>A</b><x><b>B</b></x></a><p:a><b>C</b></p:a><b>D</b></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let descendant = r#"<xsl:template match="a//b" mode="v">desc:<xsl:value-of select="."/>;</xsl:template>"#;
+        let child = r#"<xsl:template match="a/b" mode="v">child:<xsl:value-of select="."/>;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:apply-templates select="b" mode="v"/><xsl:for-each select="x"><xsl:apply-templates select="b" mode="v"/></xsl:for-each></xsl:for-each><xsl:apply-templates select="r/b" mode="v"/></xsl:template>{descendant}{child}<xsl:template match="b" mode="v">plain:<xsl:value-of select="."/>;</xsl:template><xsl:template match="a//b">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "child:A;desc:B;plain:C;plain:D;",
+        );
+        let reversed = style.replace(
+            &format!("{descendant}{child}"),
+            &format!("{child}{descendant}"),
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &reversed)]).unwrap(),
+            &source,
+            "desc:A;desc:B;plain:C;plain:D;",
+        );
+        let priority = style.replace(
+            r#"match="a//b" mode="v""#,
+            r#"match="a//b" mode="v" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "desc:A;desc:B;plain:C;plain:D;",
+        );
+        for excluded in ["/a//b", "a//b/c", "a//b[1]", "a//*", "a//b|c"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("a//b", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_integral_decimal_priority() {
+    let source = input("<r><n>A</n><n>B</n></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let named = r#"<xsl:template match="n" priority="-2.0" mode="v">named:<xsl:value-of select="."/>;</xsl:template>"#;
+        let wild = r#"<xsl:template match="*" priority="-2" mode="v">wild:<xsl:value-of select="."/>;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="n" mode="v"/></xsl:for-each></xsl:template>{named}{wild}</xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "wild:A;wild:B;",
+        );
+        controls(
+            &selected(&[(
+                PRINCIPAL,
+                &style.replace(&format!("{named}{wild}"), &format!("{wild}{named}")),
+            )])
+            .unwrap(),
+            &source,
+            "named:A;named:B;",
+        );
+        for priority in ["-1.0", "0.000", "2147483647.00"] {
+            controls(
+                &selected(&[(PRINCIPAL, &style.replace("-2.0", priority))]).unwrap(),
+                &source,
+                "named:A;named:B;",
+            );
+        }
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("-2.0", "-2147483648.00"))]).unwrap(),
+            &source,
+            "wild:A;wild:B;",
+        );
+        for excluded in [
+            "0.1",
+            "1.00000000000000001",
+            "1.0000000000000000000",
+            "2147483648.0",
+            "-2147483649.0",
+            "1e0",
+            "+1.0",
+            ".01",
+            "1.",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("-2.0", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_child_wildcard_pattern() {
+    let source = input(
+        "<r xmlns:p='urn:p'><a><b><c>A</c><p:c>B</p:c></b><p:b><c>C</c></p:b></a><z><b><c>D</c></b></z></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let end = r#"<xsl:template match="a/b/*" mode="v">end:<xsl:value-of select="."/>;</xsl:template>"#;
+        let middle = r#"<xsl:template match="a/*/c" mode="v">mid:<xsl:value-of select="."/>;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:for-each select="*"><xsl:apply-templates select="*" mode="v"/></xsl:for-each></xsl:for-each></xsl:template>{end}{middle}<xsl:template match="*" mode="v">plain:<xsl:value-of select="."/>;</xsl:template><xsl:template match="a/b/*">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "mid:A;end:B;mid:C;plain:D;",
+        );
+        let reversed = style.replace(&format!("{end}{middle}"), &format!("{middle}{end}"));
+        controls(
+            &selected(&[(PRINCIPAL, &reversed)]).unwrap(),
+            &source,
+            "end:A;end:B;mid:C;plain:D;",
+        );
+        let priority = style.replace(
+            r#"match="a/b/*" mode="v""#,
+            r#"match="a/b/*" mode="v" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "end:A;end:B;mid:C;plain:D;",
+        );
+        let two = style.replace("a/b/*", "b/*").replace("a/*/c", "a/c");
+        controls(
+            &selected(&[(PRINCIPAL, &two)]).unwrap(),
+            &source,
+            "end:A;end:B;plain:C;end:D;",
+        );
+        for excluded in ["a//b/*", "a/*/*/*", "*/b", "a/b/c/*", "a/b/*[1]", "a/b/*|c"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("a/b/*", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_attribute_node_pattern() {
+    let source = input("<r xmlns:p='urn:p' a='A' b='B' p:c='C'><e>D</e></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let star =
+            r#"<xsl:template match="@*" mode="v">star:<xsl:value-of select="."/>;</xsl:template>"#;
+        let node = r#"<xsl:template match="attribute::node()" mode="v">node:<xsl:value-of select="."/>;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="@*" mode="v"/><xsl:apply-templates select="*" mode="v"/></xsl:for-each></xsl:template>{star}{node}<xsl:template match="@b" mode="v">named;</xsl:template><xsl:template match="*" mode="v">element;</xsl:template><xsl:template match="attribute::node()">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "node:A;named;node:C;element;",
+        );
+        controls(
+            &selected(&[(
+                PRINCIPAL,
+                &style.replace(&format!("{star}{node}"), &format!("{node}{star}")),
+            )])
+            .unwrap(),
+            &source,
+            "star:A;named;star:C;element;",
+        );
+        let priority = style.replace(
+            r#"match="@*" mode="v""#,
+            r#"match="@*" mode="v" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "star:A;star:B;star:C;element;",
+        );
+        for excluded in [
+            "attribute()",
+            "attribute::node()[1]",
+            "attribute::node()|text()",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("attribute::node()", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_rooted_descendant_child_pattern() {
+    let source = input(
+        "<r xmlns:p='urn:p'><a><b>A</b><p:b>B</p:b><x><b>C</b></x></a><x><a><b>D</b></a></x><p:a><b>E</b></p:a></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let rooted = r#"<xsl:template match="//a/b" mode="v">rooted:<xsl:value-of select="."/>;</xsl:template>"#;
+        let relative = r#"<xsl:template match="a/b" mode="v">relative:<xsl:value-of select="."/>;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/a"><xsl:apply-templates select="*" mode="v"/><xsl:for-each select="x"><xsl:apply-templates select="b" mode="v"/></xsl:for-each></xsl:for-each><xsl:for-each select="r/x/a"><xsl:apply-templates select="b" mode="v"/></xsl:for-each><xsl:for-each select="r/*"><xsl:apply-templates select="b" mode="v"/></xsl:for-each></xsl:template>{rooted}{relative}<xsl:template match="*" mode="v">plain:<xsl:value-of select="."/>;</xsl:template><xsl:template match="//a/b">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "relative:A;plain:B;plain:C;plain:C;relative:D;relative:A;plain:E;",
+        );
+        let reversed = style.replace(
+            &format!("{rooted}{relative}"),
+            &format!("{relative}{rooted}"),
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &reversed)]).unwrap(),
+            &source,
+            "rooted:A;plain:B;plain:C;plain:C;rooted:D;rooted:A;plain:E;",
+        );
+        let priority = style.replace(
+            r#"match="//a/b" mode="v""#,
+            r#"match="//a/b" mode="v" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "rooted:A;plain:B;plain:C;plain:C;rooted:D;rooted:A;plain:E;",
+        );
+        for excluded in ["//a/b/c", "//a/*", "//a//b", "//a/b[1]", "//a/b|c"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("//a/b", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_namespace_wildcard_patterns() {
+    let source = input(
+        "<r xmlns:q='urn:one' xmlns:d='urn:one' xmlns:z='urn:two' a='A' q:x='B' d:y='C' z:x='D'><q:n>E</q:n><d:m>F</d:m><n>G</n><z:n>H</z:n></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:one" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="@*" mode="v"/><xsl:apply-templates select="*" mode="v"/></xsl:for-each></xsl:template><xsl:template match="p:*" mode="v">ns:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@p:*" mode="v">ns:<xsl:value-of select="."/>;</xsl:template><xsl:template match="p:n" mode="v">named:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*|*" mode="v">plain:<xsl:value-of select="."/>;</xsl:template><xsl:template match="p:*">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "plain:A;ns:B;ns:C;plain:D;named:E;ns:F;plain:G;plain:H;",
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("urn:one", "urn:two"))]).unwrap(),
+            &source,
+            "plain:A;plain:B;plain:C;ns:D;plain:E;plain:F;plain:G;named:H;",
+        );
+        let priority = style.replace(
+            r#"match="@*|*" mode="v""#,
+            r#"match="@*|*" mode="v" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "plain:A;plain:B;plain:C;plain:D;plain:E;plain:F;plain:G;plain:H;",
+        );
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style.replace("p:*", "absent:*"))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Invalid
+        );
+        for excluded in ["p:*[1]", "p:*|text()", "r/p:*", "*:n"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("p:*", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_qualified_attribute_pattern() {
+    let source = input(
+        "<r xmlns:q='urn:one' xmlns:d='urn:one' xmlns:z='urn:two' q:n='A' d:m='B' n='C' z:n='D'><q:n>E</q:n></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let first = r#"<xsl:template match="@p:n" mode="v">first;</xsl:template>"#;
+        let second = r#"<xsl:template match="@s:n" mode="v">second;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:one" xmlns:s="urn:one" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="@*" mode="v"/><xsl:apply-templates select="*" mode="v"/></xsl:for-each></xsl:template>{first}{second}<xsl:template match="@p:*" mode="v">ns:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@*|*" mode="v">plain:<xsl:value-of select="."/>;</xsl:template><xsl:template match="@p:n">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "second;ns:B;plain:C;plain:D;plain:E;",
+        );
+        let reversed = style.replace(&format!("{first}{second}"), &format!("{second}{first}"));
+        controls(
+            &selected(&[(PRINCIPAL, &reversed)]).unwrap(),
+            &source,
+            "first;ns:B;plain:C;plain:D;plain:E;",
+        );
+        let priority = style.replace(
+            r#"match="@p:n" mode="v""#,
+            r#"match="@p:n" mode="v" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "first;ns:B;plain:C;plain:D;plain:E;",
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("urn:one", "urn:two"))]).unwrap(),
+            &source,
+            "plain:A;plain:B;plain:C;second;plain:E;",
+        );
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style.replace("@p:n", "@absent:n"))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Invalid
+        );
+        for excluded in ["@p:n[1]", "@p:n|text()", "r/@p:n", "attribute::p:n"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("@p:n", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_two_wildcard_child_pattern() {
+    let source = input(
+        "<r xmlns:p='urn:p'><a><b><c>A</c><p:c>B</p:c></b><p:b><c>C</c></p:b></a><p:a><b><c>D</c></b></p:a><z><a><b>E</b></a></z></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let two = r#"<xsl:template match="a/*/*" mode="v">two:<xsl:value-of select="."/>;</xsl:template>"#;
+        let one = r#"<xsl:template match="a/b/*" mode="v">one:<xsl:value-of select="."/>;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:for-each select="*"><xsl:apply-templates select="*" mode="v"/></xsl:for-each></xsl:for-each></xsl:template>{two}{one}<xsl:template match="*" mode="v">plain:<xsl:value-of select="."/>;</xsl:template><xsl:template match="a/*/*">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "one:A;one:B;two:C;plain:D;plain:E;",
+        );
+        let reversed = style.replace(&format!("{two}{one}"), &format!("{one}{two}"));
+        controls(
+            &selected(&[(PRINCIPAL, &reversed)]).unwrap(),
+            &source,
+            "two:A;two:B;two:C;plain:D;plain:E;",
+        );
+        let priority = style.replace(
+            r#"match="a/*/*" mode="v""#,
+            r#"match="a/*/*" mode="v" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "two:A;two:B;two:C;plain:D;plain:E;",
+        );
+        for excluded in ["a/*/*/*", "*/*/*", "a//*/*", "a/*/*[1]", "a/*/*|b"] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("a/*/*", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_wildcard_attribute_presence() {
+    let source = input(
+        "<r xmlns:p='urn:p'><n flag=''>A</n><n flag='false'>B</n><n>C</n><p:n flag=''>D</p:n><n p:flag=''>E</n><n flag='x' other=''>F</n></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let flag = r#"<xsl:template match="*[@flag]" mode="v">flag:<xsl:value-of select="."/>;</xsl:template>"#;
+        let other = r#"<xsl:template match="*[@other]" mode="v">other:<xsl:value-of select="."/>;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r/*" mode="v"/></xsl:template>{flag}{other}<xsl:template match="n" mode="v">named:<xsl:value-of select="."/>;</xsl:template><xsl:template match="*" mode="v">plain;</xsl:template><xsl:template match="*[@flag]">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "flag:A;flag:B;named:C;flag:D;named:E;other:F;",
+        );
+        let reversed = style.replace(&format!("{flag}{other}"), &format!("{other}{flag}"));
+        controls(
+            &selected(&[(PRINCIPAL, &reversed)]).unwrap(),
+            &source,
+            "flag:A;flag:B;named:C;flag:D;named:E;flag:F;",
+        );
+        let priority = style.replace(
+            r#"match="*[@flag]" mode="v""#,
+            r#"match="*[@flag]" mode="v" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "flag:A;flag:B;named:C;flag:D;named:E;flag:F;",
+        );
+        for excluded in [
+            "node()[@flag]",
+            "*[@p:flag]",
+            "*[@flag=0]",
+            "*[@flag][1]",
+            "*[@flag]|n",
+            "r/*[@flag]",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("*[@flag]", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_exact_quarter_priority() {
+    let source = input("<r><n>A</n><n>B</n></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let named = r#"<xsl:template match="n" mode="v">named;</xsl:template>"#;
+        let quarter = r#"<xsl:template match="*" mode="v" priority="0.25">quarter;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r/n" mode="v"/></xsl:template>{quarter}{named}<xsl:template match="*" priority="2.75">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        for priority in ["0.25", "0.2500", "0.5", "0.75", "2147483647.75"] {
+            controls(
+                &selected(&[(PRINCIPAL, &style.replace("0.25", priority))]).unwrap(),
+                &source,
+                "quarter;quarter;",
+            );
+        }
+        for priority in ["-0.25", "-0.5", "-0.75", "-2147483648.75"] {
+            controls(
+                &selected(&[(PRINCIPAL, &style.replace("0.25", priority))]).unwrap(),
+                &source,
+                "named;named;",
+            );
+        }
+        let tie = style.replace(
+            r#"match="n" mode="v""#,
+            r#"match="n" mode="v" priority="0.250""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &tie)]).unwrap(),
+            &source,
+            "named;named;",
+        );
+        let tie_named = named.replace(r#"mode="v""#, r#"mode="v" priority="0.250""#);
+        let reversed = tie.replace(
+            &format!("{quarter}{tie_named}"),
+            &format!("{tie_named}{quarter}"),
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &reversed)]).unwrap(),
+            &source,
+            "quarter;quarter;",
+        );
+        for excluded in [
+            "0.1",
+            "0.01",
+            "0.25000000000000001",
+            "0.49999999999999999",
+            "2147483648.25",
+            "-2147483649.25",
+            ".251",
+            "+1.25",
+            "2.5e-1",
+            "0.2500000000000000000",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("0.25", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_wildcard_attribute_literal() {
+    let source = input(
+        "<r xmlns:p='urn:p'><n flag='false' other='false'>A</n><n flag='true'>B</n><n flag='false '>C</n><n flag=''>D</n><n>E</n><n p:flag='false'>F</n><p:n flag='false'>G</p:n></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let flag = r#"<xsl:template match="*[@flag='false']" mode="v">flag:<xsl:value-of select="."/>;</xsl:template>"#;
+        let other = r#"<xsl:template match="*[@other='false']" mode="v">other:<xsl:value-of select="."/>;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r/*" mode="v"/></xsl:template>{flag}{other}<xsl:template match="n" mode="v">named:<xsl:value-of select="."/>;</xsl:template><xsl:template match="*" mode="v">plain:<xsl:value-of select="."/>;</xsl:template><xsl:template match="*[@flag='false']">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "other:A;named:B;named:C;named:D;named:E;named:F;flag:G;",
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("'false'", "&quot;false&quot;"))]).unwrap(),
+            &source,
+            "other:A;named:B;named:C;named:D;named:E;named:F;flag:G;",
+        );
+        let reversed = style.replace(&format!("{flag}{other}"), &format!("{other}{flag}"));
+        controls(
+            &selected(&[(PRINCIPAL, &reversed)]).unwrap(),
+            &source,
+            "flag:A;named:B;named:C;named:D;named:E;named:F;flag:G;",
+        );
+        let priority = style.replace(
+            r#"match="*[@flag='false']" mode="v""#,
+            r#"match="*[@flag='false']" mode="v" priority="1""#,
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "flag:A;named:B;named:C;named:D;named:E;named:F;flag:G;",
+        );
+        let empty = style.replace("*[@flag='false']", "*[@flag='']");
+        controls(
+            &selected(&[(PRINCIPAL, &empty)]).unwrap(),
+            &source,
+            "other:A;named:B;named:C;flag:D;named:E;named:F;plain:G;",
+        );
+        for excluded in [
+            "*[@flag=0]",
+            "*[@p:flag='false']",
+            "*[@flag='false'][1]",
+            "*[@flag='false']|n",
+            "r/*[@flag='false']",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("*[@flag='false']", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_omitted_zero_priority() {
+    let source = input("<r><n>A</n><n>B</n></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let wildcard = r#"<xsl:template match="*" mode="v" priority=".5">wild;</xsl:template>"#;
+        let named = r#"<xsl:template match="n" mode="v" priority="0.5">named;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r/n" mode="v"/></xsl:template>{wildcard}{named}<xsl:template match="*" priority=".75">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style)]).unwrap(),
+            &source,
+            "named;named;",
+        );
+        let reversed = style.replace(&format!("{wildcard}{named}"), &format!("{named}{wildcard}"));
+        controls(
+            &selected(&[(PRINCIPAL, &reversed)]).unwrap(),
+            &source,
+            "wild;wild;",
+        );
+        let zero = style.replace("0.5", "0");
+        for value in [".25", ".5", ".7500"] {
+            controls(
+                &selected(&[(
+                    PRINCIPAL,
+                    &zero.replace(r#"priority=".5""#, &format!("priority=\"{value}\"")),
+                )])
+                .unwrap(),
+                &source,
+                "wild;wild;",
+            );
+        }
+        for value in [".0", "-.0", "-.25", "-.5", "-.750"] {
+            controls(
+                &selected(&[(
+                    PRINCIPAL,
+                    &zero.replace(r#"priority=".5""#, &format!("priority=\"{value}\"")),
+                )])
+                .unwrap(),
+                &source,
+                "named;named;",
+            );
+        }
+        for excluded in [
+            ".1",
+            "-.24999",
+            ".50000000000000001",
+            "+.5",
+            ".5e0",
+            ".5000000000000000000",
+        ] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &zero.replace(r#"priority=".5""#, &format!("priority=\"{excluded}\""))
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+        for invalid in [".", "-."] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &zero.replace(r#"priority=".5""#, &format!("priority=\"{invalid}\""))
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported,
+                "{invalid}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_text_comment_literal() {
+    let source = input("<r>hit<!--hit-->miss<!-- hit --><?p hit?><n>hit</n></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let text = r#"<xsl:template match="text()[.='hit']" mode="v">T;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="node()" mode="v"/><xsl:for-each select="n"><xsl:apply-templates select="text()" mode="v"/></xsl:for-each></xsl:for-each></xsl:template>{text}<xsl:template match="comment()[.='hit']" mode="v">C;</xsl:template><xsl:template match="text()" mode="v">t;</xsl:template><xsl:template match="comment()" mode="v">c;</xsl:template><xsl:template match="processing-instruction()" mode="v">pi;</xsl:template><xsl:template match="*" mode="v">e;</xsl:template><xsl:template match="text()[.='hit']">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&compiled, &source, "T;C;t;c;pi;e;T;");
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("'hit'", "&quot;hit&quot;"))]).unwrap(),
+            &source,
+            "T;C;t;c;pi;e;T;",
+        );
+        controls(
+            &selected(&[(
+                PRINCIPAL,
+                &style.replace("comment()[.='hit']", "comment()[.=' hit ']"),
+            )])
+            .unwrap(),
+            &source,
+            "T;c;t;C;pi;e;T;",
+        );
+        let twin = text.replace(">T;", ">Q;");
+        let later = style.replace(text, &format!("{text}{twin}"));
+        controls(
+            &selected(&[(PRINCIPAL, &later)]).unwrap(),
+            &source,
+            "Q;C;t;c;pi;e;Q;",
+        );
+        let priority = later.replace(
+            text,
+            &text.replace(r#"mode="v""#, r#"mode="v" priority="1""#),
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "T;C;t;c;pi;e;T;",
+        );
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathOperation, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        controls(&compiled, &source, "T;C;t;c;pi;e;T;");
+        for excluded in [
+            "text()[.!='hit']",
+            "text()[contains(.,'hit')]",
+            "text()[.='hit'][1]",
+            "text()[.='hit']|comment()",
+            "n[.='hit']",
+            "processing-instruction()[contains(.,'hit')]",
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style.replace("text()[.='hit']", excluded))])
+                    .unwrap_err()
+                    .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_pi_matches() {
+    let source = input("<r><?p hit?><?p miss?><?q hit?><?P hit?><!--hit-->hit<n/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let content =
+            r#"<xsl:template match="processing-instruction()[.='hit']" mode="v">V;</xsl:template>"#;
+        let both = r#"<xsl:template match="processing-instruction('p')[.='hit']" mode="v">B;</xsl:template>"#;
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r"><xsl:apply-templates select="node()" mode="v"/></xsl:for-each></xsl:template>{content}{both}<xsl:template match="processing-instruction('p')" mode="v">N;</xsl:template><xsl:template match="processing-instruction()" mode="v">G;</xsl:template><xsl:template match="comment()" mode="v">C;</xsl:template><xsl:template match="text()" mode="v">T;</xsl:template><xsl:template match="*" mode="v">E;</xsl:template><xsl:template match="processing-instruction('p')[.='hit']">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&compiled, &source, "B;N;V;V;C;T;E;");
+        controls(
+            &selected(&[(
+                PRINCIPAL,
+                &style
+                    .replace("'p'", "&quot;p&quot;")
+                    .replace("'hit'", "&quot;hit&quot;"),
+            )])
+            .unwrap(),
+            &source,
+            "B;N;V;V;C;T;E;",
+        );
+        let reversed = style.replace(&format!("{content}{both}"), &format!("{both}{content}"));
+        controls(
+            &selected(&[(PRINCIPAL, &reversed)]).unwrap(),
+            &source,
+            "V;N;V;V;C;T;E;",
+        );
+        let priority = reversed.replace(
+            both,
+            &both.replace(r#"mode="v""#, r#"mode="v" priority="1""#),
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "B;N;V;V;C;T;E;",
+        );
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathOperation, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        controls(&compiled, &source, "B;N;V;V;C;T;E;");
+        for excluded in [
+            "processing-instruction('*')",
+            "processing-instruction('p')[contains(.,'hit')]",
+            "processing-instruction('p')[.='hit'][1]",
+            "processing-instruction('p')|text()",
+            "r/processing-instruction('p')",
+        ] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &style.replace("processing-instruction('p')[.='hit']", excluded)
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b32_explicit_relative_pi_dispatch() {
+    let source = input(
+        "<?p root?><r><?p first?><?P upper?><?q other?><?p last?><!--p-->p<n><?p nested?></n></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="./processing-instruction('p')" mode="v"/>|<xsl:for-each select="r"><xsl:apply-templates select="./processing-instruction('p')" mode="v"/>|<xsl:apply-templates select="./processing-instruction('*')" mode="v"/>|<xsl:apply-templates select="./processing-instruction('missing')" mode="v"/></xsl:for-each></xsl:template><xsl:template match="processing-instruction()" mode="v"><xsl:value-of select="."/>;</xsl:template><xsl:template match="processing-instruction()">wrong-mode</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(&compiled, &source, "root;|first;last;||");
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("'p'", "&quot;p&quot;"))]).unwrap(),
+            &source,
+            "root;|first;last;||",
+        );
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("'p'", "'P'"))]).unwrap(),
+            &source,
+            "|upper;||",
+        );
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "active-cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        controls(&compiled, &source, "root;|first;last;||");
+        for excluded in [
+            "./processing-instruction('p')[1]",
+            "./processing-instruction('p')|text()",
+            "r/processing-instruction('p')",
+            "processing-instruction('p')",
+        ] {
+            assert_eq!(
+                selected(&[(
+                    PRINCIPAL,
+                    &style.replace("./processing-instruction('p')", excluded)
+                )])
+                .unwrap_err()
+                .category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}

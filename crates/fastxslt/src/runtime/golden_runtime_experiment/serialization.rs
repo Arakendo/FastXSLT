@@ -1731,9 +1731,39 @@ fn serialize_cdata(
     output: &mut BudgetedString,
 ) -> Result<(), ExecutionFailure> {
     output.push_str("<![CDATA[")?;
-    let normalized = normalize_to_string(value, normalization_form);
-    output.push_str(&normalized.replace("]]>", "]]]]><![CDATA[>"))?;
+    if normalization_form == NormalizationForm::None {
+        write_cdata_runs(value, output)?;
+    } else {
+        let normalized = normalize_to_string(value, normalization_form);
+        output.push_str(&normalized.replace("]]>", "]]]]><![CDATA[>"))?;
+    }
     output.push_str("]]>")
+}
+
+fn write_cdata_runs(mut value: &str, output: &mut BudgetedString) -> Result<(), ExecutionFailure> {
+    while !value.is_empty() {
+        let mut end = value.len().min(MAX_SAFE_TEXT_RUN_BYTES);
+        while !value.is_char_boundary(end) {
+            end -= 1;
+        }
+        // Look ahead two bytes so a CDATA terminator crossing the run boundary
+        // is emitted as one replacement. Only slice text at scalar boundaries.
+        let search_end = value.len().min(end + 2);
+        let terminator = value.as_bytes()[..search_end]
+            .windows(3)
+            .position(|window| window == b"]]>");
+        if let Some(index) = terminator {
+            if index > 0 {
+                output.push_str(&value[..index])?;
+            }
+            output.push_str("]]]]><![CDATA[>")?;
+            value = &value[index + 3..];
+        } else {
+            output.push_str(&value[..end])?;
+            value = &value[end..];
+        }
+    }
+    Ok(())
 }
 
 fn write_name(

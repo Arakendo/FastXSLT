@@ -1114,3 +1114,231 @@ fn child_number_equality_controls(compiled: &StylesheetProgram) {
         "true"
     );
 }
+
+#[test]
+fn selected_single_level_numbering_matches_omitted_level() {
+    let source = input(
+        "<r xmlns:p='urn:n' xmlns:q='urn:n'><a/><p:a/><!--gap--><other/><q:a/><a/><a xmlns='urn:else'/><q:a/></r>",
+    );
+    let expected = "1|1;1;1;2;2;1;3;";
+    for version in ["1.0", "2.0", "3.0"] {
+        let stylesheet = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:number/>|<xsl:apply-templates select="r/*"/></xsl:template><xsl:template match="*"><xsl:number/>;</xsl:template></xsl:stylesheet>"#
+        );
+        let mut visits = Vec::new();
+        for instruction in ["<xsl:number/>", "<xsl:number level='single'/>"] {
+            let sheet = stylesheet.replace("<xsl:number/>", instruction);
+            let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+            super::source_arithmetic::measured_controls(
+                &compiled,
+                &source,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+            let mut measured = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&compiled, &source, "number-visits", &mut measured).unwrap(),
+                expected
+            );
+            visits.push(measured.consumed(WorkDomain::XPathNodeVisit));
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 3);
+            assert!(
+                execute(&compiled, &source, "number-cancel", &mut cancelled)
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &source,
+                    "number-reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+        assert_eq!(visits[0], visits[1]);
+        for attributes in [
+            "level='multiple'",
+            "level='any'",
+            "level='{$v}'",
+            "level='single' count='a'",
+            "level='single' from='r'",
+            "level='single' format='01'",
+            "level='single' value='1'",
+        ] {
+            let sheet = stylesheet.replace("<xsl:number/>", &format!("<xsl:number {attributes}/>"));
+            assert_eq!(
+                selected(&[(PRINCIPAL, &sheet)]).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{attributes}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_position_number_uses_sorted_and_nested_focus() {
+    let source = input("<r><n id='B'><k/></n><n id='A'><k/><k/></n></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:number value="position()"/>|<xsl:for-each select="r/n"><xsl:sort select="@id"/><xsl:value-of select="@id"/>:<xsl:number value="position()" format="01"/>[<xsl:for-each select="k"><xsl:number value="position()" format="(001) "/></xsl:for-each>]<xsl:number value="position()"/>;</xsl:for-each>|<xsl:number value="position()"/></xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        let expected = "1|A:01[(001) (002) ]1;B:02[(001) ]2;|1";
+        super::source_arithmetic::measured_controls(
+            &compiled,
+            &source,
+            expected,
+            &[WorkDomain::XPathOperation, WorkDomain::ResultNode],
+        );
+        let mut cancelled =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathOperation, 2);
+        assert!(
+            execute(&compiled, &source, "number-cancel", &mut cancelled)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        assert_eq!(
+            execute(
+                &compiled,
+                &source,
+                "number-reuse",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn selected_position_number_static_format_boundary_and_exclusions() {
+    let seed = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:number value="position()"/></xsl:template></xsl:stylesheet>"#;
+    let prefix = ".".repeat(63);
+    let sheet = seed.replace(
+        r#"value="position()""#,
+        &format!(r#"value="position()" format="{prefix}1""#),
+    );
+    let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+    assert_eq!(
+        execute(
+            &compiled,
+            &input("<r/>"),
+            "format-edge",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        format!("{prefix}1")
+    );
+
+    let overlong = format!("value='position()' format='{prefix}(1'");
+    for attributes in [
+        "value='last()'",
+        "value='position() + 1'",
+        "value='position()' level='single'",
+        "value='position()' from='r'",
+        "value='position()' count='k'",
+        "value='position()' grouping-size='3' grouping-separator=','",
+        "value='position()' lang='en'",
+        "value='position()' format=''",
+        "value='position()' format='(0)'",
+        "value='position()' format='1.1'",
+        "value='position()' format='i'",
+        "value='position()' format='１'",
+        "value='position()' format='«1»'",
+        "value='position()' format='{$fmt}'",
+        "value='position()' format='{{1}}'",
+        overlong.as_str(),
+    ] {
+        let guarded = seed.replace(r#"value="position()""#, attributes);
+        let err = selected(&[(PRINCIPAL, &guarded)]).unwrap_err();
+        assert_eq!(err.category, FailureCategory::Unsupported, "{attributes}");
+        assert_eq!(err.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn selected_positive_literal_number_formats_and_message() {
+    let source = input("<r/>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:message><xsl:number value="0002" format="[01]"/></xsl:message><xsl:number value="1"/>|<xsl:number value="000000000000007" format="(001) "/>|<xsl:number value="10000000000"/>|<xsl:number value="999999999999999" format="[01]"/></xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        let mut control = InvocationControl::unbounded();
+        assert_eq!(
+            execute(&compiled, &source, "literal-format", &mut control).unwrap(),
+            "1|(007) |10000000000|[999999999999999]"
+        );
+        assert_eq!(control.messages(), ["[02]"]);
+    }
+}
+
+#[test]
+fn selected_positive_literal_number_result_limits_and_reuse() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:number value="10000000000" format="[01]"/></xsl:template></xsl:stylesheet>"#;
+    let compiled = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    let source = input("<r/>");
+    let expected = "[10000000000]";
+    for limit in [0, 12, 13] {
+        let mut limits = WorkLimits::unbounded();
+        limits.result_text_bytes = limit;
+        let mut control = InvocationControl::new(CancellationToken::new(), limits);
+        let result = execute(&compiled, &source, "literal-limit", &mut control);
+        if limit == 13 {
+            assert_eq!(result.unwrap(), expected);
+            assert_eq!(control.consumed(WorkDomain::ResultTextByte), limit);
+        } else {
+            assert!(result.unwrap_err().contains("FXCT0002"));
+        }
+    }
+    let mut cancelled =
+        InvocationControl::unbounded().cancelling_on_charge(WorkDomain::ResultTextByte, 0);
+    assert!(
+        execute(&compiled, &source, "literal-cancel", &mut cancelled)
+            .unwrap_err()
+            .contains("FXCT0001")
+    );
+    assert_eq!(
+        execute(
+            &compiled,
+            &source,
+            "literal-reuse",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn selected_positive_literal_number_refuses_adjacent_shapes() {
+    for attributes in [
+        "value='0'",
+        "value='000000000000000'",
+        "value='0000000000000001'",
+        "value='1000000000000000'",
+        "value='+1'",
+        "value='-1'",
+        "value='&apos;1&apos;'",
+        "value='1.0'",
+        "value='1e1'",
+        "value='１'",
+        "value='1 + 1'",
+        "value='1' level='single'",
+        "value='1' grouping-size='3' grouping-separator=','",
+        "value='1' format='i'",
+        "value='1' format='1.1'",
+        "value='1' format='{$fmt}'",
+    ] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><xsl:number {attributes}/></xsl:template></xsl:stylesheet>"#
+        );
+        let error = selected(&[(PRINCIPAL, &sheet)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported, "{attributes}");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}

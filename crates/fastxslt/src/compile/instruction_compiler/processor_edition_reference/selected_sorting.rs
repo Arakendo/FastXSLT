@@ -72,6 +72,8 @@ pub(super) fn compile(
                     || (is_xslt_element(document, parent, "for-each")
                         && select.len() <= 4096
                         && super::xpath_string_literal(select).is_some())
+                    || (is_xslt_element(document, parent, "apply-templates")
+                        && named_child_sort_path(select))
                     || attribute_substring(select)
                     || (select.len() <= 4096 && is_ascii_ncname(select))
                     || (select.len() <= 4096
@@ -123,20 +125,41 @@ pub(super) fn compile_apply(
     {
         return Ok(None);
     }
-    if children.len() != 1 {
-        return Err(refusal(document, element));
-    }
-    let sort = children[0];
-    let key = optional_attribute(document, sort, None, "select").unwrap_or(".");
-    let kind = optional_attribute(document, sort, None, "data-type");
-    let admitted = if key == "." {
-        matches!(kind, None | Some("text"))
-    } else {
-        key.strip_prefix('@').is_some_and(is_ascii_ncname)
-            && matches!(kind, None | Some("text" | "number"))
-    };
-    if !admitted {
-        return Err(refusal(document, sort));
+    match children.as_slice() {
+        [sort] => {
+            let key = optional_attribute(document, *sort, None, "select").unwrap_or(".");
+            let kind = optional_attribute(document, *sort, None, "data-type");
+            let admitted = if key == "." {
+                matches!(kind, None | Some("text"))
+            } else {
+                key.strip_prefix('@').is_some_and(is_ascii_ncname)
+                    && matches!(kind, None | Some("text" | "number"))
+            };
+            if !admitted {
+                return Err(refusal(document, *sort));
+            }
+        }
+        [first, second]
+            if children.iter().all(|&child| {
+                is_xslt_element(document, child, "sort")
+                    && matches!(
+                        optional_attribute(document, child, None, "data-type"),
+                        None | Some("text")
+                    )
+            }) =>
+        {
+            let primary = optional_attribute(document, *first, None, "select").unwrap_or(".");
+            let secondary = optional_attribute(document, *second, None, "select").unwrap_or(".");
+            let child_paths = named_child_sort_path(primary) && named_child_sort_path(secondary);
+            let attribute_then_child = primary.len() <= 4096
+                && primary.strip_prefix('@').is_some_and(is_ascii_ncname)
+                && secondary.len() <= 4096
+                && is_ascii_ncname(secondary);
+            if !(child_paths || attribute_then_child) {
+                return Err(refusal(document, element));
+            }
+        }
+        _ => return Err(refusal(document, element)),
     }
     super::template_invocation_compiler::compile_apply_templates_with_sorts(
         document,
@@ -144,6 +167,10 @@ pub(super) fn compile_apply(
         &mut compile,
     )
     .map(Some)
+}
+
+fn named_child_sort_path(select: &str) -> bool {
+    select.len() <= 4096 && select.split('/').count() <= 3 && select.split('/').all(is_ascii_ncname)
 }
 
 fn attribute_substring(select: &str) -> bool {

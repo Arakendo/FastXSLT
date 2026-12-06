@@ -586,6 +586,11 @@ pub(super) fn child_attribute_name(expression: &str) -> bool {
 pub(super) fn source_count(expression: &str) -> bool {
     expression == "count(ancestor-or-self::node())"
         || named_child_count(expression)
+        || expression.len() <= 4096
+            && expression
+                .strip_prefix("count(")
+                .and_then(|arg| arg.strip_suffix(')'))
+                .is_some_and(|path| path.is_ascii() && super::rooted_named_child_path(path))
         || following_sibling_text_count(expression)
         || following_text_count(expression)
         || qualified_preceding_text_count(expression)
@@ -981,7 +986,15 @@ pub(super) fn child_selection_value(expression: &str) -> bool {
         || child_descendant_string_comparison(expression)
         || child_negated_descendant_or_attribute(expression)
         || root_descendant_indexed_value(expression)
-        || (expression.len() <= 4096 && expression.strip_prefix("//").is_some_and(is_ascii_ncname))
+        || (expression.len() <= 4096
+            && expression.strip_prefix("//").is_some_and(|path| {
+                path.split_once('/').map_or_else(
+                    || is_ascii_ncname(path),
+                    |(parent, child)| {
+                        is_ascii_ncname(parent) && (is_ascii_ncname(child) || child == "text()")
+                    },
+                )
+            }))
         || descendant_child_presence(expression)
         || child_following_numeric_comparison(expression)
         || child_sibling_descendant_equality(expression)
@@ -1052,6 +1065,14 @@ pub(super) fn named_child_position(expression: &str) -> bool {
 
 // Shared lexical eligibility for selection; no predicate evaluation lives here.
 pub(super) fn child_attribute_equality(expression: &str) -> bool {
+    child_attribute_literal_test(expression, false)
+}
+
+pub(super) fn dispatch_child_attribute_equality(expression: &str) -> bool {
+    child_attribute_literal_test(expression, true)
+}
+
+fn child_attribute_literal_test(expression: &str, allow_wildcard: bool) -> bool {
     let Some((name, predicate)) = expression
         .strip_suffix(']')
         .and_then(|s| s.split_once("[@"))
@@ -1061,7 +1082,7 @@ pub(super) fn child_attribute_equality(expression: &str) -> bool {
     let Some((attribute, literal)) = predicate.split_once('=') else {
         return false;
     };
-    is_ascii_ncname(name)
+    (is_ascii_ncname(name) || allow_wildcard && name == "*" && expression.len() <= 4096)
         && is_ascii_ncname(attribute)
         && xpath_string_literal(literal).is_some()
         && literal.len() >= 2

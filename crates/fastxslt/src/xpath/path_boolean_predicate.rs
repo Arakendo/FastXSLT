@@ -790,7 +790,7 @@ fn following_sibling_element_number_compare(
     operator: NumberComparison,
     control: &mut InvocationControl,
 ) -> Result<bool, ControlFailure> {
-    for sibling in following_siblings(document, node) {
+    for &sibling in following_siblings(document, node, control)? {
         control.charge(WorkDomain::XPathNodeVisit, 1)?;
         if document.kind(sibling) == NodeKind::Element
             && crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(
@@ -1069,7 +1069,9 @@ fn child_path_string_equals(
     for left in left {
         for right in right.iter().copied() {
             control.charge(WorkDomain::XPathOperation, 1)?;
-            if document.string_value(left) == document.string_value(right) {
+            if document.string_value_controlled(left, control)?
+                == document.string_value_controlled(right, control)?
+            {
                 return Ok(true);
             }
         }
@@ -1170,7 +1172,7 @@ fn sibling_descendant_string_equals(
     control: &mut InvocationControl,
 ) -> Result<bool, ControlFailure> {
     let descendants = descendant_nodes(document, node, control)?;
-    for sibling in following_siblings(document, node) {
+    for &sibling in following_siblings(document, node, control)? {
         control.charge(WorkDomain::XPathNodeVisit, 1)?;
         if document.kind(sibling) != NodeKind::Element {
             continue;

@@ -388,3 +388,303 @@ fn selected_b31_c02_dependency_name_provenance() {
         assert_eq!(error.location.unwrap().resource, dependency);
     }
 }
+
+#[test]
+fn selected_childless_global_defaults_and_supplied_parameter() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::runtime_context::InvocationParameter;
+    use crate::runtime::golden_runtime_experiment::{
+        MultipleMatchPolicy, execute_program_with_parameters, serialize_xml,
+    };
+    use crate::xdm::atomic_value_experiment::AtomicValue;
+    use std::collections::BTreeMap;
+
+    let source = Document::from_parsed(
+        parse_document("urn:globals", b"<r/>", super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    let defaults = BTreeMap::new();
+    let supplied = BTreeMap::from([
+        (
+            "p".to_owned(),
+            InvocationParameter {
+                value: AtomicValue::string("host").into(),
+                tunnel: false,
+            },
+        ),
+        (
+            "v".to_owned(),
+            InvocationParameter {
+                value: AtomicValue::string("ignored").into(),
+                tunnel: false,
+            },
+        ),
+    ]);
+    for version in ["1.0", "2.0", "3.0"] {
+        for select in ["", r#"select="''""#] {
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:param name="p" {select}/><xsl:variable name="v" {select}/><xsl:template match="/"><out p="{{concat('',$p)}}" v="{{concat('',$v)}}">ok</out></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+            let run = |parameters: &BTreeMap<String, InvocationParameter>,
+                       control: &mut InvocationControl| {
+                let result = execute_program_with_parameters(
+                    &compiled,
+                    &source,
+                    parameters,
+                    MultipleMatchPolicy::UseLast,
+                    "empty-binding",
+                    control,
+                )?;
+                serialize_xml(&result, &compiled.output, "empty-binding", 1024, control)
+            };
+            let expected = r#"<out p="" v="">ok</out>"#;
+            let mut measured = InvocationControl::unbounded();
+            assert_eq!(run(&defaults, &mut measured).unwrap(), expected);
+            let used = measured.consumed(WorkDomain::ResultNode);
+            assert!(used > 0);
+            let limited = |max| {
+                InvocationControl::new(
+                    CancellationToken::new(),
+                    WorkLimits {
+                        result_nodes: max,
+                        ..WorkLimits::unbounded()
+                    },
+                )
+            };
+            assert_eq!(run(&defaults, &mut limited(used)).unwrap(), expected);
+            assert_eq!(
+                run(&defaults, &mut limited(used - 1)).unwrap_err().code,
+                "FXCT0002"
+            );
+            assert_eq!(
+                run(
+                    &supplied,
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::ResultNode, 1)
+                )
+                .unwrap_err()
+                .code,
+                "FXCT0001"
+            );
+            assert_eq!(
+                run(&supplied, &mut InvocationControl::unbounded()).unwrap(),
+                r#"<out p="host" v="">ok</out>"#
+            );
+            assert_eq!(
+                run(&defaults, &mut InvocationControl::unbounded()).unwrap(),
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_childless_global_graph_and_exclusions() {
+    let source = Document::from_parsed(
+        parse_document("urn:globals", b"<r/>", super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    let child_id = "https://example.invalid/globals.xsl";
+    for relation in ["include", "import"] {
+        let principal = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:{relation} href="globals.xsl"/><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:template match="/"><out present="{{concat('',$p)}}">ok</out></xsl:template></xsl:stylesheet>"#
+        );
+        for kind in ["param", "variable"] {
+            let module = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="2.0"><xsl:{kind} name="p"/></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &principal), (child_id, &module)]).unwrap();
+            assert_eq!(
+                execute_compiled_stylesheet_for_test(&compiled, &source, "from-module").unwrap(),
+                r#"<out present="">ok</out>"#
+            );
+            for rejected in [
+                format!(r#"<xsl:{kind} name="q:p" xmlns:q="urn:q"/>"#),
+                format!(r#"<xsl:{kind} name="p" as="item()"/>"#),
+                format!(r#"<xsl:{kind} name="p">text</xsl:{kind}>"#),
+                format!(r#"<xsl:{kind} name="p"><xsl:text>value</xsl:text></xsl:{kind}>"#),
+                format!(r#"<xsl:{kind} name="p" select="r/node()"/>"#),
+            ] {
+                let guarded = module.replace(&format!(r#"<xsl:{kind} name="p"/>"#), &rejected);
+                let neutral = principal.replace("{concat('',$p)}", "static");
+                let err = selected(&[(PRINCIPAL, &neutral), (child_id, &guarded)]).unwrap_err();
+                assert_eq!(err.category, FailureCategory::Unsupported, "{rejected}");
+                assert_eq!(err.location.unwrap().resource, child_id);
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_bare_variable_avt_preserves_empty_attributes_and_edition() {
+    let source = Document::from_parsed(
+        parse_document("urn:avt-source", b"<r/>", super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for select in ["", r#"select="''""#] {
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:param name="p" {select}/><xsl:template match="/"><out p="{{$p}}">ok</out></xsl:template></xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+            assert_eq!(
+                execute_compiled_stylesheet_for_test(&compiled, &source, "present").unwrap(),
+                r#"<out p="">ok</out>"#
+            );
+        }
+    }
+
+    // Three punctuation bytes accompany the variable name inside the AVT.
+    for size in [4096usize, 4097] {
+        let binding = "v".repeat(size - 3);
+        let sheet = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:param name="{binding}" select="'edge'"/><xsl:template match="/"><out p="{{${binding}}}">ok</out></xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &sheet)]);
+        if size == 4096 {
+            assert_eq!(
+                execute_compiled_stylesheet_for_test(&compiled.unwrap(), &source, "edge").unwrap(),
+                r#"<out p="edge">ok</out>"#
+            );
+        } else {
+            let err = compiled.unwrap_err();
+            assert_eq!(err.code, "FXAR0031");
+            assert!(sheet[err.location.unwrap().span].starts_with("<out "));
+        }
+    }
+}
+
+#[test]
+fn selected_bare_variable_avt_scopes_and_neighbouring_refusals() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for (declarations, avt) in [
+            ("", "{$missing}"),
+            ("", "{$later}"),
+            (
+                r#"<xsl:if test="true()"><xsl:variable name="branch" select="'local'"/></xsl:if>"#,
+                "{$branch}",
+            ),
+            ("", "{$q:p}"),
+            ("", "{$}"),
+            ("", "{$p"),
+            ("", "a{$p}"),
+            ("", "{$p}b"),
+            ("", "{$p}{$p}"),
+            ("", "{$p + 1}"),
+        ] {
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:q="urn:other" version="{version}"><xsl:param name="p" select="'global'"/><xsl:template match="/">{declarations}<out p="{avt}"/><xsl:variable name="later" select="'local'"/></xsl:template></xsl:stylesheet>"#
+            );
+            let err = selected(&[(PRINCIPAL, &sheet)]).unwrap_err();
+            assert_eq!(err.code, "FXAR0031", "{avt}");
+            assert_eq!(err.category, FailureCategory::Unsupported);
+            let location = err.location.unwrap();
+            assert_eq!(location.resource, PRINCIPAL);
+            assert!(sheet[location.span].starts_with("<out "), "{avt}");
+        }
+    }
+}
+
+#[test]
+fn variable_backed_attribute_retention_uses_result_text_budget() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::{
+        MultipleMatchPolicy, ResultNode, execute_program_with_parameters,
+        runtime_context::InvocationParameter,
+    };
+    use crate::xdm::atomic_value_experiment::AtomicValue;
+    use std::collections::BTreeMap;
+
+    let source = Document::from_parsed(
+        parse_document("urn:attribute-source", b"<r/>", super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    for (is_selected, avt, prefix, suffix) in [
+        (false, "{$p}", "", ""),
+        (true, "{$p}", "", ""),
+        (false, "{concat('',$p)}", "", ""),
+        (true, "{concat('',$p)}", "", ""),
+        (true, "{concat('λ',$p)}", "λ", ""),
+        (false, "pre{concat('λ',$p)}終", "preλ", "終"),
+    ] {
+        for (local_binding, shadow_value) in [
+            ("", None),
+            ("<xsl:variable name='p' select=\"'L'\"/>", Some("L")),
+        ] {
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:param name="p" select="''"/><xsl:template match="/">{local_binding}<out a="{avt}"/></xsl:template></xsl:stylesheet>"#
+            );
+            let program = if is_selected {
+                selected(&[(PRINCIPAL, &sheet)]).unwrap()
+            } else {
+                let document = Document::from_parsed(
+                    parse_document(PRINCIPAL, sheet.as_bytes(), super::super::XML_LIMITS).unwrap(),
+                )
+                .unwrap();
+                crate::compile::golden_stylesheet_experiment::compile_stylesheet(&document).unwrap()
+            };
+            let run = |host: &str, control: &mut InvocationControl| {
+                let parameters = BTreeMap::from([(
+                    "p".to_owned(),
+                    InvocationParameter {
+                        value: AtomicValue::string(host).into(),
+                        tunnel: false,
+                    },
+                )]);
+                let tree = execute_program_with_parameters(
+                    &program,
+                    &source,
+                    &parameters,
+                    MultipleMatchPolicy::UseLast,
+                    "attribute-retention",
+                    control,
+                )?;
+                let [
+                    ResultNode::Element {
+                        attributes,
+                        children,
+                        ..
+                    },
+                ] = tree.children.as_slice()
+                else {
+                    panic!("expected a single result element");
+                };
+                let [attribute] = attributes.as_slice() else {
+                    panic!("expected one attribute, even for the empty string");
+                };
+                assert_eq!(attribute.name.local, "a");
+                assert!(children.is_empty());
+                Ok::<_, ExecutionFailure>(attribute.value.clone())
+            };
+            let limited = |cap| {
+                InvocationControl::new(
+                    CancellationToken::new(),
+                    WorkLimits {
+                        result_text_bytes: cap,
+                        ..WorkLimits::unbounded()
+                    },
+                )
+            };
+            for host in ["é中😀", "", "β"] {
+                let expected = format!("{prefix}{}{suffix}", shadow_value.unwrap_or(host));
+                if !expected.is_empty() {
+                    for cap in [0, expected.len() - 1] {
+                        let err = run(host, &mut limited(cap)).unwrap_err();
+                        assert_eq!(err.code, "FXCT0002", "{avt} limit={cap}");
+                        assert_eq!(err.work_domain, Some(WorkDomain::ResultTextByte));
+                        assert_eq!(err.request_id.as_deref(), Some("attribute-retention"));
+                    }
+                    let mut cancelled = InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::ResultTextByte, 0);
+                    let err = run(host, &mut cancelled).unwrap_err();
+                    assert_eq!(err.code, "FXCT0001");
+                    assert_eq!(err.work_domain, Some(WorkDomain::ResultTextByte));
+                }
+                let mut exact = limited(expected.len());
+                assert_eq!(run(host, &mut exact).unwrap(), expected, "{avt}");
+                assert_eq!(exact.consumed(WorkDomain::ResultTextByte), expected.len());
+            }
+        }
+    }
+}

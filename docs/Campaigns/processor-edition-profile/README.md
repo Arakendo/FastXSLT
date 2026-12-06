@@ -1,13 +1,21 @@
 # Processor-edition profile campaign
 
-Status: **R0 complete9/9; B28 accepted; B29 accepted; B30 accepted; B31 accepted30/30; consolidation C4 complete; B32 active3/30; C01 closed; B29 C01 closed; selected1348; ordinary2504**.
+Status: **R0 promoted (9/9). B32 accepted (30/30). B33 active (16/30). Selected 1,493/3,173; ordinary 2,504/3,173. B32 C01–C05 closed.**
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
 accepted shared semantics, with full OASIS replay and separate ordinary-baseline
 accounting. No public selector, default change or conformance claim is authorized.
 
+The [B32 C02 repair and replay](evidence/b32-c02-computed-attribute-copy-content.md) close the resource-control stop.
+
 ## Current work
+
+[B33 C02](evidence/b33-c02-variable-attribute-result-budget.md) records the repaired result-text budget bypass. Both corpus reports were byte-identical after the fix.
+
+B33 gained 53 exact cases through S16. Lotus copy45 now reaches its temporary variable constructor. Matching a single CDATA target by expanded name gained eight Lotus cases. Explicit XML standalone declarations gained Lotus output66 and output67. Positive integer literals in xsl:number gained four, including Lotus message14. The [C04 child-axis allocation repair](evidence/b33-c04-child-axis-allocation.md) closed with byte-identical reports. Rooted child counts then gained the three remaining S11 numbering witnesses. Position numbering gained Lotus numbering09 and Microsoft Number 84698. Microsoft Output 84016 and 84017 now pass the archived text comparisons. Lotus dflt02 now passes following-sibling dispatch. Lotus attribvaltemplate09 now passes. [C03](evidence/b33-c03-following-sibling-candidate-allocation.md) closed with identical corpus reports and an 8-byte allocation peak on the wide rejection witness. Childless global defaults gained Microsoft Variables 78110 and 78350. Single-level numbering gained one and XML output version 1.0 gained six. The [C01 serializer repair](evidence/b33-c01-cdata-serialization.md) is closed. All ten Lotus CDATA witnesses passed the S4 replay. The agent may
+continue after a clean thirty-slice review under standing maintainer authorization.
+Bounded repairs proceed under standing approval. Unresolved choices return to the maintainer. See the [review rule](breadth-workflow.md#review-report). See the [live B33 register](breadth-workflow.md#live-b33-register-2026-12-05).
 
 **Current checkpoint:** B31 committed as e9e2d2fe; C1-C4 and the sequencing decision
 committed as70c50fa6. C1 Boolean
@@ -17,11 +25,7 @@ production lines. [C3](evidence/compiler-consolidation-c3-2026-12-02.md) removes
 duplicate literal recognizers (net -22 production lines); both reports remain
 byte-identical. [C4](evidence/compiler-consolidation-c4-2026-12-02.md) removes one
 more equivalent path-predicate recognizer (net -12 lines), with unchanged reports
-and all gates/WASM passing. Broader recognition debt remains. Maintainer ended standalone consolidation as a
-prerequisite and authorized B32. [S1-S3](evidence/b32-progress-2026-12-02.md) are complete
-at3/30: selected1348 (+1, axes129), ordinary2504 unchanged. All gates/WASM pass. Resume unchanged-case breadth; consolidate
-when a concrete feature would otherwise duplicate semantics. See the
-[sequencing decision and live register](breadth-workflow.md#maintainer-sequencing-decision---2026-12-02).
+and all gates/WASM passing. Broader recognition debt remains. B32 gained 93 selected exact cases. All 30 ordinary reports were byte-identical to batch entry. The five correctness and resource-control stops are closed. See the [B32 completion review](evidence/b32-completion-review-2026-12-05.md) for per-slice movement, verification and the accepted disposition.
 
 - **B31 complete30/30:** selected1290→1347 (+57), ordinary2504 unchanged; all slice gates/WASM pass.
   [Progress](evidence/b31-progress-2026-11-18.md),
@@ -65,7 +69,7 @@ when a concrete feature would otherwise duplicate semantics. See the
   B25 started under the same interval; R0 unchanged. B23/B24 and B25 through S17
   were committed as `58d695ba`.
 
-- **B23 complete10/10; accepted2026-11-04:** selected953 (+18), ordinary2504
+- **B23 complete10/10; accepted2026-11-04:** selected953 (+30), ordinary2504
   byte-identical. [Completion review](evidence/b23-completion-review-2026-11-03.md).
   C01 approved repair closed; all gates/WASM pass. No open blocker.
   [Progress](evidence/b23-progress-2026-11-03.md),
