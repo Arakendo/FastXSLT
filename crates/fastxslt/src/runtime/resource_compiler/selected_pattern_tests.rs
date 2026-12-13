@@ -370,7 +370,7 @@ fn selected_b17_child_kind_iteration() {
                     "//comment()[1]",
                     "r/node()",
                     "@*[1]",
-                    "namespace::*",
+                    "namespace::*[1]",
                     "$t",
                 ] {
                     let refused =

@@ -249,8 +249,8 @@ pub(in crate::runtime) fn completed_operand(
     ))
 }
 
-fn atomic(request_id: &str, value: &AtomicValue) -> Result<Operand, ExecutionFailure> {
-    Ok(match value.atomic_type() {
+pub(super) fn boolean_or_number(value: &AtomicValue) -> Option<Operand> {
+    Some(match value.atomic_type() {
         BuiltinAtomicType::Boolean => Operand::Boolean(matches!(value.lexical(), "true" | "1")),
         BuiltinAtomicType::Integer
         | BuiltinAtomicType::Decimal
@@ -260,6 +260,15 @@ fn atomic(request_id: &str, value: &AtomicValue) -> Result<Operand, ExecutionFai
             "-INF" | "-Infinity" => f64::NEG_INFINITY,
             text => text.parse().unwrap_or(f64::NAN),
         }),
+        _ => return None,
+    })
+}
+
+fn atomic(request_id: &str, value: &AtomicValue) -> Result<Operand, ExecutionFailure> {
+    if let Some(operand) = boolean_or_number(value) {
+        return Ok(operand);
+    }
+    Ok(match value.atomic_type() {
         BuiltinAtomicType::String | BuiltinAtomicType::UntypedAtomic => {
             Operand::String(value.lexical().to_owned())
         }

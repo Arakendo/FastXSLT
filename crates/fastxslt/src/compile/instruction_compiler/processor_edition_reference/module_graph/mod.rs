@@ -33,7 +33,8 @@ pub(crate) fn compile_selected_legacy_mixed_module(
         .chain(&included.global_bindings)
         .map(|binding| binding.name.clone())
         .collect();
-    let principal = lower_module_with_globals(document, Edition::Legacy, control, edges, &globals)?;
+    let principal =
+        lower_module_with_globals(document, Edition::Legacy, control, edges, &globals, false)?;
     Ok(
         compiler::stylesheet_module_compiler::merge_imported_and_included_programs(
             document, root, edges[0], edges[1], principal, imported, included,
@@ -68,7 +69,14 @@ pub(crate) fn compile_selected_legacy_import_module(
         .flat_map(|program| &program.global_bindings)
         .map(|binding| binding.name.clone())
         .collect();
-    let principal = lower_module_with_globals(document, Edition::Legacy, control, edges, &globals)?;
+    let principal = lower_module_with_globals(
+        document,
+        Edition::Legacy,
+        control,
+        edges,
+        &globals,
+        complete_graph && imports.is_empty(),
+    )?;
     let mut program = match imports.len() {
         0 => principal,
         1 => compiler::stylesheet_module_compiler::assemble_single_imported_program(
@@ -115,7 +123,7 @@ pub(crate) fn compile_selected_legacy_include_module(
         .map(|binding| binding.name.clone())
         .collect();
     let mut program =
-        lower_module_with_globals(document, Edition::Legacy, control, &edges, &globals)?;
+        lower_module_with_globals(document, Edition::Legacy, control, &edges, &globals, false)?;
     for (included, edge) in includes.into_iter().zip(edges) {
         compiler::stylesheet_module_compiler::merge_included_program(
             &mut program,
@@ -169,9 +177,16 @@ pub(crate) fn compile_selected_legacy_resolved_pair(
     }
     globals.sort();
     globals.dedup();
-    let mut program =
-        lower_module_with_globals(principal, Edition::Legacy, control, &[edge], &globals)?;
-    let dependency = lower_module_with_globals(included, Edition::Legacy, control, &[], &globals)?;
+    let mut program = lower_module_with_globals(
+        principal,
+        Edition::Legacy,
+        control,
+        &[edge],
+        &globals,
+        false,
+    )?;
+    let dependency =
+        lower_module_with_globals(included, Edition::Legacy, control, &[], &globals, false)?;
     if is_include {
         compiler::stylesheet_module_compiler::merge_included_program(
             &mut program,

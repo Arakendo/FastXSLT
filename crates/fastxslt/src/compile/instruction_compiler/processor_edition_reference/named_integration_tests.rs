@@ -235,7 +235,7 @@ fn selected_numbering_does_not_bypass_static_scope_or_admit_other_options() {
         for attribute in [
             "value='0'",
             "level='any'",
-            "count='item'",
+            "count='item/subitem'",
             "from='doc'",
             "lang='en'",
             "letter-value='alphabetic'",

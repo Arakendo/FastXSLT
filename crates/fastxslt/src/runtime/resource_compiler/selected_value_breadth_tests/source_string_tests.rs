@@ -922,3 +922,74 @@ mod current_values;
 
 #[path = "source_string_tests/context_conversion_tests.rs"]
 mod context_conversions;
+
+#[test]
+fn translated_child_uses_bound_mapping_operands() {
+    let compile = |expr: &str| {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/><xsl:template match="r">
+        <xsl:variable name="x" select="'a雪'"/><xsl:variable name="y" select="'ab'"/>
+        <xsl:value-of select="{expr}"/></xsl:template></xsl:stylesheet>"#
+        );
+        selected(&[(PRINCIPAL, &xml)])
+    };
+    let doc = Document::from_parsed(
+        parse_document(
+            "urn:map",
+            "<r><a>ab雪z</a><a>ignore</a></r>".as_bytes(),
+            super::super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for (expr, expected) in [
+        ("translate(a,concat($x,$y),'123')", "12z"),
+        ("translate(a,'ab雪z',concat($x, $y))", "a雪ab"),
+    ] {
+        let program = compile(expr).unwrap();
+        let run = |ctl: &mut InvocationControl| execute(&program, &doc, "mapping", ctl);
+        let mut measured = InvocationControl::unbounded();
+        assert_eq!(run(&mut measured).unwrap(), expected);
+        let visits = measured.consumed(WorkDomain::XPathNodeVisit);
+        assert!(visits > 0);
+        assert!(
+            run(&mut InvocationControl::unbounded()
+                .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0))
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        for n in [visits - 1, visits] {
+            let mut limits = WorkLimits::unbounded();
+            limits.xpath_node_visits = n;
+            let result = run(&mut InvocationControl::new(
+                CancellationToken::new(),
+                limits,
+            ));
+            if n == visits {
+                assert_eq!(result.unwrap(), expected);
+            } else {
+                assert!(result.unwrap_err().contains("FXCT0002"));
+            }
+        }
+    }
+    for invalid in [
+        "translate(a,concat($missing,$y),'X')",
+        "translate(a,'X',concat($x,$missing))",
+    ] {
+        let err = compile(invalid).unwrap_err();
+        assert_eq!(err.code, "XPST0008");
+        assert_eq!(err.location.unwrap().resource, PRINCIPAL);
+    }
+    for excluded in [
+        "translate(a/b,concat($x,$y),'X')",
+        "translate(a,concat($x,$y),concat($y,$x))",
+        "translate(a,'X',concat($x,$y,$x))",
+        "translate(a,'X',concat($x,'y'))",
+    ] {
+        assert_eq!(
+            compile(excluded).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

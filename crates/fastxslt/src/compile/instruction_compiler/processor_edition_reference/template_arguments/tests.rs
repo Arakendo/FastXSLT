@@ -8,7 +8,14 @@ const RECURSIVE: &str = r#"<xsl:template match="/doc/*"><xsl:call-template name=
 #[test]
 fn selected_child_path_terminal_wildcard_preserves_dispatch_and_charges() {
     let body = r#"<xsl:template match="/"><xsl:apply-templates select="doc/*"/></xsl:template><xsl:template match="*"><xsl:value-of select="name()"/><xsl:text>;</xsl:text></xsl:template>"#;
-    for xml in ["<doc/>", "<doc>text<a/><!--comment--><b/><a/></doc>"] {
+    let attribute_body = body
+        .replace("doc/*", "doc/@*")
+        .replace("match=\"*\"", "match=\"@*\"");
+    for (body, xml) in [
+        (body, "<doc/>"),
+        (body, "<doc>text<a/><!--comment--><b/><a/></doc>"),
+        (attribute_body.as_str(), "<doc a='1' b='2'><child/></doc>"),
+    ] {
         let source = document("source", xml.as_bytes());
         let reference = compiler::compile_stylesheet(&sheet("1.0", body)).unwrap();
         let mut baseline = InvocationControl::unbounded();
@@ -30,7 +37,7 @@ fn selected_child_path_terminal_wildcard_preserves_dispatch_and_charges() {
             }
         }
     }
-    for path in ["doc//*[1]", "doc/*/a", "doc/*[1]", "/doc/*", "doc/@*"] {
+    for path in ["doc//*[1]", "doc/*/a", "doc/*[1]", "/doc/*", "doc/@*[1]"] {
         let style = sheet(
             "1.0",
             &format!(

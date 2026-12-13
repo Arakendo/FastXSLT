@@ -1,5 +1,8 @@
 //! Private `XPath` 1.0 value-conversion compatibility operations.
 
+#[path = "xslt10_compatibility/position_equality.rs"]
+mod position_equality;
+
 #[path = "xslt10_compatibility/numeric_pairs.rs"]
 mod numeric_pairs;
 pub(super) use numeric_pairs::compare as variable_numeric_pair_relation;
@@ -602,44 +605,14 @@ pub(super) fn append_variable_position_path(
     let (source, context) = required_source_context(inputs, context)?;
     let selected = evaluate_location_path_controlled(source, context, path, control)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    if !explicit_position_comparison {
-        let node = bare_variable_predicate_node(
-            inputs,
-            variable,
-            variables,
-            &selected,
-            path.single_step_predicate_axis_is_reverse(),
-            control,
-        )?;
-        let Some(node) = node else {
-            return Ok(());
-        };
-        let value = source
-            .string_value_controlled(node, control)
-            .map_err(|failure| control_failure(failure, inputs.request_id))?;
-        return append_text(result, &value, inputs.request_id, control);
-    }
-    let position = variable_string_value(inputs, variable, variables, control)?;
-    control
-        .charge(WorkDomain::XPathOperation, 1)
-        .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    let Some(position) =
-        crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(&position)
-    else {
-        return Ok(());
-    };
-    if !position.is_finite() || position < 1.0 || position.fract() != 0.0 {
-        return Ok(());
-    }
-    let Ok(position) = position.to_string().parse::<usize>() else {
-        return Ok(());
-    };
-    let index = position.saturating_sub(1);
-    let node = if path.single_step_predicate_axis_is_reverse() {
-        selected.iter().rev().nth(index).copied()
-    } else {
-        selected.get(index).copied()
-    };
+    let node = variable_predicate_node(
+        inputs,
+        (variable, explicit_position_comparison),
+        variables,
+        &selected,
+        path.single_step_predicate_axis_is_reverse(),
+        control,
+    )?;
     let Some(node) = node else {
         return Ok(());
     };
@@ -765,14 +738,17 @@ pub(super) fn append_grouped_position_path(
 }
 
 /// Bare predicates preserve the operand type; only numeric values denote positions.
-pub(in crate::runtime) fn bare_variable_predicate_node(
+pub(in crate::runtime) fn variable_predicate_node(
     inputs: &SequenceInputs<'_>,
-    name: &str,
+    (name, explicit): (&str, bool),
     variables: &RuntimeVariables,
     nodes: &[NodeId],
     reverse: bool,
     control: &mut InvocationControl,
 ) -> Result<Option<NodeId>, ExecutionFailure> {
+    if explicit {
+        return position_equality::first(inputs, name, variables, nodes, reverse, control);
+    }
     let predicate = grouped_variable_predicate(inputs, name, variables, control)?;
     control
         .charge(WorkDomain::XPathOperation, 1)

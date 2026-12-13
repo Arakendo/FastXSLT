@@ -2677,9 +2677,10 @@ fn step_candidates<'a>(
     if step.uses_following_sibling_axis() {
         return following_siblings(document, node, control).map(Cow::Borrowed);
     }
-    let candidates = if step.uses_attribute_axis() {
-        Ok(document.attributes(node).to_vec())
-    } else if step.uses_ancestor_axis() {
+    if step.uses_attribute_axis() {
+        return Ok(Cow::Borrowed(document.attributes(node)));
+    }
+    let candidates = if step.uses_ancestor_axis() {
         Ok(ancestor_nodes(document, node, false))
     } else if step.uses_ancestor_or_self_axis() {
         Ok(ancestor_nodes(document, node, true))
@@ -2955,11 +2956,29 @@ fn descendant_nodes(
     control: &mut InvocationControl,
 ) -> Result<Vec<NodeId>, ControlFailure> {
     let mut descendants = Vec::new();
-    let mut pending: Vec<_> = document.children(context).iter().rev().copied().collect();
-    while let Some(node) = pending.pop() {
+    // Borrow unvisited siblings. Only a branch with siblings to resume
+    // needs a stack entry, regardless of the width of either child list.
+    let mut pending = Vec::new();
+    let mut siblings = document.children(context);
+    loop {
+        let Some((&node, rest)) = siblings.split_first() else {
+            let Some(resume) = pending.pop() else {
+                break;
+            };
+            siblings = resume;
+            continue;
+        };
         control.charge(WorkDomain::XPathNodeVisit, 1)?;
-        pending.extend(document.children(node).iter().rev().copied());
         descendants.push(node);
+        let children = document.children(node);
+        if children.is_empty() {
+            siblings = rest;
+        } else {
+            if !rest.is_empty() {
+                pending.push(rest);
+            }
+            siblings = children;
+        }
     }
     Ok(descendants)
 }

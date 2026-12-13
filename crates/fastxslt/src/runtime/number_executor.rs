@@ -129,7 +129,13 @@ pub(super) fn evaluate(
                 from.as_ref(),
                 control,
             )?
-            .map(|value| apply_format(&value, format)),
+            .map(|value| {
+                if value.is_empty() {
+                    format_sequence_tokens(&[], format)
+                } else {
+                    apply_format(&value, format)
+                }
+            }),
         }
     };
     Ok(formatted)
@@ -981,7 +987,9 @@ impl AnyTraversal<'_> {
         };
         if reset {
             self.total = 0;
-        } else {
+        } else if node == self.context || self.source.kind(node) != NodeKind::Attribute {
+            // XSLT 1.0 §7.7 (E23): only self can contribute an attribute
+            // to preceding | ancestor-or-self. Keep visits and from checks.
             let matches = count_matches(
                 self.source,
                 node,

@@ -171,6 +171,18 @@ pub(super) fn compile(
     sorts: Vec<SortKey>,
     sort_nodes: &[NodeId],
 ) -> Result<Instruction, CompileFailure> {
+    compile_with_body(document, element, select, sorts, || {
+        compile_sequence_excluding(document, element, sort_nodes)
+    })
+}
+
+pub(super) fn compile_with_body(
+    document: &Document,
+    element: NodeId,
+    select: &str,
+    sorts: Vec<SortKey>,
+    compile_body: impl FnOnce() -> Result<Vec<Instruction>, CompileFailure>,
+) -> Result<Instruction, CompileFailure> {
     let location = document.location(element).clone();
     if sorts.iter().any(|sort| {
         !matches!(
@@ -202,7 +214,7 @@ pub(super) fn compile(
             &location,
         ));
     }
-    let body = compile_sequence_excluding(document, element, sort_nodes)?;
+    let body = compile_body()?;
     if !body.iter().all(admitted_body) {
         return Err(unsupported(
             "FXST1007",

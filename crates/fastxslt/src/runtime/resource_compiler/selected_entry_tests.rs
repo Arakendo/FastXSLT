@@ -810,3 +810,182 @@ fn selected_global_positive_integer_refuses_adjacent_defaults() {
         }
     }
 }
+
+fn global_alias_sheet(declarations: &str, body: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:q="urn:q"><xsl:output method="text"/>{declarations}<xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn selected_global_parameter_alias_preserves_type_scope_and_invocation_isolation() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::{
+        MultipleMatchPolicy, execute_program_with_parameters,
+        runtime_context::{
+            GlobalDocumentContext, InvocationParameter, InvocationParameterValue,
+            materialize_global_defaults,
+        },
+        serialize_xml,
+    };
+    use crate::xdm::atomic_value_experiment::{AtomicValue, BuiltinAtomicType};
+    use std::collections::BTreeMap;
+
+    let source = Document::from_parsed(
+        parse_document("urn:alias-source", b"<r/>", super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    let defaults = BTreeMap::new();
+    let supplied = [("alias", "ignored"), ("target", "host")]
+        .map(|(name, value)| {
+            (
+                name.to_owned(),
+                InvocationParameter {
+                    value: AtomicValue::string(value).into(),
+                    tunnel: false,
+                },
+            )
+        })
+        .into_iter()
+        .collect();
+    let invalid = BTreeMap::from([(
+        "target".to_owned(),
+        InvocationParameter {
+            value: InvocationParameterValue::AtomicSequence(Vec::new()),
+            tunnel: false,
+        },
+    )]);
+    let alias = r#"<xsl:variable name="alias" select="$target"/>"#;
+    let target = r#"<xsl:param name="target" select="0007"/>"#;
+    let body = r#"<xsl:variable name="target" select="'local'"/><xsl:value-of select="$alias"/>|<xsl:value-of select="$target"/>"#;
+    for declarations in [format!("{alias}{target}"), format!("{target}{alias}")] {
+        let sheet = global_alias_sheet(&declarations, body);
+        let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        let context = GlobalDocumentContext {
+            multiple_match_policy: MultipleMatchPolicy::UseLast,
+            resource_snapshot: None,
+            denied_resources: None,
+            dynamic_documents: &std::cell::RefCell::default(),
+        };
+        let materialize = |parameters| {
+            materialize_global_defaults(
+                &compiled,
+                Some(&source),
+                parameters,
+                "alias",
+                &context,
+                &mut InvocationControl::unbounded(),
+            )
+        };
+        assert_eq!(materialize(&invalid).err().unwrap().code, "XTTE0590");
+        for (params, kind, lexical) in [
+            (&defaults, BuiltinAtomicType::Integer, "7"),
+            (&supplied, BuiltinAtomicType::String, "host"),
+            (&defaults, BuiltinAtomicType::Integer, "7"),
+        ] {
+            let globals = materialize(params).unwrap();
+            assert_eq!(globals.atomics["alias"].atomic_type(), kind);
+            assert_eq!(globals.atomics["alias"].lexical(), lexical);
+            let run = |control: &mut InvocationControl| {
+                let result = execute_program_with_parameters(
+                    &compiled,
+                    &source,
+                    params,
+                    MultipleMatchPolicy::UseLast,
+                    "alias",
+                    control,
+                )?;
+                serialize_xml(&result, &compiled.output, "alias", 1024, control)
+            };
+            let expected = format!("{lexical}|local");
+            let limited = |limit| {
+                InvocationControl::new(
+                    CancellationToken::new(),
+                    WorkLimits {
+                        serialized_bytes: limit,
+                        ..WorkLimits::unbounded()
+                    },
+                )
+            };
+            assert_eq!(
+                run(&mut limited(expected.len() - 1)).unwrap_err().code,
+                "FXCT0002"
+            );
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XsltInstruction, 1);
+            assert_eq!(run(&mut cancelled).unwrap_err().code, "FXCT0001");
+            assert_eq!(run(&mut limited(expected.len())).unwrap(), expected);
+        }
+    }
+}
+
+#[test]
+fn selected_global_parameter_alias_admission_bounds() {
+    let alias =
+        |name: &str, target: &str| format!(r#"<xsl:variable name="{name}" select="${target}"/>"#);
+    let param = |name: &str| format!(r#"<xsl:param name="{name}" select="'default'"/>"#);
+    let check = |decls: &str| selected(&[(PRINCIPAL, &global_alias_sheet(decls, ""))]);
+    let longest_dest = "a".repeat(4096);
+    let longest_target = "b".repeat(4096);
+    let bounded = |name: &str, target: &str| param(target) + &alias(name, target);
+    assert!(check(&bounded(&longest_dest, &longest_target)).is_ok());
+    for declarations in [
+        bounded(&(longest_dest + "a"), "p"),
+        bounded("v", &(longest_target + "b")),
+        bounded("q:v", "p"),
+        bounded("v", "q:p"),
+        bounded("&#xe9;", "p"),
+        bounded("v", "&#xe9;"),
+        alias("v", "missing"),
+        alias("v", "v"),
+        alias("v", "w") + &alias("w", "v"),
+        param("p") + &alias("u", "p") + &alias("v", "u"),
+        param("p") + &alias("v", "p") + &alias("w", "p"),
+        format!(
+            "<xsl:variable name='w' select=\"'text'\"/>{}",
+            alias("v", "w")
+        ),
+        format!(
+            "<xsl:variable name='doc' select=\"document('other')\"/>{}",
+            alias("v", "doc")
+        ),
+        param("p") + r#"<xsl:param name="v" select="$p"/>"#,
+        param("p") + r#"<xsl:variable name="v" select="$p + 1"/>"#,
+        param("p") + r#"<xsl:variable name="v" select="$p"><xsl:text>x</xsl:text></xsl:variable>"#,
+    ] {
+        let error = check(&declarations).unwrap_err();
+        assert_eq!(
+            error.category,
+            FailureCategory::Unsupported,
+            "{declarations}"
+        );
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn selected_global_parameter_alias_refuses_graphs_including_leaf_modules() {
+    const PART: &str = "https://example.invalid/part.xsl";
+    let alias = r#"<xsl:param name="t" select="'default'"/><xsl:variable name="v" select="$t"/>"#;
+    for edge in ["include", "import"] {
+        let head = format!(r#"<xsl:{edge} href="part.xsl"/>"#);
+        let root = |decls: &str| {
+            format!(
+                r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{head}{decls}<xsl:template match="/"/></xsl:stylesheet>"#
+            )
+        };
+        let part = |decls: &str| {
+            format!(
+                r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{decls}</xsl:stylesheet>"#
+            )
+        };
+        for (main, dependency, owner) in [
+            (root(alias), part(""), PRINCIPAL),
+            (root(""), part(alias), PART),
+        ] {
+            let error = selected(&[(PRINCIPAL, &main), (PART, &dependency)]).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported);
+            assert_eq!(error.location.unwrap().resource, owner);
+        }
+    }
+}

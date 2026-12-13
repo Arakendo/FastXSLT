@@ -188,7 +188,7 @@ fn selected_wildcard_iteration_uses_element_children_and_restores_focus() {
                 expected
             );
         }
-        for select in ["r/*/a", "*/a", "@*[1]", "namespace::*", "*[1]"] {
+        for select in ["r/*/a", "*/a", "@*[1]", "namespace::*[1]", "*[1]"] {
             let error = program(version, select, false).unwrap_err();
             assert_eq!(error.category, FailureCategory::Unsupported);
             assert_eq!(error.location.unwrap().resource, PRINCIPAL);
@@ -236,4 +236,46 @@ fn selected_final_wildcard_iteration_preserves_focus_and_effective_children() {
             );
         }
     }
+}
+
+#[test]
+fn b34_iteration_filters_nested_children_by_attribute_literal() {
+    let input=Document::from_parsed(parse_document("urn:filter",
+        br#"<r><group><p><a k="v">A</a><a>X</a><a k="">E</a></p><p><a k="V">Y</a><a k="v">B</a></p></group></r>"#,super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0"] {
+        for (select, expected) in [
+            ("p/a[@k = 'v']", "1/2:A;2/2:B;|1/1"),
+            ("p/a[@k&#x9;=&#xA;&quot;v&quot;]", "1/2:A;2/2:B;|1/1"),
+            ("p/a[@k='']", "1/1:E;|1/1"),
+            ("p/a[@missing='']", "|1/1"),
+        ] {
+            let compiled = program(version, select, false).unwrap();
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input,
+                    "filter",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{select}"
+            );
+        }
+        for expr in [
+            "p/a/b[@k='v']",
+            "p/*[@k='v']",
+            "p/a[@q:k='v']",
+            "p/a[@k!='v']",
+            "p/a[@k='v'][1]",
+            "p/a[@k=$v]",
+        ] {
+            assert_eq!(
+                program(version, expr, false).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expr}"
+            );
+        }
+    }
+    assert_iteration_controls("p/a[@k = 'v']");
 }

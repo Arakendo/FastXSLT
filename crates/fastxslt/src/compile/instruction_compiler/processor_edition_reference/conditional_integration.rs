@@ -40,6 +40,10 @@ pub(super) fn compile(
             && (expression
                 .strip_prefix("following-sibling::")
                 .is_some_and(super::super::is_ascii_ncname)
+                || expression
+                    .strip_suffix("[not(.='')]")
+                    .or_else(|| expression.strip_suffix(r#"[not(.="")]"#))
+                    .is_some_and(super::super::is_ascii_ncname)
                 || descendant_child_path_equality(expression))
         {
             return super::boolean_expression_compiler::compile(

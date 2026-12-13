@@ -346,7 +346,7 @@ fn selected_b18_parent_dispatch() {
             if selection == "parent::*" && context == "r/e" {
                 for excluded in [
                     "parent::*[1][1]",
-                    "parent::node()",
+                    "parent::node()[1]",
                     "parent::p:r",
                     "parent::r/e",
                     "../child",
@@ -526,7 +526,7 @@ fn selected_b18_ancestor_dispatch() {
                 for excluded in [
                     "ancestor::*[1][1]",
                     "ancestor-or-self::*[1][1]",
-                    "ancestor::node()",
+                    "ancestor::node()[1]",
                     "ancestor::p:r",
                     "ancestor::r/e",
                     "preceding::*[1][1]",

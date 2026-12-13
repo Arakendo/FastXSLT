@@ -88,7 +88,14 @@ fn lower_module(
     control: &mut InvocationControl,
     dependencies: &[NodeId],
 ) -> Result<StylesheetProgram, StrictPreprocessingFailure> {
-    lower_module_with_globals(document, edition, control, dependencies, &[])
+    lower_module_with_globals(
+        document,
+        edition,
+        control,
+        dependencies,
+        &[],
+        dependencies.is_empty(),
+    )
 }
 
 fn lower_module_with_globals(
@@ -97,10 +104,11 @@ fn lower_module_with_globals(
     control: &mut InvocationControl,
     dependencies: &[NodeId],
     dependency_globals: &[String],
+    standalone: bool,
 ) -> Result<StylesheetProgram, StrictPreprocessingFailure> {
     let root = compiler::document_element(document)?;
     let (version, ignored_top_level) =
-        validate_selected_module(document, root, edition, dependencies)?;
+        validate_selected_module(document, root, edition, dependencies, standalone)?;
     lower_validated_module(
         document,
         root,
@@ -112,12 +120,11 @@ fn lower_module_with_globals(
     )
 }
 
-fn validate_selected_module(
+fn selected_module_version(
     document: &Document,
     root: NodeId,
     edition: Edition,
-    dependencies: &[NodeId],
-) -> Result<(LocalVersion, Vec<NodeId>), StrictPreprocessingFailure> {
+) -> Result<LocalVersion, CompileFailure> {
     let version = if matches!(edition, Edition::Legacy) {
         compiler::require_stylesheet_root(document, root)?;
         for attribute in document.attributes(root) {
@@ -128,13 +135,13 @@ fn validate_selected_module(
                     "version" | "id" | "exclude-result-prefixes"
                 )
             {
-                return Err(refusal(document, *attribute).into());
+                return Err(refusal(document, *attribute));
             }
         }
         if optional_attribute(document, root, None, "exclude-result-prefixes")
             .is_some_and(|list| !list.split_whitespace().all(is_ascii_ncname))
         {
-            return Err(refusal(document, root).into());
+            return Err(refusal(document, root));
         }
         validate_exclude_result_prefixes(document, root)?;
         legacy_numeric_version(
@@ -144,7 +151,19 @@ fn validate_selected_module(
     } else {
         LocalVersion::ModernWitness(module_version(document, root)?)
     };
+    Ok(version)
+}
+
+fn validate_selected_module(
+    document: &Document,
+    root: NodeId,
+    edition: Edition,
+    dependencies: &[NodeId],
+    standalone: bool,
+) -> Result<(LocalVersion, Vec<NodeId>), StrictPreprocessingFailure> {
+    let version = selected_module_version(document, root, edition)?;
     let mut ignored_top_level = dependencies.to_vec();
+    let mut alias_available = standalone;
     // Defaults, globals and modules must not enter an unprofiled lowering route.
     for child in meaningful_children(document, root) {
         if dependencies.contains(&child) {
@@ -198,7 +217,11 @@ fn validate_selected_module(
             && (is_xslt_element(document, child, "param")
                 || is_xslt_element(document, child, "variable"))
         {
-            validate_selected_global_binding(document, child)?;
+            if alias_available && selected_parameter_alias(document, root, child) {
+                alias_available = false;
+            } else {
+                validate_selected_global_binding(document, child)?;
+            }
         } else if matches!(edition, Edition::Legacy)
             && document.name(child).is_some_and(|name| {
                 name.namespace.as_deref() == Some(XSLT_NAMESPACE)
@@ -349,6 +372,29 @@ fn lower_selected_global(
                 .ok_or_else(|| refusal(document, element));
         }
         compiler::compile_global_default(document, element, label)
+    })
+}
+
+// A dependency leaf can be overridden by its importer. Only a standalone
+// compilation proves that the referenced parameter is the final binding.
+fn selected_parameter_alias(document: &Document, root: NodeId, element: NodeId) -> bool {
+    let valid_name = |name: &str| name.len() <= 4096 && name.is_ascii() && is_ascii_ncname(name);
+    if !is_xslt_element(document, element, "variable")
+        || document.attributes(element).len() != 2
+        || !document.children(element).is_empty()
+        || !optional_attribute(document, element, None, "name").is_some_and(valid_name)
+    {
+        return false;
+    }
+    let Some(target) = optional_attribute(document, element, None, "select")
+        .and_then(|select| select.strip_prefix('$'))
+        .filter(|name| valid_name(name))
+    else {
+        return false;
+    };
+    document.children(root).iter().any(|&child| {
+        is_xslt_element(document, child, "param")
+            && optional_attribute(document, child, None, "name") == Some(target)
     })
 }
 
@@ -839,6 +885,22 @@ fn selected_media_type(value: &str) -> bool {
         })
 }
 
+fn selected_cdata_targets(value: &str) -> bool {
+    if value.len() > 4096 || !value.is_ascii() {
+        return false;
+    }
+    let mut names = value.split_ascii_whitespace();
+    if let (Some(first), Some(second), None) = (names.next(), names.next(), names.next()) {
+        return first != second && is_ascii_ncname(first) && is_ascii_ncname(second);
+    }
+    match value.split_once(':') {
+        None => is_ascii_ncname(value),
+        Some((prefix, local)) => {
+            !matches!(prefix, "xml" | "xmlns") && is_ascii_ncname(prefix) && is_ascii_ncname(local)
+        }
+    }
+}
+
 fn validate_output_attributes(
     document: &Document,
     element: NodeId,
@@ -879,18 +941,7 @@ fn validate_output_attributes(
                 version,
                 LocalVersion::LegacyNormal | LocalVersion::LegacyForward
             )
-            && document.value(*attr).is_some_and(|target| {
-                target.len() <= 4096
-                    && target.is_ascii()
-                    && match target.split_once(':') {
-                        None => is_ascii_ncname(target),
-                        Some((prefix, local)) => {
-                            !matches!(prefix, "xml" | "xmlns")
-                                && is_ascii_ncname(prefix)
-                                && is_ascii_ncname(local)
-                        }
-                    }
-            })
+            && document.value(*attr).is_some_and(selected_cdata_targets)
         {
             continue;
         }
@@ -1241,6 +1292,41 @@ fn selected_child_copy(
     Ok(instruction)
 }
 
+// Namespace focus uses the shared qualified-node evaluator. Limit the body to
+// text and focus reads until other consumers have selected-profile evidence.
+fn namespace_focus_reads(document: &Document, element: NodeId) -> bool {
+    document.children(element).iter().all(|&child| {
+        document.kind(child) != NodeKind::Element
+            || is_xslt_element(document, child, "text")
+            || (is_xslt_element(document, child, "value-of")
+                && matches!(
+                    optional_attribute(document, child, None, "select").map(str::trim),
+                    Some(
+                        "." | "name()"
+                            | "local-name()"
+                            | "namespace-uri(.)"
+                            | "namespace-uri()"
+                            | "position()"
+                            | "last()"
+                    )
+                ))
+    })
+}
+
+fn selected_id_iteration(select: &str) -> bool {
+    select.len() <= 4096
+        && select
+            .strip_prefix("id(")
+            .and_then(|s| s.strip_suffix(')'))
+            .is_some_and(|argument| {
+                xpath_string_literal(argument).is_some()
+                    || argument.split_once('/').is_some_and(|(first, last)| {
+                        is_ascii_ncname(first)
+                            && is_ascii_ncname(last.strip_prefix('@').unwrap_or(last))
+                    })
+            })
+}
+
 fn selected_child_iteration(
     document: &Document,
     element: NodeId,
@@ -1252,20 +1338,6 @@ fn selected_child_iteration(
     let select = required_attribute(document, element, None, "select")?;
     let literal_key_selection =
         selected_keys::literal_iteration(document, element, select, version)?;
-    let literal_id_selection = select.len() <= 4096
-        && select
-            .strip_prefix("id(")
-            .and_then(|s| s.strip_suffix(')'))
-            .and_then(xpath_string_literal)
-            .is_some();
-    let path_id_selection = select.len() <= 4096
-        && select
-            .strip_prefix("id(")
-            .and_then(|s| s.strip_suffix(')'))
-            .and_then(|s| s.split_once('/'))
-            .is_some_and(|(first, last)| {
-                is_ascii_ncname(first) && is_ascii_ncname(last.strip_prefix('@').unwrap_or(last))
-            });
     let descendant_pi = select.len() <= 4096
         && select
             .strip_prefix("//")
@@ -1288,7 +1360,12 @@ fn selected_child_iteration(
         && super::super::value_expression_compiler::is_zero_argument_function(select, "comment");
     // Relative/rooted named child paths with optional final wildcard, or one root-descendant name. No variable/atomic/
     // secondary-document/namespace selection or sorting is implied.
-    if !value_admission::simple_axis_iteration(select)
+    let union_iteration = selected_sorting::child_sort_union(select);
+    let namespace_iteration = select == "namespace::*" && namespace_focus_reads(document, element);
+    if !namespace_iteration
+        && !union_iteration
+        && !rooted_element_children(select, version)
+        && !value_admission::simple_axis_iteration(select)
         && !select
             .strip_prefix("//processing-instruction(")
             .and_then(|tail| tail.strip_suffix(')'))
@@ -1305,8 +1382,7 @@ fn selected_child_iteration(
         && !comment_selection
         && !value_admission::named_child_attribute_path(select)
         && !descendant_pi
-        && !path_id_selection
-        && !literal_id_selection
+        && !selected_id_iteration(select)
         && literal_key_selection.is_none()
         && !value_admission::child_following_numeric_comparison(select)
         && !value_admission::child_following_numeric_relation(select)
@@ -1337,6 +1413,7 @@ fn selected_child_iteration(
         && !value_admission::bounded_constant_position(select)
         && !value_admission::child_position_comparison(select)
         && !value_admission::named_child_position(select)
+        && !value_admission::nested_child_attribute_iteration(select)
         && !value_admission::child_attribute_equality(select)
         && !(select.len() <= 4096
             && select
@@ -1387,7 +1464,27 @@ fn selected_child_iteration(
     {
         return Err(refusal(document, element));
     }
-    let (sorts, sort_nodes) = selected_sorting::compile(document, element)?;
+    let (sorts, sort_nodes) = selected_sorting::compile(document, element, union_iteration)?;
+    let compile_body = || {
+        body_excluding(
+            document,
+            element,
+            Edition::Legacy,
+            version,
+            depth + 1,
+            scope,
+            &sort_nodes,
+        )
+    };
+    if namespace_iteration {
+        return super::super::namespace_focus_compiler::compile_with_body(
+            document,
+            element,
+            select,
+            sorts,
+            compile_body,
+        );
+    }
     Ok(Instruction::ForEachNodes {
         select: if let Some(lookup) = literal_key_selection {
             crate::xslt::golden_semantics_experiment::ApplySelection::Xslt10KeyLookup(Box::new(
@@ -1426,15 +1523,7 @@ fn selected_child_iteration(
             )?
         },
         sorts,
-        body: body_excluding(
-            document,
-            element,
-            Edition::Legacy,
-            version,
-            depth + 1,
-            scope,
-            &sort_nodes,
-        )?,
+        body: compile_body()?,
         location: document.location(element).clone(),
     })
 }
@@ -1455,29 +1544,44 @@ fn selected_positive_integer_literal(value: &str) -> bool {
         && !value.trim_start_matches('0').is_empty()
 }
 
+fn selected_number_names(pattern: &str) -> bool {
+    pattern.len() <= 4096
+        && pattern.is_ascii()
+        && pattern
+            .split('|')
+            .enumerate()
+            .all(|(index, name)| index < 5 && is_ascii_ncname(name))
+}
+
 fn selected_number(
     document: &Document,
     element: NodeId,
     bindings: &[String],
 ) -> Result<Instruction, CompileFailure> {
     let format = optional_attribute(document, element, None, "format");
-    let explicit_single = optional_attribute(document, element, None, "level") == Some("single")
-        && match optional_attribute(document, element, None, "from") {
-            None => document.attributes(element).len() == 1,
-            Some(from) => {
-                document.attributes(element).len() == 2 + usize::from(format.is_some())
-                    && from.len() <= 4096
-                    && from.is_ascii()
-                    && is_ascii_ncname(from)
-                    && compiler::effective_xpath_default_namespace(document, element).is_none()
-                    && format.is_none_or(selected_decimal_number_format)
-            }
-        };
+    let level = optional_attribute(document, element, None, "level");
+    let from = optional_attribute(document, element, None, "from");
+    let count = optional_attribute(document, element, None, "count");
+    let single = match (level, from, count) {
+        (Some("single"), None, None) => {
+            document.attributes(element).len() == 1 + usize::from(format.is_some())
+                && format.is_none_or(selected_decimal_number_format)
+        }
+        (Some("single"), Some(_), _) | (None | Some("single"), None, Some(_)) => {
+            document.attributes(element).len()
+                == [level, from, count, format].into_iter().flatten().count()
+                && from.is_none_or(selected_number_names)
+                && count.is_none_or(selected_number_names)
+                && compiler::effective_xpath_default_namespace(document, element).is_none()
+                && format.is_none_or(selected_decimal_number_format)
+        }
+        _ => false,
+    };
     let admitted_value = optional_attribute(document, element, None, "value")
         .is_some_and(|value| value == "position()" || selected_positive_integer_literal(value))
         && document.attributes(element).len() == 1 + usize::from(format.is_some())
         && format.is_none_or(selected_decimal_number_format);
-    if !explicit_single && !admitted_value {
+    if !single && !admitted_value {
         require_probe_attribute_set(document, element, "format")?;
     }
     let instruction = number_compiler::compile_with_format_compatibility(document, element, true)?;
@@ -2085,11 +2189,28 @@ fn selected_bound_child_predicate(
     if matches!(version, LocalVersion::ModernWitness(_)) || expression.len() > 4096 {
         return Ok(false);
     }
-    if let Some((child, name)) = expression
+    // The predicate applies to the combined path, before the suffix.
+    if let Some((path, tail)) = expression
+        .strip_prefix('(')
+        .and_then(|s| s.split_once(")[$"))
+        && let Some((parent, child)) = path.split_once('/')
+        && let Some((name, suffix)) = tail.split_once("]/")
+        && [parent, child, name, suffix]
+            .into_iter()
+            .all(is_ascii_ncname)
+    {
+        validate_value_binding(document, element, name, bindings)?;
+        return Ok(true);
+    }
+    if let Some((child, predicate)) = expression
         .strip_suffix(']')
-        .and_then(|s| s.split_once("[$"))
+        .and_then(|s| s.split_once('['))
         && is_ascii_ncname(child)
-        && is_ascii_ncname(name)
+        && predicate.is_ascii()
+        && let Some((name, explicit)) =
+            value_expression_compiler::parse_variable_position_predicate(predicate)
+        // Keep the original bare [$name] spelling restriction.
+        && (explicit || predicate.strip_prefix('$') == Some(name))
     {
         validate_value_binding(document, element, name, bindings)?;
         return Ok(true);
@@ -2162,7 +2283,8 @@ fn value_of_with_options(
     {
         return lower_selected_value_of(document, element, version, escaping);
     }
-    if selected_variable_concat(expression, version, bindings, document.location(element))?
+    let concat = value_admission::translate_mapping_concat(expression).unwrap_or(expression);
+    if selected_variable_concat(concat, version, bindings, document.location(element))?
         || selected_literal_variable_concat(
             expression,
             version,
@@ -2181,6 +2303,15 @@ fn value_of_with_options(
             escaping,
             &mut |_, _, _, _| Ok(ValueExpression::LiteralString(std::mem::take(&mut literal))),
         );
+    }
+    if !matches!(version, LocalVersion::ModernWitness(_))
+        && expression.len() <= 4096
+        && (value_expression_compiler::parse_variable_boolean_call(expression)
+            .is_some_and(|name| bindings.iter().any(|binding| binding == name))
+            || bound_variable_difference(expression, bindings)
+            || value_admission::additive_chain(expression, bindings))
+    {
+        return lower_selected_value_of(document, element, version, escaping);
     }
     let numeric_variable = selected_numeric_variable(expression, version);
     if !admitted_value(expression, version) && numeric_variable.is_none() {
@@ -2347,6 +2478,18 @@ fn lower_selected_value_of(
     )
 }
 
+fn rooted_element_children(select: &str, version: LocalVersion) -> bool {
+    matches!(
+        version,
+        LocalVersion::LegacyNormal | LocalVersion::LegacyForward
+    ) && select.len() <= 4096
+        && select.is_ascii()
+        && select
+            .strip_prefix('/')
+            .and_then(|path| path.strip_suffix("/node()"))
+            .is_some_and(is_ascii_ncname)
+}
+
 fn rooted_named_child_path(select: &str) -> bool {
     let Some(path) = select.strip_prefix('/') else {
         return false;
@@ -2455,6 +2598,26 @@ fn admitted_value(path: &str, version: LocalVersion) -> bool {
         || path
             .split('/')
             .all(|step| step == "text()" || is_ascii_ncname(step))
+}
+
+fn bound_variable_difference(expression: &str, bindings: &[String]) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator, split_paths};
+    if !expression.starts_with('$') {
+        return false;
+    }
+    let Some((left, BinaryNumericOperator::Subtract, right)) = split_paths(expression) else {
+        return false;
+    };
+    // Require separate tokens even when a hyphen could be part of a name.
+    let tokens = expression
+        .split([' ', '\t', '\r', '\n'])
+        .filter(|s| !s.is_empty());
+    let bound = |operand: &str| {
+        operand.strip_prefix('$').is_some_and(|name| {
+            is_ascii_ncname(name) && bindings.iter().any(|binding| binding == name)
+        })
+    };
+    tokens.eq([left, "-", right]) && bound(left) && bound(right)
 }
 
 fn selected_numeric_variable(expression: &str, version: LocalVersion) -> Option<&str> {

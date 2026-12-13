@@ -201,6 +201,74 @@ fn apply_templates_variable_path_union_normalizes_identity_and_document_order() 
 }
 
 #[test]
+fn source_node_union_variables_deduplicate_before_variable_count() {
+    const SOURCE: &str = "urn:fastxslt:local-node-union:source";
+    const STYLESHEET: &str = "urn:fastxslt:local-node-union:stylesheet";
+    let stylesheet =
+        br#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+      <xsl:output method="xml" omit-xml-declaration="yes"/>
+      <xsl:template match="/">
+        <xsl:variable name="left" select="root/item[1]"/>
+        <xsl:variable name="right" select="root/item[2]"/>
+        <xsl:variable name="joined" select="$right | $left | $right"/>
+        <out><xsl:value-of select="count($joined)"/><xsl:text>:</xsl:text><xsl:for-each select="$joined"><xsl:value-of select="."/></xsl:for-each></out>
+      </xsl:template>
+    </xsl:stylesheet>"#;
+    let mut resources = ResourceSetBuilder::new(ResourceLimits::new(2, 8_192, 16_384));
+    resources
+        .admit(
+            SOURCE,
+            b"<root><item>A</item><item>B</item></root>".to_vec(),
+        )
+        .expect("admit local node-union source");
+    resources
+        .admit(STYLESHEET, stylesheet.to_vec())
+        .expect("admit local node-union stylesheet");
+    let snapshot = resources.seal();
+    let program = compile_resource(&snapshot, STYLESHEET).expect("compile local node-set union");
+    let mut builder = TransformSetBuilder::new(snapshot, program, 1, policy(4_096));
+    builder
+        .add(request("local-node-union", "result", SOURCE))
+        .expect("admit local node-union request");
+
+    let results = execute_transform_set(builder.seal()).expect("execute local node-set union");
+    assert_eq!(
+        results.by_request["local-node-union"].serialized,
+        "<out>2:AB</out>"
+    );
+}
+
+#[test]
+fn xslt10_multiple_variable_union_restores_document_order() {
+    const SOURCE: &str = "urn:fastxslt:multiple-variable-union:source";
+    const STYLESHEET: &str = "urn:fastxslt:multiple-variable-union:stylesheet";
+    let stylesheet = br#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><xsl:variable name="first" select="doc/item[@group='first']"/><xsl:variable name="second" select="doc/item[@group='second']"/><out><xsl:apply-templates select="$second | $first"/></out></xsl:template><xsl:template match="item"><xsl:value-of select="@name"/></xsl:template></xsl:stylesheet>"#;
+    let mut resources = ResourceSetBuilder::new(ResourceLimits::new(2, 8_192, 16_384));
+    resources
+        .admit(
+            SOURCE,
+            b"<doc><item group='first' name='a'/><item group='second' name='b'/><item group='first' name='c'/></doc>".to_vec(),
+        )
+        .expect("admit source");
+    resources
+        .admit(STYLESHEET, stylesheet.to_vec())
+        .expect("admit stylesheet");
+    let snapshot = resources.seal();
+    let program = compile_resource(&snapshot, STYLESHEET).expect("compile stylesheet");
+    let mut builder = TransformSetBuilder::new(snapshot, program, 1, policy(8_192));
+    builder
+        .add(request("multiple-variable-union", "result", SOURCE))
+        .expect("admit request");
+
+    let results = execute_transform_set(builder.seal()).expect("execute stylesheet");
+
+    assert_eq!(
+        results.by_request["multiple-variable-union"].serialized,
+        "<out>abc</out>"
+    );
+}
+
+#[test]
 fn xslt10_value_of_path_union_uses_first_node_in_document_order() {
     const SOURCE: &str = "urn:fastxslt:value-union:source";
     const STYLESHEET: &str = "urn:fastxslt:value-union:stylesheet";

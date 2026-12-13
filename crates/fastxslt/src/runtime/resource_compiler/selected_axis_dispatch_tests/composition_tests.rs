@@ -2202,3 +2202,165 @@ fn selected_relative_descendant_comment_and_text_dispatch() {
         }
     }
 }
+#[test]
+fn selected_rooted_descendant_wildcard_children_dispatch() {
+    let source = input(
+        "<r xmlns:p='urn:other'><seed/><item attr='skip'>text<!--skip--><?pi skip?><p:a/><item><b/></item><z/></item><p:item><wrong/></p:item><group><item><end/></item></group></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/seed"><xsl:apply-templates select="//item/*"/>|<xsl:value-of select="name()"/></xsl:for-each></xsl:template><xsl:template match="*"><xsl:value-of select="name()"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(
+            &compiled,
+            &source,
+            "p:a:1/5;item:2/5;b:3/5;z:4/5;end:5/5;|seed",
+        );
+        for empty in [
+            "<r><seed/></r>",
+            "<r><seed/><item>text<!--empty--></item></r>",
+        ] {
+            controls(&compiled, &input(empty), "|seed");
+        }
+    }
+}
+
+#[test]
+fn selected_rooted_descendant_wildcard_children_dispatch_bounds() {
+    let sheet = |select: &str, attrs: &str, body: &str| {
+        format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:q="urn:q"><xsl:template match="/"><xsl:apply-templates select="{select}" {attrs}>{body}</xsl:apply-templates></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let name = "a".repeat(4096 - "//".len() - "/*".len());
+    let edge = format!("//{name}/*");
+    assert_eq!(edge.len(), 4096);
+    assert!(selected(&[(PRINCIPAL, &sheet(&edge, "", ""))]).is_ok());
+    let overlong = format!("//{name}a/*");
+    for (select, attrs, body) in [
+        (overlong.as_str(), "", ""),
+        ("//q:item/*", "", ""),
+        ("//&#xe9;/*", "", ""),
+        ("//item/*[1]", "", ""),
+        ("//item[1]/*", "", ""),
+        ("//item/*|//other/*", "", ""),
+        ("//item/*/sub", "", ""),
+        ("//item/*", "mode='m'", ""),
+        ("//item/*", "", "<xsl:sort/>"),
+        ("//item/*", "", "<xsl:with-param name='p' select='1'/>"),
+    ] {
+        let failure = selected(&[(PRINCIPAL, &sheet(select, attrs, body))]).unwrap_err();
+        assert_eq!(
+            failure.category,
+            FailureCategory::Unsupported,
+            "{select} {attrs} {body}"
+        );
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn rooted_ancestor_or_self_dispatch_deduplicates_in_document_order() {
+    let source = input(
+        "<r id='R'><seed/><a id='A'><m id='1'/><m id='2'/></a><a id='B'><m id='3'/></a><a id='C'/></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let xml = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+          <xsl:output method="text"/>
+          <xsl:template match="/"><xsl:for-each select="r/seed"><xsl:apply-templates select="/r/a/m/ancestor-or-self::*"/>|<xsl:value-of select="name()"/></xsl:for-each></xsl:template>
+          <xsl:template match="*"><xsl:value-of select="@id"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template>
+        </xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        controls(
+            &program,
+            &source,
+            "R:1/6;A:2/6;1:3/6;2:4/6;B:5/6;3:6/6;|seed",
+        );
+        controls(&program, &input("<r><seed/><a/></r>"), "|seed");
+    }
+}
+
+#[test]
+fn rooted_ancestor_or_self_dispatch_limits() {
+    let compile = |path: &str, attrs: &str, body: &str| {
+        let xml = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p"><xsl:template match="/"><xsl:apply-templates select="{path}" {attrs}>{body}</xsl:apply-templates></xsl:template></xsl:stylesheet>"#
+        );
+        selected(&[(PRINCIPAL, &xml)])
+    };
+    let suffix = "/ancestor-or-self::*";
+    let long = "a".repeat(4096 - 1 - suffix.len());
+    for root in [format!("/{long}"), "/a".repeat(8)] {
+        assert!(compile(&format!("{root}{suffix}"), "", "").is_ok());
+        assert_eq!(
+            compile(&format!("/a{root}{suffix}"), "", "")
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported
+        );
+    }
+    for (path, attrs, body) in [
+        ("r/a/ancestor-or-self::*", "", ""),
+        ("/r/p:a/ancestor-or-self::*", "", ""),
+        ("/r/a[1]/ancestor-or-self::*", "", ""),
+        ("/r/a/ancestor::*", "", ""),
+        ("/r/a/ancestor-or-self::*", "mode='m'", ""),
+        ("/r/a/ancestor-or-self::*", "", "<xsl:sort/>"),
+        (
+            "/r/a/ancestor-or-self::*",
+            "",
+            "<xsl:with-param name='v' select='1'/>",
+        ),
+    ] {
+        assert_eq!(
+            compile(path, attrs, body).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{path} {attrs} {body}"
+        );
+    }
+}
+
+#[test]
+fn upward_node_dispatch_includes_document_and_restores_focus() {
+    let source = input("<r><a><m/></a></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        for (axis, recurse, expected) in [
+            (
+                "parent::node()",
+                r#"<xsl:apply-templates select="parent::node()" mode="up"/>"#,
+                "a:1/1;r:1/1;root:1/1;|m",
+            ),
+            ("ancestor::node()", "", "root:1/3;r:2/3;a:3/3;|m"),
+        ] {
+            let xml = format!(
+                r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+              <xsl:output method="text"/>
+              <xsl:template match="/">
+                <xsl:apply-templates select="{axis}"/>
+                <xsl:for-each select="r/a/m"><xsl:apply-templates select="{axis}" mode="up"/>|<xsl:value-of select="name()"/></xsl:for-each>
+              </xsl:template>
+              <xsl:template match="/" mode="up">root:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;<xsl:apply-templates select="{axis}" mode="up"/></xsl:template>
+              <xsl:template match="node()" mode="up"><xsl:value-of select="name()"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;{recurse}</xsl:template>
+              <xsl:template match="*">wrong-mode</xsl:template>
+            </xsl:stylesheet>"#
+            );
+            let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+            controls(&compiled, &source, expected);
+            for child in ["<xsl:sort/>", "<xsl:with-param name='x' select='1'/>"] {
+                let bad = xml.replace(
+                    &format!(r#"<xsl:apply-templates select="{axis}"/>"#),
+                    &format!(
+                        r#"<xsl:apply-templates select="{axis}">{child}</xsl:apply-templates>"#
+                    ),
+                );
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+                    FailureCategory::Unsupported
+                );
+            }
+        }
+    }
+}

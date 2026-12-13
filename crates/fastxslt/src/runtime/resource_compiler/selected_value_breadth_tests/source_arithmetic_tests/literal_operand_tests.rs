@@ -8,6 +8,7 @@ fn selected_b26_child_integer_addition() {
     );
     for version in ["1.0", "2.0", "3.0"] {
         for (expression, expected) in [
+            ("a+1+2", "15"),
             ("div +3", "5"),
             ("3+div", "5"),
             ("div+-3", "-1"),
@@ -69,7 +70,6 @@ fn selected_b26_child_integer_addition() {
             "a+3.5",
             "a++3",
             "a+2147483648",
-            "a+1+2",
             "a+$v",
             "a*3",
         ] {
@@ -341,6 +341,7 @@ fn selected_b26_integer_child_subtraction() {
     );
     for version in ["1.0", "2.0", "3.0"] {
         for (expression, expected) in [
+            ("16-div -2", "6"),
             ("16-div", "8"),
             ("16 - div", "8"),
             ("16-div-2", "13"),
@@ -400,7 +401,6 @@ fn selected_b26_integer_child_subtraction() {
             "16.5-div",
             "+16-div",
             "2147483648-div",
-            "16-div -2",
             "16-$v",
             "16*div",
         ] {

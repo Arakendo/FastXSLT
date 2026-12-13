@@ -45,11 +45,9 @@ impl EvaluationMode {
         let exact = ExactRational::parse_decimal(value).ok_or(Failure::UnsupportedLexical)?;
         match self {
             Self::Exact(_) => Ok(EvaluatedNumber::Exact(exact)),
-            Self::LegacyBinary64 => value
-                .trim()
-                .parse()
-                .map(EvaluatedNumber::LegacyDouble)
-                .map_err(|_| Failure::UnsupportedLexical),
+            // Decimal admission accepts '+' and Unicode whitespace. XPath 1.0
+            // string conversion treats those spellings as NaN.
+            Self::LegacyBinary64 => self.source(value),
         }
     }
 

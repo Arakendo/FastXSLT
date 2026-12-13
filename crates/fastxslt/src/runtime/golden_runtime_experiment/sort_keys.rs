@@ -336,25 +336,14 @@ fn evaluate_xslt10_variable_position_sort(
 ) -> Result<String, ExecutionFailure> {
     let nodes = evaluate_location_path_controlled(focus.source, focus.node, path, control)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    if !explicit_position_comparison {
-        let node = value_evaluator::bare_variable_predicate_node(
-            inputs,
-            variable,
-            variables,
-            &nodes,
-            path.single_step_predicate_axis_is_reverse(),
-            control,
-        )?;
-        return selected_sort_string(focus.source, node, inputs.request_id, control);
-    }
-    let position = sort_variable(inputs, variable, variables, control)?;
-    control
-        .charge(WorkDomain::XPathOperation, 1)
-        .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    let selected = crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(&position)
-        .filter(|position| position.is_finite() && *position >= 1.0 && position.fract() == 0.0)
-        .and_then(|position| position.to_string().parse::<usize>().ok())
-        .and_then(|position| nodes.get(position.saturating_sub(1)).copied());
+    let selected = value_evaluator::variable_predicate_node(
+        inputs,
+        (variable, explicit_position_comparison),
+        variables,
+        &nodes,
+        path.single_step_predicate_axis_is_reverse(),
+        control,
+    )?;
     selected_sort_string(focus.source, selected, inputs.request_id, control)
 }
 
@@ -623,7 +612,7 @@ pub(super) fn typed_sort_key(
     match data_type {
         EvaluatedSortDataType::Text => EvaluatedSortKey::Text(value),
         EvaluatedSortDataType::Number => EvaluatedSortKey::Number(if xslt10_numeric_conversion {
-            crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(&value)
+            crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(&value)
         } else {
             value.trim().parse().ok()
         }),

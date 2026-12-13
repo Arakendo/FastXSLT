@@ -1,6 +1,131 @@
 //! Private selected dispatch eligibility; shared `XPath` owns semantics.
 use super::super::{is_ascii_ncname, rooted_named_child_path};
 
+pub(super) fn select_only(select: &str) -> bool {
+    if matches!(
+        select,
+        "following-sibling::node()" | "..//text()" | "//text()"
+    ) {
+        return true;
+    }
+    if select.len() > 4096 || !select.is_ascii() {
+        return false;
+    }
+    if select
+        .strip_prefix('/')
+        .is_some_and(super::super::value_admission::nested_child_attribute_iteration)
+    {
+        return true;
+    }
+    if let Some(index) = select
+        .strip_prefix("./processing-instruction()[")
+        .and_then(|s| s.strip_suffix(']'))
+    {
+        return index.bytes().all(|b| b.is_ascii_digit())
+            && index.parse::<u32>().is_ok_and(|n| n > 0);
+    }
+    if filtered_child_union(select)
+        || attribute_relative_axis(select)
+        || select.strip_suffix("/@*").is_some_and(is_ascii_ncname)
+    {
+        return true;
+    }
+    if select
+        .strip_suffix("/ancestor-or-self::*")
+        .is_some_and(rooted_named_child_path)
+    {
+        return true;
+    }
+    let Some(path) = select.strip_prefix("//") else {
+        return select
+            .strip_suffix(']')
+            .and_then(|step| step.split_once('['))
+            .is_some_and(|(name, predicates)| {
+                is_ascii_ncname(name)
+                    && match predicates.split_once("][") {
+                        None => matches!(predicates, "last()" | "last()-1"),
+                        Some((first, second)) => {
+                            matches!(first, "1" | "last()" | "last()-1")
+                                && matches!(second, "1" | "last()")
+                        }
+                    }
+            });
+    };
+    super::super::selected_rooted_descendant_child_pattern(select)
+        || path.strip_suffix("/*").is_some_and(is_ascii_ncname)
+        || path
+            .strip_suffix(']')
+            .and_then(|step| step.split_once('['))
+            .is_some_and(|(parent, child)| is_ascii_ncname(parent) && is_ascii_ncname(child))
+}
+
+fn filtered_child_union(select: &str) -> bool {
+    if !select.contains('[') || !select.contains('|') {
+        return false;
+    }
+    let Some(arms) = super::super::super::super::split_top_level_union(select) else {
+        return false;
+    };
+    arms.len() == 2
+        && arms.iter().all(|arm| {
+            let Some((name, predicate)) = arm
+                .trim()
+                .strip_suffix(']')
+                .and_then(|step| step.split_once('['))
+            else {
+                return false;
+            };
+            let predicate = if let Some(group) = predicate.strip_prefix('(') {
+                let Some(comparison) = group
+                    .strip_suffix(" and position()=1)")
+                    .or_else(|| group.strip_suffix(" and position()=last())"))
+                else {
+                    return false;
+                };
+                if !comparison
+                    .split_once('=')
+                    .is_some_and(|(path, _)| path.contains("/@"))
+                {
+                    return false;
+                }
+                comparison
+            } else {
+                predicate
+            };
+            let Some((path, literal)) = predicate.split_once('=') else {
+                return false;
+            };
+            is_ascii_ncname(name)
+                && path.split_once("/@").map_or_else(
+                    || is_ascii_ncname(path),
+                    |(child, attribute)| is_ascii_ncname(child) && is_ascii_ncname(attribute),
+                )
+                && super::super::xpath_string_literal(literal).is_some()
+        })
+}
+
+fn attribute_relative_axis(select: &str) -> bool {
+    let Some((child, tail)) = select
+        .strip_prefix("@*/ancestor::*/")
+        .and_then(|s| s.split_once("/*["))
+    else {
+        return false;
+    };
+    let Some((index, terminal)) = tail.split_once("]/@*/") else {
+        return false;
+    };
+    is_ascii_ncname(child)
+        && index.bytes().all(|b| b.is_ascii_digit())
+        && index.parse::<u32>().is_ok_and(|n| n > 0)
+        && matches!(
+            terminal.split_once("::"),
+            Some((
+                "preceding" | "following",
+                "*" | "node()" | "text()" | "comment()" | "processing-instruction()"
+            ))
+        )
+}
+
 pub(super) fn refuses(select: &str) -> bool {
     !matches!(
         select,

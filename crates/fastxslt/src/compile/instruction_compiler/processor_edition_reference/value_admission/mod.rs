@@ -21,6 +21,7 @@ mod string_composition;
 use string_composition::root_filtered_concat;
 pub(super) use string_composition::source_literal_string_function;
 mod literal_arithmetic;
+pub(super) use literal_arithmetic::additive_chain;
 use literal_arithmetic::{
     attribute_integer_subtraction, child_integer_addition, child_product_integer_difference,
     decimal_integer_context_product, decimal_integer_wildcard_addition, integer_child_division,
@@ -181,6 +182,32 @@ pub(super) fn string_length(expression: &str) -> bool {
                 .strip_prefix("string-length(")
                 .and_then(|body| body.strip_suffix(')'))
                 .is_some_and(|argument| argument.trim().split('/').all(is_ascii_ncname))
+}
+
+// The caller validates both names with the ordinary selected concat guard.
+pub(super) fn translate_mapping_concat(expression: &str) -> Option<&str> {
+    if expression.len() > 4096 {
+        return None;
+    }
+    let body = expression
+        .trim()
+        .strip_prefix("translate(")?
+        .strip_suffix(')')?;
+    let parts = crate::xpath::static_string_experiment::split_arguments(body, 3)?;
+    let [child, search, replacement] = parts.as_slice() else {
+        return None;
+    };
+    if !is_ascii_ncname(child) {
+        return None;
+    }
+    let mapping = if xpath_string_literal(search).is_some() {
+        *replacement
+    } else {
+        xpath_string_literal(replacement)?;
+        *search
+    };
+    let args = mapping.strip_prefix("concat(")?.strip_suffix(')')?;
+    (args.split(',').count() == 2).then_some(mapping)
 }
 
 pub(super) fn translate(expression: &str) -> bool {
@@ -647,6 +674,7 @@ pub(super) fn context_leaf(expression: &str) -> bool {
     matches!(
         expression.trim(),
         "name()"
+            | "namespace-uri(.)"
             | "namespace-uri()"
             | "local-name()"
             | "name(.)"
@@ -1065,14 +1093,21 @@ pub(super) fn named_child_position(expression: &str) -> bool {
 
 // Shared lexical eligibility for selection; no predicate evaluation lives here.
 pub(super) fn child_attribute_equality(expression: &str) -> bool {
-    child_attribute_literal_test(expression, false)
+    child_attribute_literal_test(expression, false, false)
 }
 
 pub(super) fn dispatch_child_attribute_equality(expression: &str) -> bool {
-    child_attribute_literal_test(expression, true)
+    child_attribute_literal_test(expression, true, false)
 }
 
-fn child_attribute_literal_test(expression: &str, allow_wildcard: bool) -> bool {
+pub(super) fn nested_child_attribute_iteration(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression.split_once('/').is_some_and(|(parent, step)| {
+            is_ascii_ncname(parent) && child_attribute_literal_test(step, false, true)
+        })
+}
+
+fn child_attribute_literal_test(expression: &str, allow_wildcard: bool, spaced: bool) -> bool {
     let Some((name, predicate)) = expression
         .strip_suffix(']')
         .and_then(|s| s.split_once("[@"))
@@ -1081,6 +1116,15 @@ fn child_attribute_literal_test(expression: &str, allow_wildcard: bool) -> bool 
     };
     let Some((attribute, literal)) = predicate.split_once('=') else {
         return false;
+    };
+    let (attribute, literal) = if spaced {
+        let space = [' ', '\t', '\r', '\n'];
+        (
+            attribute.trim_end_matches(space),
+            literal.trim_start_matches(space),
+        )
+    } else {
+        (attribute, literal)
     };
     (is_ascii_ncname(name) || allow_wildcard && name == "*" && expression.len() <= 4096)
         && is_ascii_ncname(attribute)

@@ -529,3 +529,133 @@ fn selected_b26_literal_key_iteration() {
         }
     }
 }
+
+#[test]
+fn selected_position_key_walk_stops_before_publication_and_reuses_one_bucket() {
+    let input = super::source_numbers::input(&format!(
+        "<r> {}<a k='x'><b>end</b></a></r>",
+        "<a k='x'><b>start</b></a> ".repeat(128)
+    ));
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:strip-space elements="*"/>
+        <xsl:output method="text"/>
+        <xsl:key name="k" match="a" use="@k"/>
+        <xsl:template match="/">
+            <xsl:value-of select="key('k','x')[129]/b"/>
+            <xsl:value-of select="key('k','x')[1]/b"/>
+            <xsl:value-of select="key('k','x')[130]/b"/>
+        </xsl:template>
+    </xsl:stylesheet>"#;
+    let compiled = selected(&[(PRINCIPAL, style)]).unwrap();
+    for cached in [true, false] {
+        let control = || {
+            if cached {
+                InvocationControl::unbounded()
+            } else {
+                InvocationControl::unbounded().without_key_index_cache()
+            }
+        };
+        let mut cancelled = control().cancelling_on_charge(WorkDomain::XPathNodeVisit, 10);
+        assert!(
+            execute(&compiled, &input, "partial", &mut cancelled)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        assert_eq!(cancelled.key_index_cache_observation(), (0, 0, 0));
+        let mut clean = control();
+        assert_eq!(
+            execute(&compiled, &input, "reuse", &mut clean).unwrap(),
+            "endstart"
+        );
+        let (builds, hits, _) = clean.key_index_cache_observation();
+        assert_eq!((builds, hits), if cached { (1, 2) } else { (0, 0) });
+    }
+    measured_controls(&compiled, &input, "endstart", &[WorkDomain::XPathNodeVisit]);
+}
+fn positioned_key_dispatch(
+    version: &str,
+    expression: &str,
+    extra_attributes: &str,
+    children: &str,
+) -> Result<StylesheetProgram, ExecutionFailure> {
+    let sheet = format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+        <xsl:output method="text"/><xsl:key name="k" match="a" use="@k"/>
+        <xsl:template match="/"><xsl:apply-templates select="{expression}" {extra_attributes}>{children}</xsl:apply-templates>|<xsl:value-of select="position()"/></xsl:template>
+        <xsl:template match="b"><xsl:value-of select="."/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template>
+        </xsl:stylesheet>"#
+    );
+    selected(&[(PRINCIPAL, &sheet)])
+}
+
+#[test]
+fn selected_positioned_key_child_dispatch_preserves_child_order_and_focus() {
+    let input = super::source_numbers::input(
+        "<r><a k='&#x732b;'><b>A</b></a><a k='x'><b>wrong</b></a><a k='&#x732b;'><b>B</b><b xmlns='urn:other'>wrong</b><b>C</b></a><a k='&#x732b;'/></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        for (expression, expected) in [
+            ("key('k','&#x732b;')[1]/b", "A:1/1;|1"),
+            ("key('k','&#x732b;')[2]/b", "B:1/2;C:2/2;|1"),
+            ("key('k','&#x732b;')[3]/b", "|1"),
+            ("key('k','&#x732b;')[1024]/b", "|1"),
+            ("key('k','missing')[1]/b", "|1"),
+        ] {
+            let compiled = positioned_key_dispatch(version, expression, "", "").unwrap();
+            measured_controls(
+                &compiled,
+                &input,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input,
+                    "uncached",
+                    &mut InvocationControl::unbounded().without_key_index_cache()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_positioned_key_child_dispatch_keeps_bounds_and_adjacent_routes() {
+    let empty = "key('k','')[1]/b";
+    let padding = "x".repeat(4096 - empty.len() - 3);
+    let edge = |suffix: &str| format!("key('k','{padding}&#x732b;{suffix}')[1]/b");
+    assert!(positioned_key_dispatch("1.0", &edge(""), "", "").is_ok());
+    for (expression, attributes, children) in [
+        (edge("x").as_str(), "", ""),
+        ("key('k','x')[0]/b", "", ""),
+        ("key('k','x')[1025]/b", "", ""),
+        ("key('k','x')[last()]/b", "", ""),
+        ("key('k','x')[1][1]/b", "", ""),
+        ("key('k','x')[1]/b/c", "", ""),
+        ("key('k','x')[1]/@b", "", ""),
+        ("key('k','x')[1]/*", "", ""),
+        ("key('k','x')[1]/&#xe9;", "", ""),
+        ("key('&#xe9;','x')[1]/b", "", ""),
+        ("key('p:k','x')[1]/b", "", ""),
+        ("key('k',@v)[1]/b", "", ""),
+        ("key($name,'x')[1]/b", "", ""),
+        ("key('k','x')[1]/b", "mode='m'", ""),
+        ("key('k','x')[1]/b", "", "<xsl:sort/>"),
+        (
+            "key('k','x')[1]/b",
+            "",
+            "<xsl:with-param name='p' select='1'/>",
+        ),
+    ] {
+        let error = positioned_key_dispatch("1.0", expression, attributes, children).unwrap_err();
+        assert_eq!(
+            error.category,
+            FailureCategory::Unsupported,
+            "{expression} {attributes} {children}"
+        );
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}

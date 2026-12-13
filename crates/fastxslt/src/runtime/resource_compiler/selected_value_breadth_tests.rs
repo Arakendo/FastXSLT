@@ -350,6 +350,7 @@ fn selected_value_literal_boolean_conversions_reuse_shared_scalar() {
 fn selected_value_numeric_literals_preserve_xpath10_double_formatting() {
     for version in ["1.0", "2.0", "3.0"] {
         for (expression, expected) in [
+            ("1 + 1 + 1", "3"),
             ("1", "1"),
             (".1", "0.1"),
             ("-.1", "-0.1"),
@@ -371,16 +372,7 @@ fn selected_value_numeric_literals_preserve_xpath10_double_formatting() {
             );
         }
         // The shared formatter does not yet admit trailing-dot numerals.
-        for expression in [
-            "1.",
-            "+1",
-            "1e2",
-            "NaN()",
-            "1.2.3",
-            "1 + 1 + 1",
-            "- 1",
-            "1 div 3",
-        ] {
+        for expression in ["1.", "+1", "1e2", "NaN()", "1.2.3", "- 1", "1 div 3"] {
             assert_eq!(
                 program(version, expression).unwrap_err().category,
                 FailureCategory::Unsupported
@@ -1004,3 +996,176 @@ mod source_keys;
 
 #[path = "selected_value_breadth_tests/format_number_tests.rs"]
 mod format_numbers;
+
+#[test]
+fn b34_bound_boolean_values_preserve_types_controls_and_scope() {
+    let source = Document::from_parsed(
+        parse_document("urn:truth", b"<doc/>", super::super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0"] {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+        <xsl:output method="text"/>
+        <xsl:variable name="empty"/>
+        <xsl:variable name="text" select="'false'"/>
+        <xsl:template match="doc">
+        <xsl:value-of select="boolean($empty)"/>
+        <xsl:value-of select="boolean($text)"/>
+        <xsl:variable name="local" select="'0'"/>
+        <xsl:value-of select="boolean( $local )"/>
+        </xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        let run = |control: &mut InvocationControl| execute(&compiled, &source, "truth", control);
+        assert!(
+            run(&mut InvocationControl::unbounded()
+                .cancelling_on_charge(WorkDomain::XsltInstruction, 0))
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        let mut limits = WorkLimits::unbounded();
+        limits.result_nodes = 0;
+        assert!(
+            run(&mut InvocationControl::new(
+                CancellationToken::new(),
+                limits
+            ))
+            .unwrap_err()
+            .contains("FXCT0002")
+        );
+        assert_eq!(
+            run(&mut InvocationControl::unbounded()).unwrap(),
+            "falsetruetrue"
+        );
+        for refused in [
+            "boolean($local)",
+            "boolean($p:text)",
+            "boolean($text,$empty)",
+            "boolean(string($text))",
+            "boolean($text/node())",
+        ] {
+            let bad = xml.replace("boolean($empty)", refused);
+            assert_eq!(
+                selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{refused}"
+            );
+        }
+    }
+}
+
+#[test]
+fn b34_named_child_explicit_position_equality() {
+    use source_numbers::input;
+    let source = input("<doc><a>A</a><a>B</a><a>C</a></doc>");
+    for version in ["1.0", "2.0"] {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+        <xsl:output method="text"/>
+        <xsl:variable name="first" select="1"/>
+        <xsl:template match="doc">
+          <xsl:variable name="n">2</xsl:variable>
+          <xsl:value-of select="a[position()=$first]"/>
+          <xsl:value-of select="a[$n = position()]"/>
+          <xsl:value-of select="a[$n]"/>
+        </xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        let run =
+            |control: &mut InvocationControl| execute(&compiled, &source, "position", control);
+        assert!(
+            run(&mut InvocationControl::unbounded()
+                .cancelling_on_charge(WorkDomain::XPathOperation, 0))
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        let mut limits = WorkLimits::unbounded();
+        limits.xpath_operations = 0;
+        assert!(
+            run(&mut InvocationControl::new(
+                CancellationToken::new(),
+                limits
+            ))
+            .unwrap_err()
+            .contains("FXCT0002")
+        );
+        assert_eq!(run(&mut InvocationControl::unbounded()).unwrap(), "ABA");
+        let replace = |expr: &str| {
+            selected(&[(PRINCIPAL, &xml.replace("a[position()=$first]", expr))]).unwrap_err()
+        };
+        assert_eq!(replace("a[position()=$missing]").code, "XPST0008");
+        for refused in [
+            "a[position()=$p:n]",
+            "a[position()!=$n]",
+            "a/b[position()=$n]",
+            "p:a[position()=$n]",
+            "a[position()=$n][1]",
+            "a[ $n ]",
+            "preceding-sibling::a[position()=$n]",
+        ] {
+            assert_eq!(
+                replace(refused).category,
+                FailureCategory::Unsupported,
+                "{refused}"
+            );
+        }
+    }
+}
+
+#[test]
+fn b34_grouped_child_variable_filters_before_suffix() {
+    use source_numbers::input;
+    let source = input("<doc><p><a/></p><p><a><v>B</v></a><a><v>C</v></a></p></doc>");
+    for version in ["1.0", "2.0"] {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+          <xsl:output method="text"/>
+          <xsl:variable name="second" select="2"/>
+          <xsl:param name="first" select="1"/>
+          <xsl:template match="doc">
+            <xsl:variable name="text" select="'3'"/>
+            <xsl:value-of select="(p/a)[$second]/v"/>|<xsl:value-of select="(p/a)[$first]/v"/>|<xsl:value-of select="(p/a)[$text]/v"/>
+          </xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        let run = |control: &mut InvocationControl| execute(&compiled, &source, "grouped", control);
+        assert!(
+            run(&mut InvocationControl::unbounded()
+                .cancelling_on_charge(WorkDomain::XPathOperation, 0))
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        let mut limits = WorkLimits::unbounded();
+        limits.xpath_operations = 0;
+        assert!(
+            run(&mut InvocationControl::new(
+                CancellationToken::new(),
+                limits
+            ))
+            .unwrap_err()
+            .contains("FXCT0002")
+        );
+        // The first numeric match lacks a suffix. A nonempty string retains all three contexts.
+        assert_eq!(run(&mut InvocationControl::unbounded()).unwrap(), "B||B");
+        let reject = |expr: &str| {
+            selected(&[(PRINCIPAL, &xml.replace("(p/a)[$second]/v", expr))]).unwrap_err()
+        };
+        assert_eq!(reject("(p/a)[$missing]/v").code, "XPST0008");
+        for expr in [
+            "(p/a)[2]/v",
+            "(p/a)[position()=$second]/v",
+            "(p/a)[$second]/v/w",
+            "(p/*)[$second]/v",
+            "(p/a/b)[$second]/v",
+            "((p/a))[$second]/v",
+            "(p/a)[$p:n]/v",
+        ] {
+            assert_eq!(
+                reject(expr).category,
+                FailureCategory::Unsupported,
+                "{expr}"
+            );
+        }
+    }
+}

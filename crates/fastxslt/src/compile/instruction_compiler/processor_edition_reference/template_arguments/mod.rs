@@ -34,7 +34,7 @@ pub(super) fn compile(
     if !named
         && let Some(expression) = optional_attribute(document, element, None, "select")
         && let Some(lookup) =
-            selected_keys::lookup(document, element, expression, version, bindings)?
+            selected_keys::dispatch_lookup(document, element, expression, version, bindings)?
     {
         require_probe_attribute_set(document, element, "select")?;
         ensure_no_meaningful_children(document, element, "xsl:apply-templates")?;
@@ -64,17 +64,21 @@ pub(super) fn compile(
             }
         }
         if let Some(select) = optional_attribute(document, element, None, "select") {
-            if select == "following-sibling::node()"
+            let upward_node = matches!(select, "parent::node()" | "ancestor::node()");
+            if (upward_node
+                || (selection_admission::select_only(select)
+                    && document.attributes(element).len() == 1))
                 && matches!(
                     version,
                     LocalVersion::LegacyNormal | LocalVersion::LegacyForward
                 )
-                && document.attributes(element).len() == 1
                 && document.children(element).is_empty()
             {
                 return compile_apply_templates(document, element);
             }
-            if selection_admission::refuses(select) {
+            if !super::rooted_element_children(select, version)
+                && selection_admission::refuses(select)
+            {
                 return Err(refusal(document, element));
             }
         }

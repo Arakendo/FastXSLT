@@ -1177,7 +1177,7 @@ fn processor_policy_path_deferral_does_not_reclassify_unsupported_expressions() 
     for expression in [
         ".5e2",
         "12 + item/@value",
-        "1 + 2 + 3",
+        "1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9",
         "sum(item/@*)",
         "item///name",
         "$missing",

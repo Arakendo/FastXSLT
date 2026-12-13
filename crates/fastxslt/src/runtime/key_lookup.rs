@@ -36,6 +36,7 @@ pub(super) fn select(
         evaluate_lookup_value(inputs, source, context, &lookup.value, variables, control)?;
     let lookup_name =
         resolve_lookup_name(inputs, &lookup.name, &lookup.location, variables, control)?;
+    let mut predicate = lookup.predicate.as_ref();
     let mut selected = if control.key_index_cache_enabled() {
         ensure_index(inputs, source, &lookup_name, &lookup.location, control)?;
         let indexes = inputs.key_indexes.borrow();
@@ -43,15 +44,28 @@ pub(super) fn select(
             .indexes
             .get(lookup_name.as_ref())
             .expect("key index was inserted before lookup");
-        let mut selected = lookup_values
-            .iter()
-            .filter_map(|value| index.get(value))
-            .flatten()
-            .copied()
-            .collect::<Vec<_>>();
-        selected.sort_unstable_by_key(|node| source.document_order(*node));
-        selected.dedup();
-        selected
+        if let ([value], Some(Xslt10KeyNodePredicate::Position(position))) =
+            (lookup_values.as_slice(), predicate)
+        {
+            // A single bucket is built once in document order with duplicates
+            // suppressed. Multiple buckets still require normalization below.
+            predicate = None;
+            position
+                .checked_sub(1)
+                .and_then(|n| index.get(value)?.get(n).copied())
+                .into_iter()
+                .collect()
+        } else {
+            let mut selected = lookup_values
+                .iter()
+                .filter_map(|value| index.get(value))
+                .flatten()
+                .copied()
+                .collect::<Vec<_>>();
+            selected.sort_unstable_by_key(|node| source.document_order(*node));
+            selected.dedup();
+            selected
+        }
     } else {
         select_reference(
             inputs,
@@ -63,7 +77,7 @@ pub(super) fn select(
         )?
     };
 
-    selected = apply_predicate(inputs, source, selected, lookup.predicate.as_ref(), control)?;
+    selected = apply_predicate(inputs, source, selected, predicate, control)?;
 
     if let Some(tail) = &lookup.tail {
         let mut tailed = Vec::new();
@@ -170,46 +184,48 @@ fn ensure_index(
         ));
     }
 
-    let mut candidates = Vec::new();
-    collect_source_nodes(source, source.document_node(), &mut candidates);
     let match_variables = BTreeMap::new();
     let mut index: BTreeMap<String, Vec<NodeId>> = BTreeMap::new();
-    for candidate in candidates {
-        control
-            .charge(WorkDomain::XPathNodeVisit, 1)
-            .map_err(|failure| control_failure(failure, inputs.request_id))?;
-        for (definition_index, definition) in &definitions {
-            let selection = TemplateSelectionContext {
-                program: inputs.program,
-                source,
-                node: candidate,
-                mode: None,
-                variables: &match_variables,
-                request_id: inputs.request_id,
-                document_rooted_matches: &inputs.document_rooted_matches,
-            };
-            if !matches_pattern(
-                inputs.program.matched_templates.len() + *definition_index,
-                &definition.match_pattern,
-                &selection,
-                control,
-            )? {
-                continue;
-            }
-            for value in evaluate_use(
-                source,
-                candidate,
-                &definition.use_expression,
-                inputs.request_id,
-                control,
-            )? {
-                let nodes = index.entry(value).or_default();
-                if nodes.last().copied() != Some(candidate) {
-                    nodes.push(candidate);
+    visit_candidates(
+        source,
+        source.document_node(),
+        inputs.request_id,
+        control,
+        &mut |candidate, control| {
+            for (definition_index, definition) in &definitions {
+                let selection = TemplateSelectionContext {
+                    program: inputs.program,
+                    source,
+                    node: candidate,
+                    mode: None,
+                    variables: &match_variables,
+                    request_id: inputs.request_id,
+                    document_rooted_matches: &inputs.document_rooted_matches,
+                };
+                if !matches_pattern(
+                    inputs.program.matched_templates.len() + *definition_index,
+                    &definition.match_pattern,
+                    &selection,
+                    control,
+                )? {
+                    continue;
+                }
+                for value in evaluate_use(
+                    source,
+                    candidate,
+                    &definition.use_expression,
+                    inputs.request_id,
+                    control,
+                )? {
+                    let nodes = index.entry(value).or_default();
+                    if nodes.last().copied() != Some(candidate) {
+                        nodes.push(candidate);
+                    }
                 }
             }
-        }
-    }
+            Ok(())
+        },
+    )?;
     let retained_bytes = index.iter().fold(0usize, |bytes, (value, nodes)| {
         bytes
             .saturating_add(value.capacity())
@@ -248,44 +264,46 @@ fn select_reference(
             format!("key() refers to an undeclared key: {}", lookup_name.local),
         ));
     }
-    let mut candidates = Vec::new();
-    collect_source_nodes(source, source.document_node(), &mut candidates);
     let match_variables = BTreeMap::new();
     let mut selected = Vec::new();
-    for candidate in candidates {
-        control
-            .charge(WorkDomain::XPathNodeVisit, 1)
-            .map_err(|failure| control_failure(failure, inputs.request_id))?;
-        for (definition_index, definition) in &definitions {
-            let selection = TemplateSelectionContext {
-                program: inputs.program,
-                source,
-                node: candidate,
-                mode: None,
-                variables: &match_variables,
-                request_id: inputs.request_id,
-                document_rooted_matches: &inputs.document_rooted_matches,
-            };
-            if matches_pattern(
-                inputs.program.matched_templates.len() + *definition_index,
-                &definition.match_pattern,
-                &selection,
-                control,
-            )? && evaluate_use(
-                source,
-                candidate,
-                &definition.use_expression,
-                inputs.request_id,
-                control,
-            )?
-            .iter()
-            .any(|value| lookup_values.contains(value))
-            {
-                selected.push(candidate);
-                break;
+    visit_candidates(
+        source,
+        source.document_node(),
+        inputs.request_id,
+        control,
+        &mut |candidate, control| {
+            for (definition_index, definition) in &definitions {
+                let selection = TemplateSelectionContext {
+                    program: inputs.program,
+                    source,
+                    node: candidate,
+                    mode: None,
+                    variables: &match_variables,
+                    request_id: inputs.request_id,
+                    document_rooted_matches: &inputs.document_rooted_matches,
+                };
+                if matches_pattern(
+                    inputs.program.matched_templates.len() + *definition_index,
+                    &definition.match_pattern,
+                    &selection,
+                    control,
+                )? && evaluate_use(
+                    source,
+                    candidate,
+                    &definition.use_expression,
+                    inputs.request_id,
+                    control,
+                )?
+                .iter()
+                .any(|value| lookup_values.contains(value))
+                {
+                    selected.push(candidate);
+                    break;
+                }
             }
-        }
-    }
+            Ok(())
+        },
+    )?;
     Ok(selected)
 }
 
@@ -324,48 +342,49 @@ pub(super) fn select_static_pattern(
         ));
     }
 
-    let mut candidates = Vec::new();
-    collect_source_nodes(source, source.document_node(), &mut candidates);
     let variables = BTreeMap::new();
     let mut selected = Vec::new();
-    for candidate in candidates {
-        control
-            .charge(WorkDomain::XPathNodeVisit, 1)
-            .map_err(|failure| control_failure(failure, request_id))?;
-        for (definition_index, definition) in &definitions {
-            let selection = TemplateSelectionContext {
-                program,
-                source,
-                node: candidate,
-                mode: None,
-                variables: &variables,
-                request_id,
-                document_rooted_matches,
-            };
-            if !matches_pattern(
-                program.matched_templates.len() + *definition_index,
-                &definition.match_pattern,
-                &selection,
-                control,
-            )? {
-                continue;
+    visit_candidates(
+        source,
+        source.document_node(),
+        request_id,
+        control,
+        &mut |candidate, control| {
+            for (definition_index, definition) in &definitions {
+                let selection = TemplateSelectionContext {
+                    program,
+                    source,
+                    node: candidate,
+                    mode: None,
+                    variables: &variables,
+                    request_id,
+                    document_rooted_matches,
+                };
+                if !matches_pattern(
+                    program.matched_templates.len() + *definition_index,
+                    &definition.match_pattern,
+                    &selection,
+                    control,
+                )? {
+                    continue;
+                }
+                if evaluate_use(
+                    source,
+                    candidate,
+                    &definition.use_expression,
+                    request_id,
+                    control,
+                )?
+                .iter()
+                .any(|value| value == lookup_value)
+                {
+                    selected.push(candidate);
+                    break;
+                }
             }
-            if evaluate_use(
-                source,
-                candidate,
-                &definition.use_expression,
-                request_id,
-                control,
-            )?
-            .iter()
-            .any(|value| value == lookup_value)
-            {
-                selected.push(candidate);
-                break;
-            }
-        }
-    }
-
+            Ok(())
+        },
+    )?;
     if let Some(tail) = &lookup.tail {
         let mut tailed = Vec::new();
         for node in selected {
@@ -677,10 +696,23 @@ fn evaluate_key_concat(
     Ok(value)
 }
 
-fn collect_source_nodes(source: &Document, node: NodeId, nodes: &mut Vec<NodeId>) {
-    nodes.push(node);
-    nodes.extend_from_slice(source.attributes(node));
-    for child in source.children(node) {
-        collect_source_nodes(source, *child, nodes);
+// Effective preorder, including attributes immediately after their owner.
+// Charge before matching each candidate. A failed visit never walks the suffix.
+fn visit_candidates(
+    source: &Document,
+    node: NodeId,
+    request_id: &str,
+    control: &mut InvocationControl,
+    visit: &mut impl FnMut(NodeId, &mut InvocationControl) -> Result<(), ExecutionFailure>,
+) -> Result<(), ExecutionFailure> {
+    for candidate in std::iter::once(node).chain(source.attributes(node).iter().copied()) {
+        control
+            .charge(WorkDomain::XPathNodeVisit, 1)
+            .map_err(|failure| control_failure(failure, request_id))?;
+        visit(candidate, control)?;
     }
+    for &child in source.children(node) {
+        visit_candidates(source, child, request_id, control, visit)?;
+    }
+    Ok(())
 }

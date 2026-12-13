@@ -124,6 +124,7 @@ fn selected_b19_child_arithmetic() {
     let source = Document::from_parsed(parse_document("urn:b19:source", b"<r><a>2</a><a>99</a><b>3</b><bad>word</bad><nbsp>&#xA0;2&#xA0;</nbsp><n-1>4</n-1></r>", super::super::super::super::XML_LIMITS).unwrap()).unwrap();
     for version in ["1.0", "2.0", "3.0"] {
         for (expression, expected) in [
+            ("a+b+c", "NaN"),
             ("a+b", "5"),
             ("a * b", "6"),
             ("n-1+b", "7"),
@@ -135,15 +136,7 @@ fn selected_b19_child_arithmetic() {
             let compiled = selected_child_program(version, expression).unwrap();
             arithmetic_controls(&compiled, &source, expected);
         }
-        for excluded in [
-            "a mod 2",
-            "a+b+c",
-            "(a+b)",
-            "a/@v+b",
-            "p:a+b",
-            "a+number(b)",
-            "$a+b",
-        ] {
+        for excluded in ["a mod 2", "(a+b)", "a/@v+b", "p:a+b", "a+number(b)", "$a+b"] {
             assert_eq!(
                 selected_child_program(version, excluded)
                     .unwrap_err()
@@ -180,6 +173,7 @@ fn selected_b19_child_subtraction() {
     .unwrap();
     for version in ["1.0", "2.0", "3.0"] {
         for (expression, expected) in [
+            ("n-2 - n-1 - bad", "NaN"),
             ("n-2 - n-1", "-1"),
             ("n-1 - n-2", "1"),
             ("n-2 - n-2", "0"),
@@ -202,12 +196,7 @@ fn selected_b19_child_subtraction() {
             .unwrap(),
             "literal-name"
         );
-        for expression in [
-            "n-2 - n-1 - bad",
-            "(n-2 - n-1)",
-            "n-2/@a - n-1/@a",
-            "n-2 - 3",
-        ] {
+        for expression in ["(n-2 - n-1)", "n-2/@a - n-1/@a", "n-2 - 3"] {
             assert_eq!(
                 selected_child_program(version, expression)
                     .unwrap_err()

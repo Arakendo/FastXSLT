@@ -651,3 +651,63 @@ fn selected_descendant_child_path_equality_condition() {
         }
     }
 }
+
+#[test]
+fn named_child_nonempty_condition_checks_each_child_string_value() {
+    let compile = |test: &str| {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/><xsl:template match="r"><xsl:if test="{test}">yes</xsl:if>|<xsl:value-of select="name()"/></xsl:template></xsl:stylesheet>"#
+        );
+        selected(&[(PRINCIPAL, &xml)])
+    };
+    for test in ["b[not(.='')]", "b[not(.=&quot;&quot;)]"] {
+        let compiled = compile(test).unwrap();
+        for (source, expected) in [
+            ("<r><b/><b><i>雪</i></b></r>", "yes|r"),
+            ("<r><b> </b></r>", "yes|r"),
+            ("<r><b><!--skip--></b></r>", "|r"),
+            ("<r><c/></r>", "|r"),
+        ] {
+            let input = super::super::super::source_numbers::input(source);
+            super::super::super::source_arithmetic::measured_controls(
+                &compiled,
+                &input,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &input,
+                    "cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
+            );
+        }
+    }
+    for test in [
+        "b[not(.='x')]",
+        "b/c[not(.='')]",
+        "b[not(.='')][1]",
+        "*[not(.='')]",
+    ] {
+        assert_eq!(
+            compile(test).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

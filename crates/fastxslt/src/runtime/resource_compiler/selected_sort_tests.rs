@@ -68,6 +68,55 @@ fn selected_b30_numeric_context_sort() {
     }
 }
 
+#[test]
+fn numeric_context_sort_ignores_static_case_order() {
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:numeric-case",
+            b"<r><n>10</n><n>x</n><n>2</n><n>-0</n><n>02</n><n>0</n><n>X</n></r>",
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = |sort: &str| {
+            format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/n">{sort}<xsl:value-of select="."/>;</xsl:for-each></xsl:template></xsl:stylesheet>"#
+            )
+        };
+        for (order, expected) in [
+            ("ascending", "x;X;-0;0;2;02;10;"),
+            ("descending", "10;2;02;-0;0;x;X;"),
+        ] {
+            for attrs in [
+                "",
+                "case-order='upper-first'",
+                "select='.' case-order='lower-first'",
+            ] {
+                let sort = format!("<xsl:sort data-type='number' order='{order}' {attrs}/>");
+                sort_controls(
+                    &selected(&[(PRINCIPAL, &sheet(&sort))]).unwrap(),
+                    &source,
+                    expected,
+                );
+            }
+        }
+        for sort in [
+            "<xsl:sort data-type='number' case-order='{$v}'/>",
+            "<xsl:sort data-type='number' case-order='other'/>",
+            "<xsl:sort data-type='number' case-order='upper-first' lang='en'/>",
+            "<xsl:sort data-type='number' case-order='upper-first' select='@n'/>",
+            "<xsl:sort data-type='number' case-order='upper-first'/><xsl:sort/>",
+            "<xsl:sort/><xsl:sort data-type='number' case-order='lower-first'/>",
+        ] {
+            let failure = selected(&[(PRINCIPAL, &sheet(sort))]).unwrap_err();
+            assert_eq!(failure.category, FailureCategory::Unsupported, "{sort}");
+            assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}
+
 fn sort_controls(compiled: &StylesheetProgram, source: &Document, expected: &str) {
     let mut control = InvocationControl::unbounded();
     assert_eq!(
@@ -525,7 +574,7 @@ fn selected_b30_apply_attribute_text_sort() {
             );
             let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
             sort_controls(&compiled, &source, expected);
-            for key in ["@p:v", "v", "name(.)", "@*"] {
+            for key in ["@p:v", "v/sub", "name(.)", "@*"] {
                 assert_eq!(
                     selected(&[(
                         PRINCIPAL,
@@ -589,7 +638,15 @@ fn selected_b30_apply_numeric_attribute_sort() {
             );
             let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
             sort_controls(&compiled, &source, expected);
-            for key in ["@p:v", ".", "v[1]", "position()", "@v+1", "@*"] {
+            // With a context key all five values are nonnumeric, including
+            // the text node. Both orders must preserve their input order.
+            let context = style.replace("select=\"@v\"", "select=\".\"");
+            sort_controls(
+                &selected(&[(PRINCIPAL, &context)]).unwrap(),
+                &source,
+                "T:1/5;A:2/5;B:3/5;C:4/5;D:5/5;",
+            );
+            for key in ["@p:*", "v[1]", "position()", "@v+1", "@*"] {
                 assert_eq!(
                     selected(&[(
                         PRINCIPAL,
@@ -640,7 +697,7 @@ fn selected_b30_apply_context_text_sort() {
                 let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
                 sort_controls(&compiled, &source, expected);
                 for sort in [
-                    r#"<xsl:sort data-type="number"/>"#,
+                    r#"<xsl:sort select="position()" data-type="number"/>"#,
                     r#"<xsl:sort lang="en"/>"#,
                     r#"<xsl:sort select="name(.)"/>"#,
                 ] {
@@ -929,10 +986,13 @@ fn selected_b30_static_case_order_sort() {
                 let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
                 sort_controls(&compiled, &source, expected);
                 let numeric = style.replace("<xsl:sort ", r#"<xsl:sort data-type="number" "#);
-                assert_eq!(
-                    selected(&[(PRINCIPAL, &numeric)]).unwrap_err().category,
-                    FailureCategory::Unsupported
-                );
+                let numeric = selected(&[(PRINCIPAL, &numeric)]);
+                if lang.is_empty() {
+                    // Every key converts to NaN, so even descending order is stable.
+                    sort_controls(&numeric.unwrap(), &source, "A;B;C;D;E;F;");
+                } else {
+                    assert_eq!(numeric.unwrap_err().category, FailureCategory::Unsupported);
+                }
                 let dynamic =
                     style.replace(&format!("case-order=\"{case}\""), r#"case-order="{$case}""#);
                 assert_eq!(
@@ -1027,7 +1087,9 @@ fn selected_b30_child_attribute_text_sort() {
             assert_eq!(
                 selected(&[(
                     PRINCIPAL,
-                    &style.replace("<xsl:sort ", r#"<xsl:sort data-type="number" "#)
+                    &style
+                        .replace("v/@a", "g/v/@a")
+                        .replace("<xsl:sort ", r#"<xsl:sort data-type="number" "#)
                 )])
                 .unwrap_err()
                 .category,
@@ -1314,6 +1376,620 @@ fn selected_attribute_then_child_text_sort_in_dispatch() {
                 selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
                 FailureCategory::Unsupported,
                 "{excluded}"
+            );
+        }
+    }
+}
+
+fn single_dispatch_sort(version: &str, attrs: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r/n" mode="sorted"><xsl:sort {attrs}/></xsl:apply-templates>|<xsl:value-of select="position()"/></xsl:template><xsl:template match="n" mode="sorted"><xsl:value-of select="@id"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template></xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn selected_single_child_text_sort_in_dispatch() {
+    let xml = br#"<r xmlns:p="urn:other"><n id="A"><key>2</key><key>0</key></n><n id="B"><key>10</key></n><n id="C"/><n id="D"><key>1<x>0</x></key></n><n id="E"><p:key>3</p:key></n></r>"#;
+    let source = Document::from_parsed(
+        parse_document("urn:b33:child-sort", xml, super::super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (attrs, expected) in [
+            ("select='key'", "C:1/5;E:2/5;B:3/5;D:4/5;A:5/5;|1"),
+            (
+                "select='key' data-type='text' order='ascending'",
+                "C:1/5;E:2/5;B:3/5;D:4/5;A:5/5;|1",
+            ),
+            (
+                "select='key' order='descending'",
+                "A:1/5;B:2/5;D:3/5;C:4/5;E:5/5;|1",
+            ),
+        ] {
+            let compiled = selected(&[(PRINCIPAL, &single_dispatch_sort(version, attrs))]).unwrap();
+            sort_controls(&compiled, &source, expected);
+        }
+    }
+    let longest = "a".repeat(4096);
+    let within = single_dispatch_sort("1.0", &format!("select='{longest}'"));
+    assert!(selected(&[(PRINCIPAL, &within)]).is_ok());
+    let overlong = format!("select='{longest}a'");
+    for attrs in [
+        overlong.as_str(),
+        "select='key' data-type='number'",
+        "select='q:key' xmlns:q='urn:q' data-type='number'",
+        "select='&#xe9;'",
+        "select='key[1]'",
+        "select='key/sub'",
+        "select='*'",
+        "select='key' lang='en'",
+        "select='key' case-order='upper-first'",
+        "select='key' order='{$order}'",
+    ] {
+        let error = selected(&[(PRINCIPAL, &single_dispatch_sort("1.0", attrs))]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported, "{attrs}");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+fn child_attribute_sort_source() -> Document {
+    Document::from_parsed(parse_document(
+        "urn:child-attribute-sort",
+        br#"<r xmlns:q="urn:other"><n id="A"><k a="2"/><k a="0"/></n><n id="B"><k/><k a="10"/></n><n id="C"/><n id="D"><k a="10"/></n><n id="E"><k a="bad"/></n><n id="F"><q:k a="0"/><k q:a="0"/></n></r>"#,
+        super::super::super::XML_LIMITS,
+    ).unwrap()).unwrap()
+}
+
+#[test]
+fn selected_iteration_numeric_child_attribute_sort() {
+    let source = child_attribute_sort_source();
+    let sheet = |sorts: &str| {
+        format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/n">{sorts}<xsl:value-of select="@id"/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    for key in ["k/@a", "child::k/@a"] {
+        for (order, expected) in [("ascending", "CEFABD"), ("descending", "BDACEF")] {
+            let sort = format!("<xsl:sort select='{key}' data-type='number' order='{order}'/>");
+            let compiled = selected(&[(PRINCIPAL, &sheet(&sort))]).unwrap();
+            sort_controls(&compiled, &source, expected);
+        }
+    }
+    let sort = "<xsl:sort select='child::k/@a' data-type='number'/>";
+    for sorts in [
+        format!("{sort}<xsl:sort/>"),
+        format!("<xsl:sort/>{sort}"),
+        sort.replace("/>", " lang='en'/>"),
+        sort.replace("child::", "descendant::"),
+        sort.replace("k/@a", "k[1]/@a"),
+    ] {
+        let error = selected(&[(PRINCIPAL, &sheet(&sorts))]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported, "{sorts}");
+    }
+}
+
+#[test]
+fn selected_qualified_child_dispatch_sort_resolves_on_sort_element() {
+    let xml = br#"<r xmlns:q="urn:key" xmlns:p="urn:wrong"><n id="A"><q:k>b</q:k><q:k>a</q:k></n><n id="B"><q:k>a</q:k></n><n id="C"><k>z</k><p:k>z</p:k></n><n id="D"><q:k>a</q:k></n></r>"#;
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:qualified-dispatch",
+            xml,
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (options, expected) in [
+            ("", "C:1/4;B:2/4;D:3/4;A:4/4;|1"),
+            (
+                "data-type='text' order='descending'",
+                "A:1/4;B:2/4;D:3/4;C:4/4;|1",
+            ),
+        ] {
+            let style = single_dispatch_sort(
+                version,
+                &format!("xmlns:p='urn:key' select='p:k' {options}"),
+            )
+            .replace("<xsl:stylesheet ", "<xsl:stylesheet xmlns:p='urn:wrong' ");
+            sort_controls(
+                &selected(&[(PRINCIPAL, &style)]).unwrap(),
+                &source,
+                expected,
+            );
+        }
+        let unbound = single_dispatch_sort(version, "select='p:k'");
+        let failure = selected(&[(PRINCIPAL, &unbound)]).unwrap_err();
+        assert_eq!(failure.code, "XPST0081");
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn selected_qualified_child_dispatch_sort_bounds() {
+    let key =
+        |path: &str| single_dispatch_sort("1.0", &format!("xmlns:p='urn:key' select='{path}'"));
+    let longest = format!("p:{}", "a".repeat(4094));
+    assert!(selected(&[(PRINCIPAL, &key(&longest))]).is_ok());
+    for path in [
+        format!("{longest}a").as_str(),
+        "p:&#xe9;",
+        "&#xe9;:k",
+        "p:*",
+        "@p:k",
+        "p:k[1]",
+        "p:k/x",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &key(path))]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{path}"
+        );
+    }
+    for style in [
+        key("p:k").replace(
+            "</xsl:apply-templates>",
+            "<xsl:sort select='k'/></xsl:apply-templates>",
+        ),
+        key("p:k").replace("<xsl:sort ", "<xsl:sort lang='en' "),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn selected_dispatch_sort_reads_the_first_child_attribute_key() {
+    let source = child_attribute_sort_source();
+    for version in ["1.0", "2.0", "3.0"] {
+        for key in ["k/@a", "child::k/@a"] {
+            for (options, expected) in [
+                ("", "C:1/6;F:2/6;B:3/6;D:4/6;A:5/6;E:6/6;|1"),
+                (
+                    "data-type='text' order='descending'",
+                    "E:1/6;A:2/6;B:3/6;D:4/6;C:5/6;F:6/6;|1",
+                ),
+                (
+                    "data-type='number'",
+                    "C:1/6;E:2/6;F:3/6;A:4/6;B:5/6;D:6/6;|1",
+                ),
+                (
+                    "data-type='number' order='descending'",
+                    "B:1/6;D:2/6;A:3/6;C:4/6;E:5/6;F:6/6;|1",
+                ),
+            ] {
+                let style = single_dispatch_sort(version, &format!("select='{key}' {options}"));
+                let compiled = selected(&[(PRINCIPAL, &style)]).unwrap();
+                sort_controls(&compiled, &source, expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_dispatch_child_attribute_sort_bounds() {
+    for prefix in ["", "child::"] {
+        let name = "a".repeat(4096 - prefix.len() - "/@a".len());
+        let key = format!("{prefix}{name}/@a");
+        let within = single_dispatch_sort("1.0", &format!("select='{key}'"));
+        assert!(selected(&[(PRINCIPAL, &within)]).is_ok());
+        let overlong = single_dispatch_sort("1.0", &format!("select='{key}b'"));
+        assert_eq!(
+            selected(&[(PRINCIPAL, &overlong)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+    for attrs in [
+        "select='k/b/@a'",
+        "select='k[1]/@a'",
+        "select='child::*/@a'",
+        "select='k/@*'",
+        "select='descendant::k/@a'",
+        "select='k/attribute::a'",
+        "xmlns:q='urn:q' select='q:k/@a'",
+        "xmlns:q='urn:q' select='k/@q:a'",
+        "select='&#xe9;/@a'",
+        "select='k/@&#xe9;'",
+        "select='k/@a' order='{$order}'",
+        "select='k/@a' lang='en'",
+    ] {
+        let style = single_dispatch_sort("1.0", attrs);
+        let error = selected(&[(PRINCIPAL, &style)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported, "{attrs}");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+    let multi = single_dispatch_sort("1.0", "select='k/@a'").replace(
+        "</xsl:apply-templates>",
+        "<xsl:sort select='k/@a'/></xsl:apply-templates>",
+    );
+    assert_eq!(
+        selected(&[(PRINCIPAL, &multi)]).unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn qualified_numeric_dispatch_sort_uses_expanded_attribute_names() {
+    let source = Document::from_parsed(parse_document(
+        "urn:numeric-attribute",
+        br#"<r xmlns:q="urn:key" xmlns:p="urn:other"><n id="A" q:k="10" p:k="1"/><n id="B" k="0" p:k="4"/><n id="C" q:k="2"/><n id="D" q:k="bad"/><n id="E" xmlns:t="urn:key" t:k="02"/></r>"#,
+        super::super::super::XML_LIMITS,
+    ).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (order, expected) in [
+            ("ascending", "B:1/5;D:2/5;C:3/5;E:4/5;A:5/5;|1"),
+            ("descending", "A:1/5;C:2/5;E:3/5;B:4/5;D:5/5;|1"),
+        ] {
+            let style = single_dispatch_sort(
+                version,
+                &format!("xmlns:p='urn:key' select='@p:k' data-type='number' order='{order}'"),
+            )
+            .replace("<xsl:stylesheet ", "<xsl:stylesheet xmlns:p='urn:other' ");
+            sort_controls(
+                &selected(&[(PRINCIPAL, &style)]).unwrap(),
+                &source,
+                expected,
+            );
+        }
+        let unbound = single_dispatch_sort(version, "select='@p:k' data-type='number'");
+        let failure = selected(&[(PRINCIPAL, &unbound)]).unwrap_err();
+        assert_eq!(failure.code, "XPST0081");
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn qualified_numeric_dispatch_sort_is_a_single_bounded_attribute() {
+    let sheet = |key: &str| {
+        single_dispatch_sort(
+            "1.0",
+            &format!("xmlns:p='urn:key' select='{key}' data-type='number'"),
+        )
+    };
+    let longest = format!("@p:{}", "a".repeat(4093));
+    assert!(selected(&[(PRINCIPAL, &sheet(&longest))]).is_ok());
+    for key in [
+        format!("{longest}x").as_str(),
+        "@p:&#xe9;",
+        "@&#xe9;:k",
+        "@p:*",
+        "@p:k[1]",
+        "a/@p:k",
+        "@p:k/x",
+        "@p:k|@k",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet(key))]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{key}"
+        );
+    }
+    for style in [
+        sheet("@p:k").replace("data-type='number'", "data-type='text'"),
+        sheet("@p:k").replace("data-type='number'", ""),
+        sheet("@p:k").replace(
+            "</xsl:apply-templates>",
+            "<xsl:sort select='k'/></xsl:apply-templates>",
+        ),
+        sheet("@p:k").replace("<xsl:sort ", "<xsl:sort lang='en' "),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn numeric_attribute_sort_trims_only_xml_whitespace() {
+    let source = Document::from_parsed(parse_document(
+        "urn:numeric-whitespace",
+        b"<r><n id='A' k='2'/><n id='B' k='&#xA0;8'/><n id='C' k='&#x9;3&#xD;&#xA; '/><n id='D' k='1&#x2003;'/><n id='E' k='bad'/></r>",
+        super::super::super::XML_LIMITS,
+    ).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (order, expected) in [
+            ("ascending", "B:1/5;D:2/5;E:3/5;A:4/5;C:5/5;|1"),
+            ("descending", "C:1/5;A:2/5;B:3/5;D:4/5;E:5/5;|1"),
+        ] {
+            let style = single_dispatch_sort(
+                version,
+                &format!("select='@k' data-type='number' order='{order}'"),
+            );
+            sort_controls(
+                &selected(&[(PRINCIPAL, &style)]).unwrap(),
+                &source,
+                expected,
+            );
+        }
+    }
+}
+
+#[test]
+fn dispatch_text_union_takes_first_in_document_order() {
+    let source = Document::from_parsed(parse_document(
+        "urn:dispatch-union",
+        b"<r><n id='A'><p><name><k>b</k></name></p><name><k>a</k></name></n><n id='B'><name><k>a</k><k>z</k></name><p><name><k>z</k></name></p></n><n id='C'/><n id='D'><name><k>a</k></name></n></r>",
+        super::super::super::XML_LIMITS,
+    ).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for key in [
+            "name/k | p/name/k",
+            "p/name/k|name/k",
+            "name/k&#x9;|&#xA;p/name/k",
+        ] {
+            for (options, expected) in [
+                ("", "C:1/4;B:2/4;D:3/4;A:4/4;|1"),
+                (
+                    "data-type='text' order='descending'",
+                    "A:1/4;B:2/4;D:3/4;C:4/4;|1",
+                ),
+            ] {
+                let style = single_dispatch_sort(version, &format!("select='{key}' {options}"));
+                sort_controls(
+                    &selected(&[(PRINCIPAL, &style)]).unwrap(),
+                    &source,
+                    expected,
+                );
+            }
+        }
+        let repeated = single_dispatch_sort(version, "select='name/k|name/k'");
+        sort_controls(
+            &selected(&[(PRINCIPAL, &repeated)]).unwrap(),
+            &source,
+            "C:1/4;A:2/4;B:3/4;D:4/4;|1",
+        );
+    }
+}
+
+#[test]
+fn dispatch_text_union_keeps_two_bounded_child_paths() {
+    let style = |key: &str| single_dispatch_sort("1.0", &format!("select='{key}'"));
+    let longest = format!("a|{}", "b".repeat(4094));
+    assert!(selected(&[(PRINCIPAL, &style(&longest))]).is_ok());
+    for path in [
+        format!("{longest}b").as_str(),
+        "|a",
+        "a|",
+        "a|b|c",
+        "a|b/c/d/e",
+        "a|@k",
+        "a|p:k",
+        "a|*",
+        "a|k[1]",
+        "a|//b",
+        "a|&#xe9;",
+        "a|&#xA0;b",
+    ] {
+        let failure = selected(&[(PRINCIPAL, &style(path))]).unwrap_err();
+        assert_eq!(failure.category, FailureCategory::Unsupported, "{path}");
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+    }
+    for sheet in [
+        style("a|b").replace("<xsl:sort ", "<xsl:sort data-type='number' "),
+        style("a|b").replace("<xsl:sort ", "<xsl:sort lang='en' "),
+        style("a|b").replace(
+            "</xsl:apply-templates>",
+            "<xsl:sort select='k'/></xsl:apply-templates>",
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn b34_dispatch_numeric_context_preserves_stable_ties_and_focus() {
+    let source = Document::from_parsed(parse_document(
+        "urn:dispatch-numbers",
+        br#"<r><n id="a">1<x>0</x></n><n id="b">bad</n><n id="c">2</n><n id="d"/><n id="e"> 2.0 </n><n id="f">-1</n></r>"#,
+        super::super::super::XML_LIMITS,
+    ).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (order, expected) in [
+            ("", "b:1/6;d:2/6;f:3/6;c:4/6;e:5/6;a:6/6;|1"),
+            (
+                "order='ascending'",
+                "b:1/6;d:2/6;f:3/6;c:4/6;e:5/6;a:6/6;|1",
+            ),
+            (
+                "order='descending'",
+                "a:1/6;c:2/6;e:3/6;f:4/6;b:5/6;d:6/6;|1",
+            ),
+        ] {
+            for key in ["", "select='.'"] {
+                let xml =
+                    single_dispatch_sort(version, &format!("{key} data-type='number' {order}"));
+                sort_controls(&selected(&[(PRINCIPAL, &xml)]).unwrap(), &source, expected);
+            }
+        }
+        for attrs in [
+            "lang='en'",
+            "case-order='upper-first'",
+            "order='{@order}'",
+            "select='name'",
+            "select='a|b'",
+        ] {
+            let xml = single_dispatch_sort(version, &format!("data-type='number' {attrs}"));
+            assert_eq!(
+                selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{attrs}"
+            );
+        }
+        let multi = single_dispatch_sort(version, "data-type='number'").replace(
+            "</xsl:apply-templates>",
+            "<xsl:sort/></xsl:apply-templates>",
+        );
+        assert_eq!(
+            selected(&[(PRINCIPAL, &multi)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+fn union_iteration_sheet(version: &str, selection: &str, sort: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="{selection}">{sort}<xsl:value-of select="@id"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:for-each>|<xsl:value-of select="position()"/></xsl:template></xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn b34_sorted_union_iteration_preserves_document_order_and_focus() {
+    let source=Document::from_parsed(parse_document("urn:iteration-union",
+        b"<r><a id='A'><b>2</b><d>0</d></a><c id='B'><d>10</d><b>1</b></c><c id='C'/><a id='D'><d>2</d></a></r>",
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (selection, key, options, expected) in [
+            (
+                "r/c|r/a",
+                "d|b",
+                "data-type='number'",
+                "C:1/4;A:2/4;D:3/4;B:4/4;|1",
+            ),
+            (
+                "r/a | r/c",
+                "b | d",
+                "data-type='number' order='descending'",
+                "B:1/4;A:2/4;D:3/4;C:4/4;|1",
+            ),
+            ("r/c|r/a", "d|b", "", "C:1/4;B:2/4;A:3/4;D:4/4;|1"),
+            (
+                "r/a|r/a",
+                "d|d",
+                "data-type='text' order='ascending'",
+                "A:1/2;D:2/2;|1",
+            ),
+        ] {
+            let sort = format!("<xsl:sort select='{key}' {options}/>");
+            let xml = union_iteration_sheet(version, selection, &sort);
+            sort_controls(&selected(&[(PRINCIPAL, &xml)]).unwrap(), &source, expected);
+        }
+    }
+}
+
+#[test]
+fn b34_sorted_union_iteration_checks_placement_and_bounds() {
+    let sort = "<xsl:sort select='b|d'/>";
+    for content in ["<before/>", "<![CDATA[ visible ]]>"] {
+        let xml = union_iteration_sheet("1.0", "r/a|r/c", &format!("{content}{sort}"));
+        let err = selected(&[(PRINCIPAL, &xml)]).unwrap_err();
+        assert_eq!(err.code, "XTSE0010");
+        assert_eq!(err.category, FailureCategory::Invalid);
+    }
+    let valid = union_iteration_sheet(
+        "1.0",
+        "r/a|r/c",
+        &format!("<![CDATA[  ]]><?p text?><!--comment-->{sort}"),
+    );
+    assert!(selected(&[(PRINCIPAL, &valid)]).is_ok());
+    for (selection, key) in [
+        ("r/a|r/c", ""),
+        ("r/a|r/c", "<xsl:sort/>"),
+        ("r/a|r/c", "<xsl:sort select='b|d' lang='en'/>"),
+        ("r/a|r/c", "<xsl:sort select='b|d' order='{@o}'/>"),
+        ("r/a|r/c", "<xsl:sort select='b|d'/><xsl:sort/>"),
+        ("r/a|r/c", "<xsl:sort select='b|d|e'/>"),
+        ("r/a|r/c", "<xsl:sort select='b|@d'/>"),
+        ("r/a|r/c|r/e", sort),
+        ("r/a|r/*", sort),
+        ("r/a|r/c[1]", sort),
+        ("r/a/b/c|r/c", sort),
+        ("r/a", "<xsl:sort select='b|d' data-type='number'/>"),
+    ] {
+        let xml = union_iteration_sheet("1.0", selection, key);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{xml}"
+        );
+    }
+}
+
+fn rooted_children_sheet(version: &str, select: &str, sort: &str, dispatch: bool) -> String {
+    let body = r#"<xsl:value-of select="."/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;"#;
+    let instruction = if dispatch {
+        format!(r#"<xsl:apply-templates select="{select}">{sort}</xsl:apply-templates>"#)
+    } else {
+        format!(r#"<xsl:for-each select="{select}">{sort}{body}</xsl:for-each>"#)
+    };
+    format!(
+        r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:for-each select="r/e">{instruction}|<xsl:value-of select="name()"/></xsl:for-each></xsl:template>
+        <xsl:template match="node()">{body}</xsl:template>
+    </xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn rooted_children_include_all_direct_node_kinds_in_both_consumers() {
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:rooted-children",
+            b"<r attr='ignored'>z<!--b--><e>c<inner>d</inner></e><?p a?></r>",
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for dispatch in [false, true] {
+            for (path, sort, expected) in [
+                ("/r/node()", "", "z:1/4;b:2/4;cd:3/4;a:4/4;|e"),
+                (
+                    "/r/node()",
+                    r#"<xsl:sort select="." order="ascending"/>"#,
+                    "a:1/4;b:2/4;cd:3/4;z:4/4;|e",
+                ),
+                ("/missing/node()", "", "|e"),
+            ] {
+                let xml = rooted_children_sheet(version, path, sort, dispatch);
+                let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+                if sort.is_empty() {
+                    assert_eq!(
+                        execute(
+                            &compiled,
+                            &source,
+                            "unsorted",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        expected
+                    );
+                } else {
+                    sort_controls(&compiled, &source, expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn rooted_children_preserve_selection_bounds() {
+    let name = "r".repeat(4096 - "/".len() - "/node()".len());
+    for dispatch in [false, true] {
+        let compile = |path: &str| {
+            selected(&[(PRINCIPAL, &rooted_children_sheet("1.0", path, "", dispatch))])
+        };
+        assert!(compile(&format!("/{name}/node()")).is_ok());
+        for path in [
+            format!("/{name}a/node()").as_str(),
+            "/r/e/node()",
+            "/*/node()",
+            "/p:r/node()",
+            "/r/node()[1]",
+            "/r/node()/e",
+        ] {
+            assert_eq!(
+                compile(path).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{path}"
             );
         }
     }

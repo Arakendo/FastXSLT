@@ -8,78 +8,88 @@ use crate::xslt::golden_semantics_experiment::SortKey;
 pub(super) fn compile(
     document: &Document,
     parent: NodeId,
+    union_iteration: bool,
 ) -> Result<(Vec<SortKey>, Vec<NodeId>), CompileFailure> {
     let mut count = 0;
+    let mut requires_sole_key = false;
     for child in meaningful_children(document, parent) {
         if !is_xslt_element(document, child, "sort") {
             continue;
         }
         count += 1;
-        if count > 4 {
+        if count > 4 || requires_sole_key {
             return Err(refusal(document, child));
         }
+        let select = optional_attribute(document, child, None, "select").unwrap_or(".");
+        let kind = optional_attribute(document, child, None, "data-type");
+        let iteration = !union_iteration && is_xslt_element(document, parent, "for-each");
         for attribute in document.attributes(child) {
             let name = document.name(*attribute).expect("attribute name");
             let static_text_control = matches!(
                 (name.local.as_str(), document.value(*attribute)),
                 ("lang", Some("en" | "en-US"))
                     | ("case-order", Some("upper-first" | "lower-first"))
-            ) && is_xslt_element(document, parent, "for-each")
-                && matches!(
-                    optional_attribute(document, child, None, "data-type"),
-                    None | Some("text")
-                );
+            ) && iteration
+                && matches!(kind, None | Some("text"));
             let ignored_numeric_language = name.local == "lang"
-                && is_xslt_element(document, parent, "for-each")
-                && optional_attribute(document, child, None, "data-type") == Some("number")
+                && iteration
+                && kind == Some("number")
                 && document
                     .value(*attribute)
                     .is_some_and(|v| v.len() <= 4096 && !v.contains(['{', '}']));
+            let ignored_numeric_case = name.local == "case-order"
+                && matches!(
+                    document.value(*attribute),
+                    Some("upper-first" | "lower-first")
+                )
+                && iteration
+                && count == 1
+                && kind == Some("number")
+                && select == "."
+                && optional_attribute(document, child, None, "lang").is_none();
+            requires_sole_key |= ignored_numeric_case;
             if name.namespace.is_some()
                 || !(matches!(name.local.as_str(), "select" | "data-type" | "order")
                     || static_text_control
+                    || ignored_numeric_case
                     || ignored_numeric_language)
             {
                 return Err(refusal(document, *attribute));
             }
         }
-        let select = optional_attribute(document, child, None, "select").unwrap_or(".");
-        let admitted = match optional_attribute(document, child, None, "data-type") {
-            Some("number") => numeric_key(select),
-            None | Some("text") => {
-                matches!(select, "." | "name(.)")
-                    || (select == "*" && is_xslt_element(document, parent, "for-each"))
-                    || (is_xslt_element(document, parent, "for-each")
-                        && select.len() <= 4096
-                        && select.split_once("/@").is_some_and(|(child, attribute)| {
-                            is_ascii_ncname(child) && is_ascii_ncname(attribute)
-                        }))
-                    || (is_xslt_element(document, parent, "for-each")
-                        && select.len() <= 4096
-                        && select.split_once(':').is_some_and(|(prefix, local)| {
-                            is_ascii_ncname(prefix) && is_ascii_ncname(local)
-                        }))
-                    || (is_xslt_element(document, parent, "for-each")
-                        && select.len() <= 4096
-                        && select.strip_prefix("//").is_some_and(is_ascii_ncname))
-                    || (is_xslt_element(document, parent, "for-each")
-                        && select.len() <= 4096
-                        && select.strip_prefix("ancestor::").is_some_and(|path| {
-                            path.split_once("/@").is_some_and(|(ancestor, attribute)| {
-                                is_ascii_ncname(ancestor) && is_ascii_ncname(attribute)
-                            })
-                        }))
-                    || (is_xslt_element(document, parent, "for-each")
-                        && select.len() <= 4096
-                        && super::xpath_string_literal(select).is_some())
-                    || (is_xslt_element(document, parent, "apply-templates")
-                        && named_child_sort_path(select))
-                    || attribute_substring(select)
-                    || (select.len() <= 4096 && is_ascii_ncname(select))
-                    || (select.len() <= 4096
-                        && select.strip_prefix('@').is_some_and(is_ascii_ncname))
+        let dispatch_attribute =
+            is_xslt_element(document, parent, "apply-templates") && child_attribute_key(select);
+        let admitted = if union_iteration {
+            requires_sole_key = true;
+            child_sort_union(select) && matches!(kind, None | Some("text" | "number"))
+        } else {
+            match kind {
+                Some("number") => {
+                    let sole_numeric_attribute = count == 1
+                        && iteration
+                        && child_attribute_key(select)
+                        && optional_attribute(document, child, None, "lang").is_none();
+                    requires_sole_key |= sole_numeric_attribute;
+                    dispatch_attribute
+                        || sole_numeric_attribute
+                        || numeric_key(select)
+                        || (is_xslt_element(document, parent, "apply-templates")
+                            && qualified_attribute_key(select))
+                }
+                None | Some("text") => {
+                    dispatch_attribute
+                        || matches!(select, "." | "name(.)")
+                        || super::value_admission::qualified_child_step(select)
+                        || (iteration && iteration_text_key(select))
+                        || (is_xslt_element(document, parent, "apply-templates")
+                            && (named_child_sort_path(select) || child_sort_union(select)))
+                        || attribute_substring(select)
+                        || (select.len() <= 4096 && is_ascii_ncname(select))
+                        || (select.len() <= 4096
+                            && select.strip_prefix('@').is_some_and(is_ascii_ncname))
+                }
+                _ => false,
             }
-            _ => false,
         };
         if !admitted
             || !matches!(
@@ -90,10 +100,28 @@ pub(super) fn compile(
             return Err(refusal(document, child));
         }
     }
+    if union_iteration && count == 0 {
+        return Err(refusal(document, parent));
+    }
     if count == 0 {
         return Ok((Vec::new(), Vec::new()));
     }
     super::super::super::sort_compiler::compile_sort_keys_with_compatibility(document, parent, true)
+}
+
+fn iteration_text_key(select: &str) -> bool {
+    select.len() <= 4096
+        && (select == "*"
+            || select.split_once("/@").is_some_and(|(child, attribute)| {
+                is_ascii_ncname(child) && is_ascii_ncname(attribute)
+            })
+            || select.strip_prefix("//").is_some_and(is_ascii_ncname)
+            || select.strip_prefix("ancestor::").is_some_and(|path| {
+                path.split_once("/@").is_some_and(|(ancestor, attribute)| {
+                    is_ascii_ncname(ancestor) && is_ascii_ncname(attribute)
+                })
+            })
+            || super::xpath_string_literal(select).is_some())
 }
 
 fn numeric_key(select: &str) -> bool {
@@ -129,10 +157,17 @@ pub(super) fn compile_apply(
         [sort] => {
             let key = optional_attribute(document, *sort, None, "select").unwrap_or(".");
             let kind = optional_attribute(document, *sort, None, "data-type");
+            let child_name = key.is_ascii()
+                && ((key.len() <= 4096 && is_ascii_ncname(key))
+                    || super::value_admission::qualified_child_step(key));
             let admitted = if key == "." {
+                matches!(kind, None | Some("text" | "number"))
+            } else if child_name || child_sort_union(key) {
                 matches!(kind, None | Some("text"))
+            } else if qualified_attribute_key(key) {
+                kind == Some("number")
             } else {
-                key.strip_prefix('@').is_some_and(is_ascii_ncname)
+                (key.strip_prefix('@').is_some_and(is_ascii_ncname) || child_attribute_key(key))
                     && matches!(kind, None | Some("text" | "number"))
             };
             if !admitted {
@@ -164,13 +199,40 @@ pub(super) fn compile_apply(
     super::template_invocation_compiler::compile_apply_templates_with_sorts(
         document,
         element,
-        &mut compile,
+        &mut |document, element| compile(document, element, false),
     )
     .map(Some)
 }
 
+fn qualified_attribute_key(select: &str) -> bool {
+    select.len() <= 4096
+        && select.is_ascii()
+        && select
+            .strip_prefix('@')
+            .is_some_and(super::value_admission::qualified_child_step)
+}
+
+fn child_attribute_key(select: &str) -> bool {
+    select.len() <= 4096
+        && select.is_ascii()
+        && select.split_once("/@").is_some_and(|(child, attribute)| {
+            is_ascii_ncname(child.strip_prefix("child::").unwrap_or(child))
+                && is_ascii_ncname(attribute)
+        })
+}
+
 fn named_child_sort_path(select: &str) -> bool {
     select.len() <= 4096 && select.split('/').count() <= 3 && select.split('/').all(is_ascii_ncname)
+}
+
+pub(super) fn child_sort_union(select: &str) -> bool {
+    const SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
+    select.len() <= 4096
+        && select.is_ascii()
+        && select.split_once('|').is_some_and(|(left, right)| {
+            named_child_sort_path(left.trim_end_matches(SPACE))
+                && named_child_sort_path(right.trim_start_matches(SPACE))
+        })
 }
 
 fn attribute_substring(select: &str) -> bool {

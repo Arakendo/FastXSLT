@@ -434,10 +434,8 @@ fn materialize_computed_attribute_value(
                     "normalized string length requires a source context item",
                 )
             })?;
-            Ok(ResultAttribute {
-                name: attribute.name.clone(),
-                value: normalized_node_string_length(context.inputs, node, control)?.to_string(),
-            })
+            let length = normalized_node_string_length(context.inputs, node, control)?;
+            retain_decimal_attribute(attribute, length, context.request_id, control)
         }
         _ => materialize_attribute(
             &attribute.name,
@@ -547,10 +545,7 @@ fn materialize_source_node_variable_count(
                 format!("computed-attribute count requires a source-node variable: ${variable}"),
             )
         })?;
-    Ok(ResultAttribute {
-        name: attribute.name.clone(),
-        value: nodes.len().to_string(),
-    })
+    retain_decimal_attribute(attribute, nodes.len(), request_id, control)
 }
 
 fn materialize_number_attribute(
@@ -571,16 +566,15 @@ fn materialize_number_attribute(
         focus_size: focus.size,
         ..SequenceContext::new(None, None)
     };
+    let value =
+        super::number_executor::evaluate(inputs, instruction, execution, variables, control)?
+            .unwrap_or_default();
+    control
+        .charge(WorkDomain::ResultTextByte, value.len())
+        .map_err(|failure| control_failure(failure, request_id))?;
     Ok(ResultAttribute {
         name: attribute.name.clone(),
-        value: super::number_executor::evaluate(
-            inputs,
-            instruction,
-            execution,
-            variables,
-            control,
-        )?
-        .unwrap_or_default(),
+        value,
     })
 }
 
@@ -630,9 +624,22 @@ fn materialize_source_path_count(
     })?;
     let nodes = evaluate_location_path_union_controlled(source, node, alternatives, control)
         .map_err(|failure| control_failure(failure, request_id))?;
+    retain_decimal_attribute(attribute, nodes.len(), request_id, control)
+}
+
+fn retain_decimal_attribute(
+    attribute: &ComputedAttribute,
+    value: usize,
+    request_id: &str,
+    control: &mut InvocationControl,
+) -> Result<ResultAttribute, ExecutionFailure> {
+    let digits = value.max(1).ilog10() as usize + 1;
+    control
+        .charge(WorkDomain::ResultTextByte, digits)
+        .map_err(|failure| control_failure(failure, request_id))?;
     Ok(ResultAttribute {
         name: attribute.name.clone(),
-        value: nodes.len().to_string(),
+        value: value.to_string(),
     })
 }
 

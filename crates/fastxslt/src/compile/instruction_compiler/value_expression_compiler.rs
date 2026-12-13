@@ -1504,7 +1504,7 @@ fn parse_xslt10_variable_string_length_times_integer(expression: &str) -> Option
     (is_ascii_ncname(variable) && factor > 0).then_some((variable, factor))
 }
 
-fn parse_variable_boolean_call(expression: &str) -> Option<&str> {
+pub(super) fn parse_variable_boolean_call(expression: &str) -> Option<&str> {
     let variable = expression
         .trim()
         .strip_prefix("boolean(")?
@@ -1709,7 +1709,7 @@ fn apply_default_namespace(path: &mut LocationPath, namespace: &str) {
     }
 }
 
-fn parse_variable_position_predicate(predicate: &str) -> Option<(&str, bool)> {
+pub(super) fn parse_variable_position_predicate(predicate: &str) -> Option<(&str, bool)> {
     let predicate = predicate.trim();
     if let Some(variable) = predicate
         .strip_prefix('$')

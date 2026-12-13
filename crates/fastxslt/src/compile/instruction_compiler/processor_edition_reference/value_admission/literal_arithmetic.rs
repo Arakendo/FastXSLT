@@ -1,4 +1,4 @@
-//! Bounded literal-operand arithmetic eligibility, not evaluation.
+//! Bounded arithmetic eligibility. Shared lowering owns operator semantics.
 use super::{is_ascii_ncname, xpath_string_literal};
 
 pub(super) fn child_integer_addition(expression: &str) -> bool {
@@ -184,4 +184,47 @@ pub(super) fn decimal_integer_wildcard_addition(expression: &str) -> bool {
             .trim()
             .strip_suffix('.')
             .is_some_and(|s| !s.starts_with('+') && s.parse::<i32>().is_ok())
+}
+
+pub(in super::super) fn additive_chain(expression: &str, bindings: &[String]) -> bool {
+    use crate::xpath::binary_numeric_experiment::{BinaryNumericOperator as Op, split_paths};
+    if expression.len() > 4096 || !expression.is_ascii() || expression.contains(['(', ')']) {
+        return false;
+    }
+    let integer = |s: &str| s.bytes().all(|b| b.is_ascii_digit()) && s.parse::<i32>().is_ok();
+    let operand = |s: &str| {
+        integer(s)
+            || is_ascii_ncname(s)
+            || s.strip_prefix('$').is_some_and(|name| {
+                is_ascii_ncname(name) && bindings.iter().any(|binding| binding == name)
+            })
+    };
+    let term = |s: &str| match split_paths(s) {
+        Some((lhs, Op::Multiply, rhs)) => operand(lhs) && operand(rhs),
+        None => operand(s),
+        _ => false,
+    };
+
+    // Follow the shared splitter down the left spine without constructing IR.
+    let mut rest = expression.trim();
+    let mut terms = 1;
+    while let Some((left, op @ (Op::Add | Op::Subtract), right)) = split_paths(rest) {
+        if terms == 8 || !term(right) {
+            return false;
+        }
+        // The shared splitter also sees a minus after a digit in n2-1.
+        // Never take that shortcut for an unseparated name or variable.
+        if op == Op::Subtract
+            && rest[left.len()..].starts_with('-')
+            && !left
+                .rsplit(['+', '*', ' ', '\t', '\r', '\n'])
+                .next()
+                .is_some_and(|s| s.trim_start_matches('-').split('-').all(integer))
+        {
+            return false;
+        }
+        terms += 1;
+        rest = left;
+    }
+    terms >= 3 && term(rest)
 }

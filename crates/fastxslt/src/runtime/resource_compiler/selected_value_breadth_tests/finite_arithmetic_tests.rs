@@ -759,6 +759,7 @@ fn selected_b16_boolean_number_equality() {
 fn selected_b16_integer_subtraction() {
     for version in ["1.0", "2.0", "3.0"] {
         for (expression, expected) in [
+            ("1-2-3", "-4"),
             ("1-2", "-1"),
             ("7 - -3", "10"),
             ("-7 --3", "-4"),
@@ -780,7 +781,6 @@ fn selected_b16_integer_subtraction() {
             );
         }
         for expression in [
-            "1-2-3",
             "--1-2",
             "r/n - n",
             "1.5-1",
@@ -1010,6 +1010,167 @@ fn selected_b24_constant_modulo_conjunction() {
                 program(version, &excluded).unwrap_err().category,
                 FailureCategory::Unsupported,
                 "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn b34_legacy_variable_arithmetic_uses_xpath_whitespace_and_sign() {
+    for (value, expected) in [
+        ("+2", "NaN"),
+        ("&#160;2&#160;", "NaN"),
+        ("&#x2003;2", "NaN"),
+        ("&#x9;2&#xA;", "3"),
+        ("-2", "-1"),
+    ] {
+        let globals = format!(r#"<xsl:variable name="v" select="'{value}'"/>"#);
+        let body = r#"<xsl:value-of select="1 + $v"/>"#;
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/>{globals}<xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+        );
+        for compiled in [
+            binding_program("1.0", &globals, body),
+            selected(&[(PRINCIPAL, &xml)]).unwrap(),
+        ] {
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &input("<r/>"),
+                    "numeric",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected,
+                "{value}"
+            );
+        }
+    }
+}
+
+#[test]
+fn b34_variable_difference_uses_shared_legacy_arithmetic() {
+    let source = input("<doc/>");
+    for version in ["1.0", "2.0"] {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+        <xsl:output method="text"/>
+        <xsl:variable name="a-b" select="20"/>
+        <xsl:variable name="s" select="'+2'"/>
+        <xsl:template match="doc">
+            <xsl:variable name="v" select="'60'"/>
+            <xsl:value-of select="$v - $a-b"/>|<xsl:value-of select="$a-b&#x9;-  $v"/>|<xsl:value-of select="$s - $v"/>|<xsl:value-of select="$a-b"/>
+        </xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        let run =
+            |control: &mut InvocationControl| execute(&compiled, &source, "difference", control);
+        assert!(
+            run(&mut InvocationControl::unbounded()
+                .cancelling_on_charge(WorkDomain::XPathOperation, 0))
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        let mut limits = WorkLimits::unbounded();
+        limits.result_nodes = 0;
+        assert!(
+            run(&mut InvocationControl::new(
+                CancellationToken::new(),
+                limits
+            ))
+            .unwrap_err()
+            .contains("FXCT0002")
+        );
+        assert_eq!(
+            run(&mut InvocationControl::unbounded()).unwrap(),
+            "40|-40|NaN|20"
+        );
+        for refused in [
+            "$v - $missing",
+            "$missing - $v",
+            "$v - $p:x",
+            "$v - $v - $v - $v - $v - $v - $v - $v - $v",
+            "($v - $v)",
+            "$v + $v",
+            "$v -$v",
+            "$v&#160;- $v",
+        ] {
+            let bad = xml.replace("$v - $a-b", refused);
+            assert_eq!(
+                selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{refused}"
+            );
+        }
+    }
+}
+
+#[test]
+fn b34_additive_chains_preserve_shared_precedence_and_focus() {
+    let source = input("<doc><n2>3</n2><n2>9</n2><n-1>4</n-1></doc>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let compile = |expr: &str| {
+            let xml = format!(
+                r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+                <xsl:output method="text"/><xsl:variable name="v" select="10"/>
+                <xsl:template match="doc"><xsl:value-of select="{expr}"/></xsl:template></xsl:stylesheet>"#
+            );
+            selected(&[(PRINCIPAL, &xml)])
+        };
+        for (expr, expected) in [
+            ("1 + 2 + 3", "6"),
+            ("1+2+3+4+5+6+7+8", "36"),
+            ("30-9-7-4", "10"),
+            ("n2+3+$v+7+n2", "26"),
+            ("100-n2 -4-n2 -1-11", "78"),
+            ("$v*5-4*n2+n2*n2 -n2*3", "38"),
+            ("$v - $v - $v", "-10"),
+            ("2+n-1+3", "9"),
+            ("missing+1+2", "NaN"),
+            ("2147483647*2147483647+1-2147483647*2147483647", "0"),
+        ] {
+            let compiled = compile(expr).unwrap_or_else(|e| panic!("{expr}: {e:?}"));
+            let run =
+                |control: &mut InvocationControl| execute(&compiled, &source, "chain", control);
+            let mut full = InvocationControl::unbounded();
+            assert_eq!(run(&mut full).unwrap(), expected, "{expr}");
+            let work = full.consumed(WorkDomain::XPathOperation);
+            if work > 0 {
+                let mut limits = WorkLimits::unbounded();
+                limits.xpath_operations = work - 1;
+                assert!(
+                    run(&mut InvocationControl::new(
+                        CancellationToken::new(),
+                        limits
+                    ))
+                    .unwrap_err()
+                    .contains("FXCT0002")
+                );
+                assert!(
+                    run(&mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathOperation, 0))
+                    .unwrap_err()
+                    .contains("FXCT0001")
+                );
+            }
+            assert_eq!(run(&mut InvocationControl::unbounded()).unwrap(), expected);
+        }
+        for expr in [
+            "1+2+3+4+5+6+7+8+9",
+            "2+n2-1+3",
+            "1+(2+3)",
+            "2+3 div 4+5",
+            "2+3*4*5+6",
+            "1+2+$missing",
+            "1+2+@a",
+            "1+2+r/a",
+            "1+2+2147483648",
+            "1+2+-3",
+        ] {
+            assert_eq!(
+                compile(expr).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{expr}"
             );
         }
     }

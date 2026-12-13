@@ -400,7 +400,12 @@ fn selected_cdata_xml_declaration_bounds() {
             "cdata-section-elements='data'",
             "method='html' cdata-section-elements='data'",
             "method='text' cdata-section-elements='data'",
-            "method='xml' cdata-section-elements='data other'",
+            "method='xml' cdata-section-elements='data other third'",
+            "method='xml' cdata-section-elements='data data'",
+            "method='xml' cdata-section-elements='data p:other' xmlns:p='urn:t'",
+            "method='xml' cdata-section-elements='data other' xmlns='urn:t'",
+            "method='text' cdata-section-elements='data other'",
+            "method='xml' encoding='UTF-16' cdata-section-elements='data other'",
             "method='xml' cdata-section-elements='xml:data'",
             "method='xml' cdata-section-elements='xmlns:data'",
             "method='xml' cdata-section-elements='data' normalization-form='NFC'",
@@ -422,6 +427,51 @@ fn selected_cdata_xml_declaration_bounds() {
 }
 
 #[test]
+fn selected_cdata_pair_respects_composition_and_byte_limits() {
+    const CHILD: &str = "https://example.invalid/child.xsl";
+    let child = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="xml" cdata-section-elements="test"/></xsl:stylesheet>"#;
+    let body = "<out><example>&lt;</example><other>&amp;</other><test>Ω&amp;</test></out>";
+    let expected = "<out><example><![CDATA[<]]></example><other>&amp;</other><test><![CDATA[Ω&]]></test></out>".as_bytes();
+    for (link, names) in [
+        ("", "example test"),
+        ("<xsl:include href='child.xsl'/>", "example"),
+        ("<xsl:import href='child.xsl'/>", "example test"),
+    ] {
+        let output = format!(
+            "{link}<xsl:output method='xml' omit-xml-declaration='yes' cdata-section-elements='{names}'/>"
+        );
+        let sheet = output_stylesheet("1.0", &output, body);
+        let compiled = selected(&[(PRINCIPAL, &sheet), (CHILD, child)]).unwrap();
+        assert_eq!(compiled.output.cdata_section_elements.len(), 2);
+        let result = execute_program(
+            &compiled,
+            &source(),
+            "pair",
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap();
+        let render = |limit, control: &mut InvocationControl| {
+            serialize_xml_bytes(&result, &compiled.output, "pair", limit, control)
+        };
+        assert_eq!(
+            render(expected.len() - 1, &mut InvocationControl::unbounded())
+                .unwrap_err()
+                .code,
+            "FXSR0002"
+        );
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::SerializedByte, 5);
+        assert_eq!(
+            render(expected.len(), &mut cancel).unwrap_err().code,
+            "FXCT0001"
+        );
+        let mut control = InvocationControl::unbounded();
+        assert_eq!(render(expected.len(), &mut control).unwrap(), expected);
+        assert_eq!(control.consumed(WorkDomain::SerializedByte), expected.len());
+    }
+}
+
+#[test]
 fn selected_cdata_xml_effective_graph_settings() {
     const CHILD: &str = "https://example.invalid/child.xsl";
     let cdata = "<xsl:output method='xml' cdata-section-elements='data'/>";
@@ -438,13 +488,13 @@ fn selected_cdata_xml_effective_graph_settings() {
         (
             "include",
             cdata,
-            "<xsl:output method='xml' cdata-section-elements='other'/>",
+            "<xsl:output method='xml' cdata-section-elements='other third'/>",
             false,
         ),
         (
             "import",
             cdata,
-            "<xsl:output method='xml' cdata-section-elements='other'/>",
+            "<xsl:output method='xml' cdata-section-elements='other third'/>",
             false,
         ),
         (

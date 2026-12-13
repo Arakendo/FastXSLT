@@ -85,6 +85,39 @@ pub(super) fn literal_value(expression: &str, version: LocalVersion) -> bool {
     }) {
         return literal_arguments(arguments);
     }
+    literal_child(expression, false)
+}
+
+pub(super) fn dispatch_lookup(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+    bindings: &[String],
+) -> Result<Option<Xslt10KeyLookup>, CompileFailure> {
+    if !matches!(version, LocalVersion::ModernWitness(_))
+        && expression.len() <= 4096
+        && literal_child(expression, true)
+    {
+        // Sorts and parameters are legal apply-templates children, but
+        // outside this select-only dispatch shape.
+        if !document.children(element).is_empty() {
+            return Err(refusal(document, element));
+        }
+        return value_expression_compiler::compile_xslt10_literal_key_lookup(
+            document,
+            element,
+            expression,
+            document.location(element),
+        )
+        .map(Some);
+    }
+    lookup(document, element, expression, version, bindings)
+}
+
+// Dispatch admits only a numeric position. Value-of also allows an
+// unfiltered child step and the explicit position() equality spelling.
+fn literal_child(expression: &str, dispatch: bool) -> bool {
     let Some((arguments, child)) = expression
         .trim()
         .strip_prefix("key(")
@@ -92,14 +125,18 @@ pub(super) fn literal_value(expression: &str, version: LocalVersion) -> bool {
     else {
         return false;
     };
-    if !is_ascii_ncname(child) {
+    if !is_ascii_ncname(child) || (dispatch && !child.is_ascii()) {
         return false;
     }
     let arguments = if let Some((call, index)) = arguments.rsplit_once(")[") {
         let Some(index) = index.strip_suffix(']') else {
             return false;
         };
-        let index = index.strip_prefix("position()=").unwrap_or(index);
+        let index = if dispatch {
+            index
+        } else {
+            index.strip_prefix("position()=").unwrap_or(index)
+        };
         if !index.bytes().all(|b| b.is_ascii_digit())
             || !index.parse::<u16>().is_ok_and(|n| (1..=1024).contains(&n))
         {
@@ -107,20 +144,28 @@ pub(super) fn literal_value(expression: &str, version: LocalVersion) -> bool {
         }
         call
     } else {
+        if dispatch {
+            return false;
+        }
         let Some(call) = arguments.strip_suffix(')') else {
             return false;
         };
         call
     };
-    literal_arguments(arguments)
+    literal_key_name(arguments).is_some_and(|name| !dispatch || name.is_ascii())
 }
 
 fn literal_arguments(arguments: &str) -> bool {
-    let Some(arguments) = crate::xpath::static_string_experiment::split_arguments(arguments, 2)
-    else {
-        return false;
+    literal_key_name(arguments).is_some()
+}
+
+fn literal_key_name(arguments: &str) -> Option<&str> {
+    let arguments = crate::xpath::static_string_experiment::split_arguments(arguments, 2)?;
+    let [key, value] = arguments.as_slice() else {
+        return None;
     };
-    matches!(arguments.as_slice(), [key, value] if xpath_string_literal(key.trim()).is_some_and(is_ascii_ncname) && xpath_string_literal(value.trim()).is_some())
+    xpath_string_literal(value.trim())?;
+    xpath_string_literal(key.trim()).filter(|name| is_ascii_ncname(name))
 }
 
 pub(super) fn literal_iteration(

@@ -7207,3 +7207,958 @@ Sixteen unchanged first refusals include Lotus match14, math08, sort31 and varia
 Lotus position96 now passes the archived output using a numeric global as a positional predicate. Selected exact rose to 1,498/3,173 (+58 across B33). Five expected-error cases now receive duplicate-global diagnostic credit; credits rose from 131 to 136. A targeted diagnostic replay confirmed Lotus match14 reached FXST1005 for a variable reference in a 1.0 match pattern. Sixteen traces advanced to later refusals. XML mismatches and execution failures remained six and 15. The ordinary report stayed byte-identical at 2,504/3,173.
 
 All 525 selected focused tests, 2,870 workspace tests, repository checks and the official WASM build passed. Both report hashes and 501 source hashes verified. B33 is active at 18/30. [Selected replay](evidence/b33-s18-selected-report-2026-12-05.txt), [ordinary replay](evidence/b33-s18-baseline-report-2026-12-05.txt), [run identity](evidence/b33-s18-run-identity-2026-12-05.json).
+
+### ADR-0004 runtime numbering test extraction, 2026-12-06
+
+The verified S18 checkpoint at `e02967cd` includes the C05 element-kind regression and S17 boundary coverage. The general runtime test file had 17,410 lines, 476 direct tests and 16 directly adjacent Rust files in its child directory. Give ordinary xsl:number tests a subject directory with two private modules. [Patterns](../../../crates/fastxslt/src/runtime/golden_runtime_tests/numbering/patterns.rs) owns 13 tests for numbering levels, count/from matches, boundary behavior and sibling position. [Formatting](../../../crates/fastxslt/src/runtime/golden_runtime_tests/numbering/formatting.rs) owns 14 for value conversion, tokens, separators, grouping and dynamic format parameters. Both import the same parent test setup and runtime entry points explicitly. The parent fell to 16,539 lines; the child modules have 445 and 443 lines respectively. The new directory keeps the direct Rust file count at 16. Existing paths and imports for other test families stay intact.
+
+All 27 attributed test functions matched their original text after line-ending normalization. Workspace discovery before and after found 2,975 tests; only the 27 expected module prefixes changed. The ignored-only manifest retained the same 105 entries. All 2,870 runnable tests passed, as did the repository gates and official WASM build. Both full OASIS reports reproduced the committed S18 reports byte for byte, including 1,498 selected and 2,504 ordinary exact. The selected first-refusal trace also matched. B33 remains at 18/30.
+
+The exceptional parent still mixes independent responsibilities. The next candidate is the sorting tests covering key evaluation and ordering, which occur in distant sections of the parent. Check existing sorting composition modules before assigning those tests; repeat the manifest and corpus comparisons after that move. [ADR-0004](../../ADR/ADR-0004-source-unit-cohesion-size-pressure-and-decomposition.md)
+
+### ADR-0004 runtime sorting test extraction, 2026-12-06
+
+Fourteen ordinary transform tests from two distant sections of the general runtime test file now live under `golden_runtime_tests/sorting/`. Seven cover [sort key evaluation](../../../crates/fastxslt/src/runtime/golden_runtime_tests/sorting/keys.rs) and seven cover [ordering](../../../crates/fastxslt/src/runtime/golden_runtime_tests/sorting/ordering.rs), including stable multi-key sorting, numeric ties, case order and language. Both modules use explicit imports from the existing parent setup. The existing [concat sort tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/sorting/concat_sort.rs) moved into the same directory with their module identity and specialized helpers intact. Tests whose primary subject is current-node focus, cross-document dispatch or match patterns remain with their existing owner.
+
+The parent went from 16,539 to 16,026 lines. The two extracted units are 270 and 259 lines. The test directory now has 15 direct Rust files. All 14 extracted test functions and the relocated concat file match their original text after line-ending normalization. Compared with the numbering checkpoint, the full discovery manifest differs only by the 14 expected module prefixes. All 2,870 runnable workspace tests passed and all 105 ignored tests retained their names. Both full corpus reports matched the committed S18 reports byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30.
+
+The parent remains exceptional. The next coherent subject to inspect is output serialization, beginning with method selection and HTML/XHTML handling. Review existing serializer tests before moving the end-to-end witnesses. [ADR-0004](../../ADR/ADR-0004-source-unit-cohesion-size-pressure-and-decomposition.md)
+
+### ADR-0004 HTML and XHTML serialization test extraction, 2026-12-06
+
+Ten [HTML tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/serialization/html.rs) and four [XHTML tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/serialization/xhtml.rs) now live together under the golden runtime tests' serialization directory. They pass constructed semantic results and explicit output settings to the shared serializer. The HTML module owns the two result-builder helpers used only by these tests. The XHTML module covers method selection, content-type replacement, declaration omission and doctype bytes. The private node-writer differential and allocation tests retain their existing implementation boundary.
+
+The parent fell from 16,026 to 15,220 lines. The two private modules have 566 and 256 lines. All moved functions, including the two helpers, match their original text after line-ending normalization. Compared with the sorting checkpoint, only the expected 14 module prefixes changed across 2,975 discovered tests. All 105 ignored entries retained their names and all 2,870 runnable workspace tests passed. Both OASIS reports matched the committed S18 reports byte for byte and the selected refusal trace matched. The repository gates and official WASM build passed. B33 remains at 18/30.
+
+The next distinct serializer subject in the parent is byte encoding: physical encoding, character fallback, BOM emission and their byte limits. Keep the HTML content-type encoding assertion with its HTML output owner.
+### ADR-0004 byte encoding test extraction, 2026-12-06
+
+Six tests now live in the private [byte encoding module](../../../crates/fastxslt/src/runtime/golden_runtime_tests/serialization/encoding.rs). They cover physical output bytes, character references, BOM handling and output limits. Their bodies match the originals after line-ending normalization. The parent fell from 15,220 to 14,789 lines.
+
+All six focused tests and all 2,870 runnable workspace tests passed. Discovery found the same 2,975 tests with six expected module-path changes and all 105 ignored names intact. Both 3,173-case replay reports matched committed B33 S18 byte for byte, including 1,498 selected and 2,504 ordinary exact cases. The selected refusal trace also matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate for ownership review is the group covering XSLT key declarations and lookup.
+
+### ADR-0004 XSLT key test extraction, 2026-12-06
+
+Twenty-two ordinary runtime tests now live under the golden runtime tests' keys directory. Seven exercise [definitions and name resolution](../../../crates/fastxslt/src/runtime/golden_runtime_tests/keys/definitions.rs), twelve exercise [lookup results](../../../crates/fastxslt/src/runtime/golden_runtime_tests/keys/selection.rs), and three exercise [Muenchian grouping](../../../crates/fastxslt/src/runtime/golden_runtime_tests/keys/grouping.rs), including the indexed versus complete-scan comparison. All 22 bodies match their originals after line-ending normalization. The parent fell from 14,789 to 14,089 lines.
+
+All 22 focused tests and 2,870 runnable workspace tests passed. Only the expected 22 module paths changed among 2,975 discovered tests, and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate for review is attribute-set composition and precedence.
+
+### ADR-0004 attribute-set test extraction, 2026-12-06
+
+Four [composition tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/attribute_sets/composition.rs) cover inheritance, same-name declarations, module linking and import precedence. Nine [application tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/attribute_sets/application.rs) cover applying sets to literal elements, computed elements and copies, including constructor context and attribute overrides. The adjacent duplicate-result-attribute test exercises recovery independently of attribute sets and stays in the parent.
+
+The parent fell from 14,089 to 13,721 lines. All 13 bodies match their originals after line-ending normalization. All 2,870 runnable workspace tests passed, with only the 13 expected module-path changes in discovery and all 105 ignored names intact. Both full OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. Decimal-format declarations and their use by format-number are the next candidate for review.
+
+### ADR-0004 decimal-format test extraction, 2026-12-06
+
+Three [declaration tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/decimal_formats/declarations.rs) exercise binding through includes and import precedence. Six [format-number tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/decimal_formats/format_number.rs) cover argument conversion, dynamic format names, invalid pictures and use of the formatted result by number(). All nine test bodies match their originals after line-ending normalization. The parent fell from 13,721 to 13,444 lines.
+
+All 2,870 runnable workspace tests passed. Discovery differed only in the nine expected module paths and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte, including the selected refusal trace comparison. Repository gates and the official WASM build passed. B33 remains at 18/30. Invocation-owned message delivery and termination are the next candidate for review.
+
+### ADR-0004 invocation message test extraction, 2026-12-06
+
+Three [invocation message tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/invocation/messages.rs) cover message capture during template and global evaluation, text-budget failure before message publication, and recording the terminating message before reporting XTMM9000. All three test bodies match their originals after line-ending normalization. The parent fell from 13,444 to 13,302 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only at the three expected module paths and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte. The selected refusal trace also matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next group to inspect is named-template parameter binding, including argument defaults and lexical scope.
+
+### ADR-0004 named-template parameter test extraction, 2026-12-06
+
+Five [parameter binding tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/named_templates/binding.rs) cover defaults, call context, lexical scope and shadowing. Eleven [argument evaluation tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/named_templates/arguments.rs) exercise select expressions and constructed values supplied through named calls, including recursive calls. The parent fell from 13,302 to 12,792 lines. All 16 test bodies match their committed originals after line-ending normalization.
+
+All 16 moved tests and the existing recursion-depth control passed. Across 2,975 discovered tests only the expected 16 module paths changed. All 2,870 runnable workspace tests passed and the 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is parameter defaults on matched templates entered through rule dispatch.
+
+### ADR-0004 matched-template parameter test extraction, 2026-12-06
+
+Six [matched-template parameter tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/matched_templates/parameters.rs) exercise default evaluation and lexical scope. They cover static strings, navigation from an earlier parameter, temporary-tree construction, typed numeric values and the diagnostic for rebinding a parameter in the template body. The extracted tests retain the original modern-profile unsupported checks. All six bodies match their committed originals after line-ending normalization. The parent fell from 12,792 to 12,560 lines.
+
+All 2,870 runnable workspace tests passed. Only the six expected module paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is template rule selection by priority and recovery when several rules match.
+
+### ADR-0004 matched-template priority test extraction, 2026-12-06
+
+Five [template priority tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/matched_templates/priority.rs) exercise selection within one stylesheet. They cover processing-instruction and attribute-predicate priorities, per-alternative priority in a union, declaration-order resolution when explicit priorities round equal, and the mode-owned XTDE0540 failure with request identity and location. Tests of include/import precedence retain their module-composition context. All five bodies match their committed originals after line-ending normalization. The parent fell from 12,560 to 12,404 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only at the five expected module paths and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is built-in template behavior when no explicit rule matches.
+
+### ADR-0004 built-in template test extraction, 2026-12-06
+
+Six [built-in template tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/matched_templates/built_in.rs) cover default traversal, attribute string values, shallow copy with explicit attribute templates, and skip behavior on source and temporary trees. The golden test's three relative include paths resolve to the same original fixture files after relocation. The parent fell from 12,404 to 12,200 lines.
+
+All six focused tests and 2,870 runnable workspace tests passed. Only six module paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is xsl:apply-imports dispatch through the current template rule and its import branch.
+
+### ADR-0004 apply-imports test extraction, 2026-12-06
+
+Six [apply-imports tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/matched_templates/apply_imports.rs) exercise the current matched rule and its eligible import branch. They cover principal and simplified root templates, four-level dispatch, sibling precedence isolation and imports declared by an include. The tests retain their explicit compilation limits. All six bodies match their committed originals after line-ending normalization. The parent fell from 12,200 to 11,961 lines.
+
+All 2,870 runnable workspace tests passed. Only the six expected module paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is output declaration composition across includes and imports.
+
+### ADR-0004 output declaration composition test extraction, 2026-12-06
+
+Four [output declaration tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/module_composition/output_declarations.rs) exercise property merging across includes and imports. They check the compiled settings and serialized output for same-precedence merging, overrides and inheritance of an unshadowed omit-xml-declaration setting. All four bodies match their committed originals after line-ending normalization. The parent fell from 11,961 to 11,810 lines.
+
+All 2,870 runnable workspace tests passed. Only the four expected module paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is module composition for template declaration order and import precedence.
+
+### ADR-0004 cross-module composition test extraction, 2026-12-06
+
+Four [declaration precedence tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/module_composition/declaration_precedence.rs) cover textual include order, competing template rules and global binding precedence. Four [graph composition tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/module_composition/graph_composition.rs) exercise linear and nested dependencies, sibling branch boundaries and the XTSE0200 import-order diagnostic. Two [namespace alias tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/module_composition/namespace_aliases.rs) cover alias scope and precedence across modules. The ten bodies match their committed originals after line-ending normalization. The parent fell from 11,810 to 11,423 lines.
+
+All ten focused tests and all 2,870 runnable workspace tests passed. Discovery changed only at the ten expected module paths and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. Source whitespace rule selection and its effect on navigation are the next candidate for review.
+
+### ADR-0004 source whitespace test extraction, 2026-12-06
+
+Five [source whitespace tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/invocation/source_whitespace.rs) cover concurrent preserving and stripping transforms on one immutable source, exact-name and wildcard rule precedence, the length of preserved text, and navigation over a secondary document's effective whitespace view. The tests retain their comparisons with the complete-reference representation. All five bodies match their committed originals after line-ending normalization. The parent fell from 11,423 to 11,125 lines.
+
+All five focused tests and all 2,870 runnable workspace tests passed. Only the five expected module paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next group to inspect is base-URI resolution for secondary documents.
+
+### ADR-0004 secondary-document base URI test extraction, 2026-12-06
+
+Eight [base URI tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/secondary_documents/base_uri.rs) exercise relative document lookup from the declaring stylesheet module, source nodes and secondary-document nodes. They include nested lookups and explicit base nodes used by copy-of and apply-templates. All eight bodies match their committed originals after line-ending normalization. The parent fell from 11,125 to 10,834 lines.
+
+All eight focused tests and all 2,870 runnable workspace tests passed. Only the eight expected module paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is template dispatch and iteration over nodes selected from secondary documents.
+
+### ADR-0004 secondary-document dispatch and iteration test extraction, 2026-12-06
+
+Seven [dispatch tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/secondary_documents/dispatch.rs) cover applying templates to secondary roots, children and descendants, including cross-document sorting, focus, parameters and stylesheet-document filtering. Two [iteration tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/secondary_documents/iteration.rs) cover qualified descendants in the stylesheet document and named children in a secondary source. All nine test bodies match their committed originals after line-ending normalization. The parent fell from 10,834 to 10,515 lines.
+
+All nine focused tests and all 2,870 runnable workspace tests passed. Only the nine expected module paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is copying and reading selected nodes from sealed secondary documents.
+
+### ADR-0004 secondary-document copy and value test extraction, 2026-12-06
+
+Six [copy tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/secondary_documents/copy.rs) cover copying sealed documents and selected subtrees, including a document held by a local variable, repeated references, qualified names and predicates. Four [value tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/secondary_documents/values.rs) exercise a direct secondary-document read and the scalar semantics of principal-source variables while filtering or iterating another document. All ten bodies match their committed originals after line-ending normalization. The parent fell from 10,515 to 10,178 lines.
+
+All ten focused tests and all 2,870 runnable workspace tests passed. Only the ten expected module paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is xsl:copy-of result construction from principal-source selections, variables and atomic values.
+
+### ADR-0004 copy-of result construction test extraction, 2026-12-06
+
+Six [source-node copy tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/copy_of/source_nodes.rs) cover the current document, selected subtrees, axis order and node-kind preservation. Three [value copy tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/copy_of/values.rs) exercise numeric conversion, atomic text construction and copying variables holding atomic values, source nodes or temporary trees. All nine bodies match their committed originals after line-ending normalization. The parent fell from 10,178 to 9,899 lines.
+
+All nine focused tests and all 2,870 runnable workspace tests passed. Only the nine expected module paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is the invocation-control tests covering work limits, cancellation and failure attribution.
+
+### ADR-0004 invocation control test extraction, 2026-12-06
+
+Four [invocation control tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/invocation/controls.rs) cover explicit source denial, the host's serialized-byte limit, cooperative cancellation and work-limit failure attribution across eight work domains. Their dedicated work-limit helper and configuration function type moved alongside them. All four test bodies match their committed originals after line-ending normalization. The parent fell from 9,899 to 9,776 lines.
+
+All four focused tests and all 2,870 runnable workspace tests passed. Only the four expected module paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is transform-set admission, request identity and initial invocation entries.
+
+### ADR-0004 transform-set admission and entry test extraction, 2026-12-06
+
+Four [transform-set tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/invocation/transform_sets.rs) cover request/result correlation, a batch of one, per-request parameter overrides and admission failures. Four [initial-entry tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/invocation/initial_entries.rs) cover initial modes, source selection, unknown template names and dynamic-focus failures. The relocated include path resolves to the same golden expected output. The parent fell from 9,776 to 9,449 lines.
+
+All eight focused tests and all 2,870 runnable workspace tests passed. Only the eight expected module paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is XML output indentation and mixed-content preservation.
+
+### ADR-0004 XML indentation test extraction, 2026-12-06
+
+Two [XML indentation tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/serialization/indentation.rs) check exact output for element-only children, mixed content, and adjacent top-level elements separated by text. Both bodies match their committed originals after line-ending normalization. The parent fell from 9,449 to 9,311 lines.
+
+Both focused tests and all 2,870 runnable workspace tests passed. Only the two expected module paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is disable-output-escaping and marker preservation across temporary-result copying.
+
+### ADR-0004 disable-output-escaping test extraction, 2026-12-07
+
+Two [disable-output-escaping tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/serialization/disable_output_escaping.rs) check the exact serialization of marked text and value-of output, marker preservation through temporary-tree copying, and string construction for attributes, comments and processing instructions. Both bodies match their committed originals after line-ending normalization. The parent fell from 9,311 to 9,219 lines.
+
+Both focused tests and all 2,870 runnable workspace tests passed. Only the two expected module paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is text-method serialization of descendant text and temporary results.
+
+### ADR-0004 text output test extraction, 2026-12-07
+
+Three [text output tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/serialization/text_output.rs) check descendant text concatenation, processing-instruction serialization across XML, HTML and text methods, and whitespace after copying a temporary result. All three bodies match their committed originals after line-ending normalization. The parent fell from 9,219 to 9,057 lines.
+
+All three focused tests and all 2,870 runnable workspace tests passed. Only the three expected module paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is work accounting before integer-range materialization and retention.
+
+### ADR-0004 integer-range control test extraction, 2026-12-07
+
+Two [integer-range control tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/invocation/range_limits.rs) cover per-item XPath work charging and budget exhaustion before a billion-item range is retained during template application. Both test bodies match their committed originals after line-ending normalization. The parent fell from 9,057 to 9,007 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the two relocated test names and preserved all 105 ignored tests. Both 3,173-case reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is namespace serialization for predefined, retained and undeclared bindings.
+
+### ADR-0004 namespace serialization test extraction, 2026-12-07
+
+Two [namespace serialization tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/serialization/namespace_bindings.rs) pin XML output for the predefined `xml` prefix, a retained element prefix and default namespace undeclaration on a child. Their bodies match the committed originals after line-ending normalization. The parent fell from 9,007 to 8,895 lines.
+
+All 2,870 runnable workspace tests passed. Only the two expected test paths changed and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is local binding scope inside global variable constructors.
+
+### ADR-0004 global constructor scope test extraction, 2026-12-07
+
+Two [constructor scope tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/global_variables/constructor_scope.rs) cover independent local bindings in separate global constructors and continued visibility of a global across intervening local declarations. Both test bodies match the committed originals after line-ending normalization. The parent fell from 8,895 to 8,838 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is forward dependency ordering among global bindings.
+
+### ADR-0004 global forward-dependency test extraction, 2026-12-07
+
+Four [global forward-dependency tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/global_variables/forward_dependencies.rs) read globals declared later via an alias, concatenation, text construction and a conditional. The conditional fixture also checks compiled binding order. The source-path dependency fixture declares its bindings in dependency order and stays in the parent. All four moved bodies match their committed originals after line-ending normalization. The parent fell from 8,838 to 8,692 lines.
+
+All 2,870 runnable workspace tests passed. Only the four expected test paths changed in discovery, and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is whitespace preservation in global variable constructors.
+
+### ADR-0004 global constructor whitespace test extraction, 2026-12-07
+
+Three [global constructor whitespace tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/global_variables/constructor_whitespace.rs) check inherited `xml:space` around a source value, modern preprocessing of comment-separated stylesheet text, and explicit `xsl:text` around a child element. Their fixtures and assertions match the committed originals after line-ending normalization. The parent fell from 8,692 to 8,597 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is source-dependent content in global temporary trees.
+
+### ADR-0004 source-dependent global tree test extraction, 2026-12-09
+
+Four [source-dependent temporary-tree tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/global_variables/source_trees.rs) cover iteration in global and local bindings, whole-document copying, text composed from source attributes and literals, and nested source values. The document-copy and nested-value fixtures each execute one compiled program against two sources and check each request's output. All four bodies match their committed originals after line-ending normalization. The parent fell from 8,597 to 8,452 lines.
+
+All 2,870 runnable workspace tests passed. Only the four relocated paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is static mixed content in global temporary trees.
+
+### ADR-0004 global mixed-content test extraction, 2026-12-09
+
+Two [global temporary-tree tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/global_variables/mixed_content.rs) check exact output after copying mixed content. One preserves literal text between top-level elements. The other retains a comment and repeats literal text once per selected source element. Both test bodies match their committed originals after line-ending normalization. The parent fell from 8,452 to 8,395 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is XPath `normalize-space()` evaluation across descendant text and its argument cardinality checks.
+
+### ADR-0004 XPath normalize-space test extraction, 2026-12-09
+
+Two [normalize-space tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_strings/normalize_space.rs) check exact output across descendant text boundaries, child and empty selections, and the modern two-node argument failure (`XPTY0004`, category `Invalid`). Both bodies match their committed originals after line-ending normalization. The parent fell from 8,395 to 8,334 lines.
+
+All 2,870 runnable workspace tests passed. Only the two relocated paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is Unicode code-point counting in XPath `string-length()`.
+
+### ADR-0004 XPath string-length test extraction, 2026-12-09
+
+Two [string-length tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_strings/string_length.rs) exercise Unicode code-point counting. A 1.0 fixture counts three code points across descendant text nodes using the implicit context. A 2.0 fixture checks the explicit context argument on a multibyte character. Both bodies match their committed originals after line-ending normalization. The parent fell from 8,334 to 8,280 lines.
+
+All 2,870 runnable workspace tests passed. Only the two relocated paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is XPath substring argument conversion and its edition-specific restrictions.
+
+### ADR-0004 XPath substring test extraction, 2026-12-09
+
+Three [substring tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_strings/substrings.rs) cover XSLT 1.0 temporary-tree string conversion and non-finite numeric arguments to `substring()`, plus the compiler's current `Unsupported` disposition for the modern variable-based `substring-before()` fixture. The three bodies match their committed originals after line-ending normalization. The parent fell from 8,280 to 8,208 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is XSLT 1.0 `sum()` over source nodes.
+
+### ADR-0004 XPath sum test extraction, 2026-12-09
+
+Three [source-node sum tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_numbers/sum.rs) cover node-set variables, element and attribute conversion, empty and nonnumeric inputs, and sums passed through template parameters and computed attributes. The three bodies match their committed originals after line-ending normalization. The parent fell from 8,208 to 8,086 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is XPath 1.0 non-finite division for literal and variable operands.
+
+### ADR-0004 non-finite division test extraction, 2026-12-09
+
+Two [division tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_numbers/non_finite_division.rs) cover positive infinity, negative infinity and NaN with literal and variable operands. The literal fixture also checks Boolean conversion and requires compilation of the corresponding modern stylesheet to fail. Both bodies match their committed originals after line-ending normalization. The parent fell from 8,086 to 8,022 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is XPath numeric conversion with finite and NaN results.
+
+### ADR-0004 XPath number conversion test extraction, 2026-12-09
+
+Five [number conversion tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_numbers/number_conversion.rs) cover finite and NaN results for literals, context and selected nodes. They retain the 1.0 first-node global conversion and the modern multi-node failure (`XPTY0004`, category `Invalid`). Their bodies match the committed originals after line-ending normalization. The parent fell from 8,022 to 7,853 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the five relocated paths and preserved all 105 ignored names. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is compile-time composition of static string and number conversions.
+
+### ADR-0004 static string and number conversion test extraction, 2026-12-09
+
+Two fixtures moved into the existing [number conversion module](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_numbers/number_conversion.rs). One checks that two nearby numeric literals retain distinct strings through `string(number(...))`. The other checks that `number(string(1.0)) = 1` evaluates to true. Both retain the corresponding modern compilation refusal. Their bodies match the committed originals after line-ending normalization. The parent fell from 7,853 to 7,775 lines.
+
+All seven module tests and all 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is XPath 1.0 comparison of atomic literals.
+
+### ADR-0004 XPath atomic literal comparison test extraction, 2026-12-09
+
+Two [atomic literal comparison tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_comparisons/atomic_literals.rs) cover numeric, Boolean and string operands. The ordered-comparison fixture checks 1.0 numeric coercion and the modern compilation failure for the same stylesheet body. Both test bodies match their committed originals after line-ending normalization. The parent fell from 7,775 to 7,712 lines.
+
+All 2,870 runnable workspace tests passed. Only the two relocated paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is XPath 1.0 existential comparison of source node-sets.
+
+### ADR-0004 XPath node-set equality test extraction, 2026-12-09
+
+Four [node-set equality tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_comparisons/node_set_equality.rs) cover independent existential equality and inequality, relative child-path predicates, and string-value comparison between the context node and a source variable. The variable fixture retains the modern compilation refusal. All four bodies match their committed originals after line-ending normalization. The parent fell from 7,712 to 7,544 lines.
+
+All 2,870 runnable workspace tests passed. Only the four relocated paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is XPath 1.0 comparison between node-sets and Boolean or numeric operands.
+
+### ADR-0004 XPath node-set/scalar comparison test extraction, 2026-12-09
+
+Three [node-set/scalar comparison tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_comparisons/node_set_scalar.rs) cover effective Boolean value, equality with string and numeric operands, and ordering decimal node values against zero. All three bodies match their committed originals after line-ending normalization. The parent fell from 7,544 to 7,424 lines.
+
+All 2,870 runnable workspace tests passed. Only the three relocated paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is position and size of the current sequence in focus-dependent comparisons.
+
+### ADR-0004 XPath sequence focus test extraction, 2026-12-09
+
+Five [sequence focus tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_comparisons/sequence_focus.rs) cover position and size during template application and iteration. They check direct values, equality, first/last delimiters, a bounded position range and middle-item selection. All five bodies match their committed originals after line-ending normalization. The parent fell from 7,424 to 7,277 lines.
+
+All 2,870 runnable workspace tests passed. Only the five relocated paths changed in discovery and all 105 ignored names matched. Both full OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is position modulo in predicates and numeric Boolean tests.
+
+### ADR-0004 position modulo test extraction, 2026-12-09
+
+Three fixtures moved into the existing [sequence focus module](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_comparisons/sequence_focus.rs). They cover odd/even comparisons during iteration, numeric effective Boolean value with a parameter divisor in XSLT 1.0, and the modern variable-divisor Boolean compilation failure (`FXXP1002`, category `Unsupported`). All three bodies match their committed originals after line-ending normalization. The parent fell from 7,277 to 7,204 lines.
+
+All eight module tests and all 2,870 runnable workspace tests passed. Only the three relocated paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is positional template matching and its relationship to sibling position and template focus.
+
+### ADR-0004 positional template pattern test extraction, 2026-12-09
+
+Five [positional template pattern tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/matched_templates/positional_patterns.rs) cover named sibling position under sorted dispatch, template-body focus with intervening text nodes, descendant positions within each parent, and positional predicates combined with attribute filters. Three fixtures exercise the same patterns on source and temporary trees. All five bodies match their committed originals after line-ending normalization. The parent fell from 7,204 to 7,029 lines.
+
+All 2,870 runnable workspace tests passed. Only the five relocated paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is focus recomputation across consecutive template-match predicates.
+
+### ADR-0004 consecutive match-predicate test extraction, 2026-12-09
+
+Two fixtures moved into the existing [positional template pattern module](../../../crates/fastxslt/src/runtime/golden_runtime_tests/matched_templates/positional_patterns.rs). One applies seven predicate chains to both source and temporary trees. The other checks exact book IDs after reordering filters and after two successive `position() < last()` filters. Both bodies match their committed originals after line-ending normalization. The parent fell from 7,029 to 6,969 lines.
+
+All seven module tests and all 2,870 runnable workspace tests passed. Only the two relocated paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is attribute presence, value and expanded-name testing in template match patterns.
+
+### ADR-0004 attribute match-pattern test extraction, 2026-12-09
+
+Three [attribute pattern tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/matched_templates/attribute_patterns.rs) cover attribute presence and value predicates on source and temporary trees, paired attribute conditions, and namespace-aware dispatch on elements and attributes. All three bodies match their committed originals after line-ending normalization. The parent fell from 6,969 to 6,843 lines.
+
+All 2,870 runnable workspace tests passed. Only the three relocated paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is template matching by node string value and text containment.
+
+### ADR-0004 string-value match-pattern test extraction, 2026-12-09
+
+Two [string-value pattern tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/matched_templates/string_value_patterns.rs) cover exact string-value comparisons on several node kinds and text containment during dispatch on source and temporary trees. Both bodies match their committed originals after line-ending normalization. The parent fell from 6,843 to 6,765 lines.
+
+All 2,870 runnable workspace tests passed. Only the two relocated paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is XPath path filtering by a variable position.
+
+### ADR-0004 variable position path test extraction, 2026-12-09
+
+Four [variable position tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/variable_positions.rs) cover filtering a bound node sequence, numeric versus Boolean treatment of predicate values, per-parent positions on descendant child steps, and reverse-axis proximity. All four bodies match their committed originals after line-ending normalization. The parent fell from 6,765 to 6,622 lines.
+
+All 2,870 runnable workspace tests passed. Only the four relocated paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is positional filtering of complete node sequences, including unions and parenthesized paths.
+
+### ADR-0004 whole-sequence position test extraction, 2026-12-10
+
+Four [sequence position tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/sequence_positions.rs) cover literal and last-relative positions on a bound sequence, first and last selection from unions, a positional filter on a parenthesized descendant path, and navigation after filtering a grouped path. All four bodies match their committed originals after line-ending normalization. The parent fell from 6,622 to 6,501 lines.
+
+All 2,870 runnable workspace tests passed. Only the four relocated paths changed in discovery and all 105 ignored names matched. Both OASIS reports matched committed B33 S18 byte for byte, and the selected refusal trace matched. Repository gates and the official WASM build passed. B33 remains at 18/30. The next candidate is sequential path predicates and their axis-relative positions.
+### ADR-0004 sequential path predicate test extraction, 2026-12-10
+
+Two [sequential predicate tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/sequential_predicates.rs) exercise successive filters on a child step and an ancestor step. Both bodies match their committed originals. The ancestor fixture also pins the modern unsupported diagnostic. Its second-of-three selection distinguishes predicate order but gives the same middle ancestor in either axis direction. The parent fell from 6,501 to 6,429 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the two relocated names and preserved all 105 ignored names. Both 3,173-case OASIS reports and the selected refusal trace matched B33 S18. The repository gates and official WASM build passed. B33 remains at 18/30. The next candidate is path navigation from multiple roots bound to a source variable.
+
+### ADR-0004 variable-rooted path test extraction, 2026-12-10
+
+Three [variable-rooted path tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/variable_path_roots.rs) check the last flagged child per bound parent, descendant text in document order across two bound roots, and the XPTY0004 error for descendant navigation from an XSLT 1.0 result-tree fragment. All bodies match their committed originals. The parent fell from 6,429 to 6,337 lines.
+
+All 2,870 runnable workspace tests passed under the required all-features configuration. Only three discovered names moved and all 105 ignored names matched. Both OASIS reports matched B33 S18 byte for byte, including the separately compared selected refusal trace. Repository and WASM gates passed. An additional default-feature library test invocation failed to compile references to workbench-only facilities elsewhere in the crate. B33 remains at 18/30. The next candidate is outer current-node focus in name predicates.
+
+### ADR-0004 outer current-node name predicate extraction, 2026-12-10
+
+Five [current-node name predicate tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/current_name_predicates.rs) cover outer focus across axes, name and attribute filtering, lexical QName comparison under prefix rebinding, function-name token boundaries, and an attribute lookup using the outer node's name. Their bodies match the committed originals. The parent fell from 6,337 to 6,183 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the five relocated paths and preserved all 105 ignored names. Both 3,173-case OASIS reports matched B33 S18 byte for byte and the selected refusal trace matched. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is predicate comparison of candidate values with the outer current node.
+
+### ADR-0004 outer current-node value predicate extraction, 2026-12-10
+
+Three [predicate comparison tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/current_value_predicates.rs) check candidate and outer-node attributes during sorting and copying, a candidate's sibling ID reached through its parent, and node string-value equality across distinct candidates. All three bodies match their committed originals. The parent fell from 6,183 to 6,084 lines.
+
+All 2,870 runnable workspace tests passed. Only the three relocated names changed in discovery and all 105 ignored names matched. Both full OASIS reports matched B33 S18 byte for byte, as did the selected refusal trace. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is document order and deduplication in unions of source nodes held in variables.
+
+### ADR-0004 variable union test extraction, 2026-12-10
+
+Two fixtures joined the existing [path union tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/path_unions.rs). A repeated variable operand produces two distinct nodes in document order before counting and iteration. A union of disjoint variable-bound groups dispatches templates in interleaved document order. Both bodies match their committed originals. The parent fell from 6,084 to 6,017 lines.
+
+All 13 path union tests and all 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is string-value construction in computed attributes.
+
+### ADR-0004 computed attribute string construction test extraction, 2026-12-10
+
+Four [computed attribute string tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/attribute_strings.rs) cover joining values in iteration order, retaining text produced by template dispatch while skipping a constructed element, reading descendant text from source and temporary nodes, and constructing the same source string inside a shallow copy. All four bodies match their committed originals. The parent fell from 6,017 to 5,894 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the four relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is comment and processing-instruction content construction and delimiter recovery.
+
+### ADR-0004 comment and processing-instruction constructor test extraction, 2026-12-10
+
+Three [result construction tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/comments_and_processing_instructions.rs) cover text assembly and delimiter recovery in comments and processing instructions, plus per-item evaluation of a processing-instruction target. All three bodies match their committed originals. The parent fell from 5,894 to 5,805 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is the paired XSLT 1.0 and modern behavior of copy-of inside computed attribute content.
+
+### ADR-0004 computed attribute copy-of content test extraction, 2026-12-10
+
+Two fixtures joined the existing [computed attribute string tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/attribute_strings.rs). The XSLT 1.0 fixture checks copied text and attribute values, element recovery, byte accounting and cancellation. The modern fixture checks compilation failure with FXST1033. The move imports the same controlled-execution helper from its existing owner. The parent fell from 5,805 to 5,720 lines.
+
+All six focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is the paired runtime behavior for unattached result attributes.
+
+### ADR-0004 result attribute attachment test extraction, 2026-12-10
+
+Six [result attribute attachment tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/attribute_attachment.rs) cover attributes produced by copying or calling a template, unattached attributes at the document root, and attributes produced before or after child content. The XSLT 1.0 fixture preserves a valid attachment while recovering from orphan and late attributes. The modern orphan fixture pins the dynamic XTDE0410 code and Invalid category. The parent fell from 5,720 to 5,543 lines.
+
+All six focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the six relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is expression composition in literal result attribute value templates.
+
+### ADR-0004 literal result attribute value template extraction, 2026-12-11
+
+Nine [attribute value template tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/attribute_value_templates.rs) cover lexical names, path and numeric interpolation, escaped braces, first-node and empty selections, and string and Boolean expressions within literal attribute text. Their bodies match the committed originals. The parent fell from 5,543 to 5,272 lines.
+
+All nine focused tests and all 2,870 runnable workspace tests passed. Only the nine relocated paths changed in discovery and all 105 ignored names matched. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is XPath string concatenation with variable and node operands.
+
+### ADR-0004 XPath string concatenation test extraction, 2026-12-11
+
+Four [concatenation fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_strings/concat.rs) cover an outer binding used in a local initializer, two concatenations passed to contains(), explicit string conversion of a source node-set variable, and the resulting string for static atomic arguments. Their bodies match the committed originals. The parent fell from 5,272 to 5,162 lines.
+
+All four focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the four relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is translate() with variable maps and edition-sensitive Boolean composition.
+
+### ADR-0004 XPath translate test extraction, 2026-12-11
+
+Four [translate fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_strings/translate.rs) cover a normalized node-set variable, concatenated variables in both character-map positions, XSLT 1.0 filtering with starts-with(), and the modern FXXP1002 unsupported diagnostic for nested composition. Their bodies match the committed originals. The parent fell from 5,162 to 5,026 lines.
+
+All four focused tests and all 2,870 runnable workspace tests passed. Only the four relocated paths changed in discovery and all 105 ignored names matched. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is explicit string and number conversion of variable values.
+
+### ADR-0004 explicit variable conversion test extraction, 2026-12-11
+
+Two [variable conversion fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_strings/variable_conversions.rs) cover string formatting of division by zero and explicit string() and number() calls on atomic values, empty and nonempty constructed content, and a multi-node source variable. Both bodies match their committed originals. The parent fell from 5,026 to 4,948 lines.
+
+Both focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is edition-sensitive node-set conversion in xsl:value-of.
+
+### ADR-0004 value-of node sequence test extraction, 2026-12-11
+
+Two [value-of fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/value_of.rs) exercise the same two-node selection. The 1.0 stylesheet emits the first node's string value. The modern stylesheet joins both values with the default space and an explicit slash. Both bodies match their committed originals. The parent fell from 4,948 to 4,886 lines.
+
+Both focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is computed element names and namespace resolution in xsl:element.
+
+### ADR-0004 computed element name and namespace test extraction, 2026-12-11
+
+Seven [element name fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/element_names.rs) cover default and prefixed namespace bindings, path-derived names and namespaces, and names built from focus position and variables. They retain the XTDE0820 invalid QName and XPTY0019 result-tree fragment navigation checks. The separate nested sequence constructor fixture remains in the parent. All seven bodies match their committed originals. The parent fell from 4,886 to 4,510 lines.
+
+All seven focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the seven relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is count() over source paths in computed attribute content.
+
+### ADR-0004 computed attribute counts and duplicate recovery extraction, 2026-12-11
+
+Two [attribute content fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/attribute_strings.rs) exercise counts over descendant and ancestor paths and over a node-set variable bound inside the attribute constructor. The [attachment tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/attribute_attachment.rs) now also cover duplicate attributes taking the last value and an attribute produced after child content. All three test bodies match their committed originals. The parent fell from 4,510 to 4,405 lines.
+
+All 15 tests in the receiving modules and all 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is constructing attributes inside xsl:copy with source-node focus.
+
+### ADR-0004 attribute construction inside source copies, 2026-12-11
+
+Three [attribute attachment fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/attribute_attachment.rs) exercise xsl:attribute inside xsl:copy. They check reading a present or missing source attribute, numbering into a namespaced attribute, and taking the first selected text node while retaining a copied attribute. All three bodies match their committed originals. The parent fell from 4,405 to 4,300 lines.
+
+All ten attachment tests and all 2,870 runnable workspace tests passed. Only the three relocated paths changed in discovery and all 105 ignored names matched. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is shallow copying of source and temporary nodes.
+
+### ADR-0004 shallow copy test extraction, 2026-12-11
+
+Three [shallow copy fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/result_construction/shallow_copy.rs) cover execution of the copy body on temporary elements, retention of an inherited namespace binding on an isolated source element under both copy instructions, and copying source comments in order. All three bodies match their committed originals. The parent fell from 4,300 to 4,208 lines.
+
+All three focused tests and all 2,870 runnable workspace tests passed. Only the three relocated paths changed in discovery and all 105 ignored names matched. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is matched template dispatch and focus on temporary-tree selections.
+
+### ADR-0004 temporary-tree template dispatch test extraction, 2026-12-11
+
+Three [temporary-tree dispatch fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/matched_templates/temporary_trees.rs) cover built-in traversal of mixed text, position and size of a selection passed to templates in a named mode, and selection of a higher-priority qualified union pattern. All three bodies match their committed originals. The parent fell from 4,208 to 4,109 lines.
+
+All three focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is construction and resource accounting of local temporary trees.
+
+### ADR-0004 local temporary-tree construction test extraction, 2026-12-11
+
+Five [local variable fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/local_variables/temporary_trees.rs) cover temporary text and structured content, passing constructed values to named templates, and XDM-node accounting during materialization. The budget fixture imports the same private helper and checks the limit code, category, request identity and work domain. The parent fell from 4,109 to 3,954 lines.
+
+All five focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the five relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is local variable shadowing across nested scopes.
+
+### ADR-0004 local variable lexical scope test extraction, 2026-12-11
+
+Two [lexical scope fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/local_variables/lexical_scope.rs) check same-name string bindings in separate matched templates and text-tree bindings read by attribute value templates before and inside a nested for-each. Their assertions cover the outer and inner reads up to the end of the inner scope. Both bodies match their committed originals. The parent fell from 3,954 to 3,880 lines.
+
+Both focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is typed atomic local bindings and aliases.
+
+### ADR-0004 local atomic binding test extraction, 2026-12-11
+
+Four [local binding fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/local_variables/atomic_bindings.rs) check a Boolean binding consumed by a condition, copying an arithmetic result, reading a string through an alias, and using integer literals in output and comparison. Their assertions compare serialized results. All four bodies match their committed originals. The parent fell from 3,880 to 3,711 lines.
+
+All four focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the four relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is variable lookup during local initialization and fallback to globals during named-template invocation.
+
+### ADR-0004 global lookup during local initialization and template calls, 2026-12-11
+
+The [local scope fixture](../../../crates/fastxslt/src/runtime/golden_runtime_tests/local_variables/lexical_scope.rs) reads a constructed global from a same-named local initializer. The [named-template binding fixture](../../../crates/fastxslt/src/runtime/golden_runtime_tests/named_templates/binding.rs) checks that an undeclared argument leaves the global parameter visible to the called template under XSLT 1.0. Both bodies match their committed originals. The parent fell from 3,711 to 3,613 lines.
+
+All nine tests in the receiving modules and all 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. The next candidate is expression evaluation in template arguments. B33 remains at 18/30.
+
+### ADR-0004 matched-template argument test extraction, 2026-12-11
+
+Three [matched-template argument fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/matched_templates/arguments.rs) cover passing existential path comparisons, preserving the caller's current node across dispatch, and binding content or selected nodes through qualified and unqualified parameter names. All three bodies match their committed originals. The parent fell from 3,613 to 3,496 lines.
+
+All three focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is for-each iteration over source nodes bound to local and global variables.
+
+### ADR-0004 iteration over variable-bound source nodes, 2026-12-11
+
+Two fixtures joined the [variable-rooted path tests](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/variable_path_roots.rs). One iterates children of nodes selected by a global parameter. The other reads the first node of a local binding with value-of and visits both nodes with for-each and apply-templates. Both bodies match their committed originals. The parent fell from 3,496 to 3,407 lines.
+
+All five tests in the receiving module and all 2,870 runnable workspace tests passed. Discovery changed only the two relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is evaluation and conversion of path and variable arguments to id().
+
+### ADR-0004 XPath ID lookup test extraction, 2026-12-11
+
+Three [ID lookup fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/id_lookup.rs) exercise literal, path and variable arguments against sources with ordinary id attributes and no typed IDs. Their output assertions cover empty selections, zero counts and skipped iteration. All three bodies match their committed originals. The parent fell from 3,407 to 3,322 lines.
+
+All three focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is source-node identity and cardinality in generate-id().
+
+### ADR-0004 generated source-node identity test extraction, 2026-12-11
+
+Three [generate-id fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/generate_id.rs) cover stable and distinct IDs within an invocation, empty selections, the modern XPTY0004 error for multiple nodes, and agreement between an attribute value template and text output for the current source node. All three bodies match their committed originals. The parent fell from 3,322 to 3,237 lines.
+
+All three focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is lexical QName preservation by name() on current and path-selected source nodes.
+
+### ADR-0004 lexical source QName test extraction, 2026-12-11
+
+Six [lexical name fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/lexical_names.rs) exercise name() on current nodes, selected elements and attributes, and parent nodes. They retain the checks for source prefix spelling, empty selections and the modern XPTY0004 error for multiple nodes. All six bodies match their committed originals. The parent fell from 3,237 to 3,058 lines.
+
+All six focused tests and all 2,870 runnable workspace tests passed. Discovery changed only the six relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is expanded-name access through local-name() and namespace-uri().
+
+### ADR-0004 expanded-name accessor test extraction, 2026-12-11
+
+Three [expanded-name fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/expanded_names.rs) cover local-name() and namespace-uri() on the current node and path selections, including an empty selection and a multi-node cardinality error. Their bodies match the committed originals. The parent fell from 3,058 to 2,969 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both 3,173-case OASIS reports and the selected refusal trace matched B33 S18. The repository and official WASM gates passed. B33 remains at 18/30. The next candidate is string() conversion of the context item and path-selected nodes.
+
+### ADR-0004 XPath string conversion test extraction, 2026-12-11
+
+Three [string conversion fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/string_conversion.rs) cover implicit and explicit context arguments, conversion of atomic values and selected nodes, empty selections and multi-node cardinality errors. Their bodies match the committed originals. The parent fell from 2,969 to 2,888 lines.
+
+The workspace run caught an accidental encoding change in a neighboring Unicode fixture. Its original bytes were restored and all 2,870 runnable tests passed on replay. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is qualified source-path selection in value-of, for-each and apply-templates.
+
+### ADR-0004 qualified source-path test extraction, 2026-12-11
+
+Three [qualified source-path fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_paths/qualified_source_paths.rs) cover prefixed element and attribute reads, selection through for-each and apply-templates, and XPath 1.0 source-name resolution under a default result namespace. All three bodies match the committed originals. The parent fell from 2,888 to 2,791 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the three relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is XPath 1.0 string-function argument conversion for path and variable operands.
+
+### ADR-0004 XPath 1.0 string-function argument conversion test extraction, 2026-12-11
+
+Four [argument conversion fixtures](../../../crates/fastxslt/src/runtime/golden_runtime_tests/xpath_strings/argument_conversions.rs) cover first-node selection in document order, empty path arguments, constructed variable values and two variable operands to contains(). Their bodies match the committed originals. The parent fell from 2,791 to 2,669 lines.
+
+All 2,870 runnable workspace tests passed. Discovery changed only the four relocated paths and preserved all 105 ignored names. Both full OASIS reports and the selected refusal trace matched B33 S18. Repository and official WASM gates passed. B33 remains at 18/30. The next candidate is the distinction between empty string bindings and constructed temporary-tree values in XSLT 1.0.
+
+### B33 S19 declared, 2026-12-11
+
+S18 first refused Lotus numbering48, numbering50, numbering82 and Microsoft Number 84684 on xsl:number attributes. Admit a single unqualified ASCII element count name of at most 4,096 bytes with empty effective XPath default namespace, omitted or explicit single level, and optional existing bounded decimal format. Exclude from, value, additional attributes, other levels, general patterns and new formatting. Reuse shared pattern compilation and execution. Stop after focused semantic, rejection and control tests, both full profile replays, repository gates and official WASM verification.
+
+### B33 S19 complete, 2026-12-11
+
+Lotus numbering48, numbering50, numbering82 and Microsoft Number 84684 moved from FXAR0031 to exact. Selected exact rose from 1,498 to 1,502, successful executions from 1,555 to 1,559, and expected-error credits stayed at 136. The four witnesses were the only trace changes. The ordinary report matched the committed S18 report byte-for-byte at 2,504/3,173. Both profiles conserved all 3,173 cases. Focused tests covered ancestor and sibling position, missing matches, padding, name limits, neighboring exclusions, work limits, cancellation and reuse. The repository gates, 2,872 runnable workspace tests and official WASM build passed.
+
+B33 is at 19/30. A control scout identified a potential ResultTextByte omission in computed scalar attribute construction. Reproduce against the owned semantic result before another breadth slice. [Selected replay](evidence/b33-s19-selected-report-2026-12-11.txt), [ordinary replay](evidence/b33-s19-baseline-report-2026-12-11.txt), [run identity](evidence/b33-s19-run-identity-2026-12-11.json).
+
+### B33 C06 confirmed, 2026-12-11
+
+With a zero result-text budget the ordinary engine returned an owned attribute containing three formatted numbering bytes, a one-byte count or a one-byte normalized string length. The ResultTextByte counter remained zero. Under standing repair authority, charge the evaluated scalar's UTF-8 length before transferring it into the semantic attribute. Cover formatted and empty numbers, path and union counts, local and variable counts, and normalized string length. Preserve separate evaluation, result-node and serialization accounting. Close after zero, one-less, exact, cancellation and reuse controls, repository/WASM gates and both full replays. The repair is outside the breadth count.
+
+### B33 C06 closed and S20 declared, 2026-12-11
+
+The [scalar attribute repair](evidence/b33-c06-computed-scalar-attribute-result-budget.md) passes the focused regression and all 2,873 runnable workspace tests. Repository and official WASM gates passed. Selected and ordinary reports and the selected refusal trace matched S19. B33 remains 19/30.
+
+The fresh trace still refuses Lotus numbering53 at the explicit single level with decimal format 1. Admit explicit single with default count/from and the existing bounded static decimal format, at most 64 bytes. Exclude additional attributes, dynamic or nondecimal pictures, other levels and broader count/from patterns. Reuse shared numbering compilation and execution. Stop after explicit/omitted level parity, length limits, work and cancellation controls, repository/WASM gates and both profile replays.
+
+### B33 S20 complete, 2026-12-11
+
+Lotus numbering53 moved from FXAR0031 to exact. Explicit single level with a bounded decimal format matched omitted-level output and node-visit charges. The selected replay recorded one additional initialization, successful execution and exact comparison, reaching 1,503/3,173 (+63 across B33). Numbering53 was the only changed refusal. Expected-error credits (136), XML mismatches (6) and execution failures (15) held steady. The ordinary report matched S19 at 2,504/3,173.
+
+All 528 runnable selected-entry tests, 2,874 runnable workspace tests, repository gates and the official WASM build passed. B33 is at 20/30 with zero consecutive unproductive slices and no open provisional blocker. Lotus output42 remains a candidate for S21. Its two unqualified CDATA targets would require checking both declaration admission and the effective target count after include/import composition. Multiple-level numbering remains guarded pending an allocation measurement of intermediate formatting buffers on deep sources. [Selected replay](evidence/b33-s20-selected-report-2026-12-11.txt), [ordinary replay](evidence/b33-s20-baseline-report-2026-12-11.txt), [run identity](evidence/b33-s20-run-identity-2026-12-11.json).
+
+### B33 S21 declared, 2026-12-12
+
+Lotus output42 stops at FXAR0031 for two CDATA targets, example and test. Admit two distinct unprefixed ASCII NCNames in a declaration of at most 4,096 bytes, with at most two effective targets in no namespace after composition. Preserve existing single expanded-name behavior. Reuse shared name resolution, output merging and serialization. Exclude larger lists, qualified pairs, new methods, encodings and normalization. Stop after exact byte, rejection, include/import, budget and cancellation controls, full replays and repository/WASM gates.
+
+### B33 S21 complete and S22 declared, 2026-12-12
+
+Lotus output42 moved from FXAR0031 to exact. Lotus output88 advanced to a refusal in impo88.xsl. Selected exact rose to 1,504/3,173 with one more initialization and successful execution. The ordinary report matched S20 at 2,504/3,173. All 529 selected tests, 2,875 runnable workspace tests, repository gates and the WASM build passed. B33 is at 21/30. [Selected replay](evidence/b33-s21-selected-report-2026-12-12.txt), [ordinary replay](evidence/b33-s21-baseline-report-2026-12-12.txt), [run identity](evidence/b33-s21-run-identity-2026-12-12.json).
+
+Microsoft Attributes 81431 and Sorting 81710–81713 and 81717 first refuse one named child text sort under apply-templates. Admit an unqualified ASCII NCName up to 4,096 bytes using existing sort controls and shared execution. Exclude numeric child sorts, qualified names, paths with several steps, predicates, dynamic order and locale options. Stop after checking first-node conversion, missing keys, stable ties, focus, length bounds, cancellation and reuse, both full replays and repository/WASM gates.
+
+### B33 S22 complete, 2026-12-12
+
+All six targeted Microsoft cases and Attributes 81544 moved from FXAR0031 to exact. The seventh stylesheet uses an internal entity for the child name common. Its DTD observation advanced from the stylesheet internal subset to the source external subset as initialization completed. The existing corpus preparation path handled both resources. Seven more cases initialized and executed successfully. Selected exact rose to 1,511/3,173 (+71 across B33). Expected-error credits stayed at 136, XML mismatches at six and execution failures at 15. The ordinary report again matched S20 byte-for-byte at 2,504/3,173.
+
+All 530 runnable selected-entry tests, 2,876 runnable workspace tests, repository checks and the official WASM build passed. Both full reports and 588 source hashes verified. B33 remains active at 22/30 with zero consecutive unproductive slices and no open blocker. Re-rank the remaining S22 refusals before selecting S23. [Selected replay](evidence/b33-s22-selected-report-2026-12-12.txt), [ordinary replay](evidence/b33-s22-baseline-report-2026-12-12.txt), [run identity](evidence/b33-s22-run-identity-2026-12-12.json).
+
+### B33 S23 declared, 2026-12-12
+
+Microsoft Sorting 77979, 77981 and 89760 first refuse a sole apply-templates sort on a child attribute. Admit child/@attribute and child::child/@attribute with two unqualified ASCII NCNames, at most 4,096 bytes total, existing numeric or text types and static orders. Reuse shared path compilation, key conversion and dispatch. Exclude predicates, longer paths, additional axes, multi-key expansion, locale controls and changes to for-each. Stop after first-node, missing and nonnumeric keys, ties, sorted focus, work limits, cancellation, adjacent refusals, repository/WASM gates and both conserved profile replays.
+
+### B33 S23 complete and S24 declared, 2026-12-12
+
+Microsoft Sorting 77979, 77981, 84479 and 89760 moved from FXAR0031 to exact. Selected exact reached 1,515/3,173 with four more initializations and successful executions. The ordinary report matched S22 at 2,504/3,173. All 532 runnable selected tests, 2,878 runnable workspace tests, repository gates and official WASM build passed. B33 is at 23/30. [Selected replay](evidence/b33-s23-selected-report-2026-12-12.txt), [ordinary replay](evidence/b33-s23-baseline-report-2026-12-12.txt), [run identity](evidence/b33-s23-run-identity-2026-12-12.json).
+
+Microsoft Sorting 77980 still refuses child::elem/@a in a numeric for-each sort. Admit a sole numeric key in the S23 child-attribute family through the same shared compiler, restricted to existing static order controls. Exclude additional keys, language hints for the new key, wider paths and changes to text sorts or dispatch. Stop after checking numeric order, first-node conversion, missing keys and ties, work limits, cancellation, neighboring exclusions, repository/WASM gates and both replays.
+
+### B33 S24 complete, 2026-12-12
+
+Microsoft Sorting 77980 was the only changed refusal. It initialized, executed and matched exactly. Selected exact reached 1,516/3,173 (+76 across B33). Expected-error credits stayed at 136, XML mismatches at six and execution failures at 15. The ordinary report remained byte-identical at 2,504/3,173. All 533 runnable selected tests, 2,879 runnable workspace tests, repository checks and the official WASM build passed. Both reports and 588 source hashes verified.
+
+B33 is active at 24/30 with no open blocker and zero consecutive unproductive slices. Lotus variable32 and variable33 still refuse global aliases. Check forward and backward references through the shared resolver before widening global admission. [Selected replay](evidence/b33-s24-selected-report-2026-12-12.txt), [ordinary replay](evidence/b33-s24-baseline-report-2026-12-12.txt), [run identity](evidence/b33-s24-run-identity-2026-12-12.json).
+
+### B33 S25 declared, 2026-12-12
+
+Lotus variable32 and variable33 stop on a childless global variable selecting a global parameter declared before or after it. Admit one direct alias in a standalone stylesheet with unqualified ASCII names up to 4,096 bytes and an already admitted parameter default. Use the shared global compiler and resolver. Exclude aliases in dependency graphs, aliases declared as parameters, variable targets, chains, cycles, missing targets, qualified names, expressions and document aliases. Stop after testing both declaration orders, supplied overrides, isolation, shadowing, exclusion boundaries, cancellation, reuse and both full replays with repository/WASM gates.
+
+### B33 S25 complete, 2026-12-12
+
+Lotus variable32, variable33 and variable35 moved from FXAR0031 to exact. All three initialized and executed successfully. Selected exact reached 1,519/3,173 (+79 across B33). The ordinary report matched S24 at 2,504/3,173. Expected-error credits stayed at 136, XML mismatches at six and execution failures at 15. These were the only three changed refusals.
+
+A complete graph with no dependencies permits one direct alias to an admitted global parameter. Dependency leaves remain excluded because an importer can replace a local binding. The existing resolver preserves the parameter's atomic type and host override across either declaration order. Tests cover isolation, shadowing, cancellation, reuse and refusal of other target kinds, chains and include/import graphs. All 536 runnable selected tests, 2,882 runnable workspace tests, repository checks and official WASM build passed. Both report hashes and all 588 source hashes verified.
+
+B33 remains active at 25/30 with zero consecutive unproductive slices and no open blocker. Re-rank S25 refusals before the next admission. [Selected replay](evidence/b33-s25-selected-report-2026-12-12.txt), [ordinary replay](evidence/b33-s25-baseline-report-2026-12-12.txt), [run identity](evidence/b33-s25-run-identity-2026-12-12.json).
+
+### B33 C07 declared, 2026-12-12
+
+The shared any-level traversal counts earlier attributes. Its node-kind test expects 4 then 5 for two attributes of the same element. [XSLT 1.0 §7.7](https://www.w3.org/TR/1999/REC-xslt-19991116#number), [E23](https://www.w3.org/1999/11/REC-xslt-19991116-errata/) and [XPath 1.0 §2.2](https://www.w3.org/TR/1999/REC-xpath-19991116/#axes) give both contexts the same three ancestors plus self. Restrict count candidates accordingly while preserving charged traversal and separate from-boundary processing. Test same-owner, previous-owner and nonattribute focus. No selected admission or numeric conversion changes. Stop after both replays and repository/WASM verification.
+
+C07 control follow-up. The nonattribute witness exposed decimal padding of an empty any-level list to "0". Preserve [the existing empty-list decision](../oasis-xslt10/evidence/numbers/oasis-xslt10-empty-any-number-list-2026-09-07.md) by using the shared empty sequence formatter for zero matches, preserving punctuation without a numeric token. Keep positive numbers unchanged.
+
+### B33 C07 closed and C08 declared, 2026-12-12
+
+C07 passed 14 numbering tests, 536 runnable selected tests, 2,882 runnable workspace tests, repository gates and official WASM. All 588 source and two report hashes verified. Selected stayed byte-identical at 1,519/3,173. An attribute-only control replay reproduced the entire S25 ordinary report. With E23 empty-list decimal formatting the ordinary exact count fell from 2,504 to 2,497, mismatches rose from 16 to 23 and doubt-annotated mismatches from two to seven. The seven new Lotus mismatches are numbering21, 29, 49, 61, 68, 69 and 83. Each archived output requires a zero for an empty count. The catalog doubts for 21, 61, 68 and 69 identify use-zero, while 83 records return-empty despite its archived zeros. Keep the standards result and all seven raw disagreements. No corpus edits or adjusted credits. [Selected](evidence/b33-c07-selected-report-2026-12-12.txt), [ordinary](evidence/b33-c07-baseline-report-2026-12-12.txt), [identity](evidence/b33-c07-run-identity-2026-12-12.json).
+
+The position49–51 dispatch review found that cached index construction, uncached lookup and static key matching copy every candidate before charging the first visit. Cached positional selection also copies and sorts a complete bucket for one result. C08 replaces the temporary candidate vector with a charged preorder walk and uses direct indexing for a single ordered bucket with a position predicate. Keep existing effective views, duplicate suppression, multiple-value normalization, match order, budgets and publication. No grammar changes. Stop after cancellation, limit, cache/reference and reuse tests, repository/WASM verification and both full replays. B33 remains at 25/30.
+
+### B33 C08 closed and S26 declared, 2026-12-12
+
+Both C08 reports were byte-identical to C07. All 537 focused and 2,883 workspace tests passed, along with repository checks, official WASM and 588 source and two report hashes. The 129-match witness exercises cold cancellation before publication, cached and uncached reuse, first, last and missing positions, one build with two hits and exact/one-less visit limits. [Selected](evidence/b33-c08-selected-report-2026-12-12.txt), [ordinary](evidence/b33-c08-baseline-report-2026-12-12.txt), [identity](evidence/b33-c08-run-identity-2026-12-12.json).
+
+Lotus position49–51 refuse apply-templates selecting a named child after an indexed literal key lookup. S26 admits only key(literal,literal)[N]/child in the existing select-only dispatch path, with ASCII unqualified key and child names, 1–1024 decimal positions and 4,096 expression bytes. Reuse shared compilation, key indexing and dispatch. Exclude mode, sort, arguments, dynamic keys, other predicates, wider paths and changes to value-of or iteration. Stop after order and focus, missing results, cancellation, limits, adjacent exclusions, both replays and repository/WASM verification.
+
+### B33 S26 complete, 2026-12-12
+
+Lotus position49, position50 and position51 were the only changed refusals. All three initialized, executed and matched. Selected exact reached 1,522/3,173 (+82 across B33), with 136 expected-error credits, six XML mismatches and 15 execution failures unchanged. Ordinary remained byte-identical to C08 at 2,497/3,173. C07 accounts for the seven ordinary disagreements since S25.
+
+Tests cover position before child selection, ordered focus and restoration, namespace distinctions, Unicode lookup values, missing matches, cached/reference parity, exact and one-less limits, cancellation, 4,096/4,097 bytes and adjacent refusals. A negative test caught a legal sort child misclassified as invalid. The new select-only guard now refuses child content as unsupported. All 539 runnable selected tests, 2,885 runnable workspace tests, repository checks and official WASM passed. All 588 source and two report hashes verified. A separate default-feature cargo test --lib invocation during C07 could not compile existing test dependencies on workbench-only helpers. Required all-feature runs passed.
+
+B33 is active at 26/30 with zero consecutive unproductive slices. Recheck Microsoft Elements 89710 and 89711 for descendant selection followed by wildcard children. Keep unrestricted number value conversion outside that scope pending review of E24 recovery. [Selected](evidence/b33-s26-selected-report-2026-12-12.txt), [ordinary](evidence/b33-s26-baseline-report-2026-12-12.txt), [identity](evidence/b33-s26-run-identity-2026-12-12.json).
+
+### B33 S27 declared, 2026-12-12
+
+Microsoft Elements 89710 and 89711 refuse select="//item/*" in apply-templates. Admit only a single rooted descendant ASCII NCName followed by a wildcard child step, up to 4,096 bytes, with select alone and no children. Reuse shared path evaluation and template dispatch. Exclude modes, arguments, sorts, predicates, unions, longer paths, qualified parent names and other consumers. Stop after checking nested document order, wildcard element kinds and namespaces, focus, empty selections, bounds, cancellation and reuse, repository/WASM gates and both full replays.
+
+### B33 S27 paused for C09, 2026-12-12
+
+The shared descendant walk copies every pending child ID before the first child visit can reject. Restore S26 admission and compare 64 and 65,536 siblings on direct and nested walks. Replace only the eager pending list with borrowed iteration, preserving preorder, visible relationships, one charge per visit, cancellation and exact failure accounting. Exclude other axes and changes to successful result ownership. Stop after verifying rejected allocation, successful ordering, exact limits, workspace/WASM and both reports against S26. This repair does not advance 26/30.
+
+### B33 C09 closed and S27 resumed, 2026-12-12
+
+The rejected descendant walk previously peaked at 512 and 524,288 requested bytes for 64 and 65,536 children respectively. With a single parent visit already accepted, peaks were 544 and 524,320. Borrowing sibling slices reduced both widths to zero bytes for direct refusal and 32 for the nested witness, with zero remaining after failure. Measured around traversal only, excluding the source. Both deterministic cancellation and budget exhaustion agreed. The mixed-node preorder test pins exact and one-less visit counts and attribute exclusion.
+
+All 539 runnable selected tests, 2,887 runnable workspace tests, repository gates, official WASM and 588 source and two report hashes passed. Both full reports were byte-identical to S26. Resume S27 as declared at 26/30. [Selected](evidence/b33-c09-selected-report-2026-12-12.txt), [ordinary](evidence/b33-c09-baseline-report-2026-12-12.txt), [identity](evidence/b33-c09-run-identity-2026-12-12.json).
+
+### B33 S27 complete and S28 declared, 2026-12-12
+
+Microsoft Elements 89710 and 89711 plus Attributes 89434 moved from FXAR0031 to exact, increasing initializations, successful executions and exact matches by three. The DTD reference for 89434 now reaches source parsing. Selected reached 1,525/3,173 (+85 in B33). Ordinary stayed byte-identical at 2,497/3,173. No added or displaced refusals. All 541 runnable selected and 2,889 runnable workspace tests passed, plus repository checks, official WASM and 588 source and two report hashes. B33 at 27/30, unproductive streak zero. [Selected](evidence/b33-s27-selected-report-2026-12-12.txt), [ordinary](evidence/b33-s27-baseline-report-2026-12-12.txt), [identity](evidence/b33-s27-run-identity-2026-12-12.json).
+
+Microsoft Elements 89279 and 89280 still refuse //item[photo] in apply-templates. Admit one named direct-child existence predicate on a rooted named descendant through the same select-only route and shared XPath predicate evaluation. Both names must be unqualified ASCII NCNames, total length at most 4,096 bytes. No modes, arguments, sorts, other predicates, extra steps, unions or non-dispatch changes. Stop after testing positive and negative node kinds, namespaces, repeated children, nested focus and order, bounds, cancellation, reuse, repository/WASM and both conserved replays.
+
+### B33 S28 complete and S29 declared, 2026-12-12
+
+Microsoft Elements 89279 and 89280 alone moved from FXAR0031 to exact. Selected reached 1,527/3,173 (+87 in B33), with two more initializations and successful executions. Ordinary remained byte-identical at 2,497/3,173. All 543 runnable selected and 2,891 runnable workspace tests, repository and official WASM gates passed, including verification of 588 source and two report hashes. B33 at 28/30, unproductive streak zero. [Selected](evidence/b33-s28-selected-report-2026-12-12.txt), [ordinary](evidence/b33-s28-baseline-report-2026-12-12.txt), [identity](evidence/b33-s28-run-identity-2026-12-12.json).
+
+Lotus position103 refuses named child dispatch with [last()-1] and [last()]. Admit one such predicate on a direct ASCII NCName within 4,096 bytes, through shared selection and select-only apply-templates. Exclude further predicates, paths, qualified names, other offsets, sorts, modes and parameters. Stop after verifying empty, singleton and multiple matching children, nonmatching siblings, selected focus and restoration, limits, cancellation, adjacent exclusions, repository/WASM and both conserved replays.
+
+### B33 S29 complete and S30 declared, 2026-12-12
+
+Only Lotus position103 moved from FXAR0031 to exact. Selected reached 1,528/3,173 (+88 across B33). Ordinary stayed byte-identical at 2,497/3,173. A scratch review table with links relative to its intended evidence destination initially failed Markdown verification. Keeping the draft as plain text until publication resolved this without changing checks. All 545 runnable selected and 2,893 runnable workspace tests, repository/WASM gates, 588 source and two report hashes passed. At 29/30 the unproductive streak is zero. [Selected](evidence/b33-s29-selected-report-2026-12-12.txt), [ordinary](evidence/b33-s29-baseline-report-2026-12-12.txt), [identity](evidence/b33-s29-run-identity-2026-12-12.json).
+
+Lotus position104 and position105 still refuse sequential positional filters on a named child in apply-templates. Permit exactly two predicates with first [1], [last()] or [last()-1] and second [1] or [last()] under the S29 select-only, ASCII and byte limits. Rely on shared sequential focus evaluation. Exclude single [1] expansion, longer chains, other positions, paths, attributes, mode, sorts and arguments. Stop after all six pairs, empty and singleton sources, order, caller restoration, control limits, cancellation, adjacent refusals, repository/WASM, both full replays and batch review.
+
+### B33 S30 complete and batch reviewed, 2026-12-12
+
+Lotus position104 and position105 alone moved from FXAR0031 to exact, with two more successful initializations and executions. Selected 1,530/3,173 (+90 across B33), ordinary byte-identical to S29 at 2,497/3,173. All 546 runnable selected and 2,894 runnable workspace tests, repository checks, official WASM, 588 source and two report hashes passed. [Selected](evidence/b33-s30-selected-report-2026-12-12.txt), [ordinary](evidence/b33-s30-baseline-report-2026-12-12.txt), [identity](evidence/b33-s30-run-identity-2026-12-12.json).
+
+**Continue under standing maintainer authorization.** [B33 review](evidence/b33-completion-review-2026-12-12.md) records the 30 slices, C01–C09, disposition changes and verification. No unresolved provisional blocker.
+
+## Live B34 register, 2026-12-12
+
+Start at 0/30 with zero consecutive unproductive slices. Next review at 30/30 or the first earlier trigger. [B33 review](evidence/b33-completion-review-2026-12-12.md), [selected baseline](evidence/b33-s30-selected-report-2026-12-12.txt) 1,530/3,173 and [ordinary baseline](evidence/b33-s30-baseline-report-2026-12-12.txt) 2,497/3,173.
+
+### B34 S1 declared
+
+Lotus numbering28 and numbering47 still refuse count="a|b|c|d|e". Admit two through five unqualified ASCII NCNames joined by vertical bars without whitespace, at most 4,096 total bytes, in the existing single-level count route with omitted or explicit single level. Keep the existing decimal format guard. No from, value, namespace changes, other levels, wildcards, predicates or expanded patterns. Use the shared pattern compiler and executor. Stop after checking duplicate branches, ancestor fallback, namespaces, empty matches, sibling order, byte and branch bounds, limits, cancellation, reuse, both replays and repository/WASM gates.
+
+### B34 S1 complete and S2 declared, 2026-12-12
+
+Lotus numbering28 and numbering47 alone moved from FXAR0031 to exact. Selected reached 1,532/3,173 with two more initializations and successful executions. Ordinary matched B33 S30 byte for byte at 2,497. All 547 runnable selected and 2,895 runnable workspace tests, repository checks, official WASM and 588 source and two report hashes passed. B34 at 1/30, zero unproductive streak. [Selected](evidence/b34-s01-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s01-baseline-report-2026-12-12.txt), [identity](evidence/b34-s01-run-identity-2026-12-12.json).
+
+Lotus numbering62, numbering63 and axes59 refuse explicit single-level numbering with a named from boundary and a count pattern. Combine a single unqualified ASCII from name with S1 count eligibility, 4,096 bytes per pattern, retaining existing decimal format controls. Exclude omitted level with from, from unions, predicates, qualified names, value, other levels and other instructions. Keep the documented shared self, ancestor and overlapping-boundary rule. Stop after boundary, exclusion, cancellation, exact/one-less and reuse tests, repository/WASM gates and both replays.
+
+### B34 S2 complete and S3 declared, 2026-12-12
+
+Lotus numbering62 and numbering63 advanced from FXAR0031 to exact. Lotus axes59 advanced to the separate namespace-axis loop at 681..717 without credit. Selected reached 1,534/3,173 with two more initializations and successful executions. Ordinary stayed byte-identical at 2,497. All 548 runnable selected and 2,896 runnable workspace tests, repository checks, official WASM and 588 source and two report hashes passed. B34 at 2/30, zero unproductive streak. [Selected](evidence/b34-s02-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s02-baseline-report-2026-12-12.txt), [identity](evidence/b34-s02-run-identity-2026-12-12.json).
+
+Lotus numbering72–74 still refuse from="doc|chapter". For explicit single-level numbering, admit two through five unqualified ASCII from names joined by bars using the same 4,096-byte pattern ceiling as count. Preserve implicit count, S2 named counts, decimal format, and shared boundary behavior. No predicates, paths, qualified names, whitespace around separators, value, additional levels or namespace-axis work. Stop after testing both boundary branches, repeated names, missing and intervening boundaries, namespace exclusion, bounds, cancellation, reuse, both replays and repository/WASM gates.
+
+### B34 S3 complete, 2026-12-12
+
+Lotus numbering72, numbering73 and numbering74 alone moved from FXAR0031 to exact, with three more initializations and successful executions. Selected reached 1,537/3,173 (+7 across B34). Expected-error credits stayed at 136, XML mismatches at six and execution failures at 15. Ordinary stayed byte-identical at 2,497/3,173 throughout S1–S3. All 549 runnable selected and 2,897 runnable workspace tests, repository checks, official WASM and 588 source and two report hashes passed. [Selected](evidence/b34-s03-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s03-baseline-report-2026-12-12.txt), [identity](evidence/b34-s03-run-identity-2026-12-12.json).
+
+B34 is active at 3/30 with zero consecutive unproductive slices and no new blocker. Recheck Microsoft Sorting 77539, which still refuses a qualified child text sort key in dispatch. Compare the existing iteration guard and shared sort compiler before selecting scope. Keep axes59 and numeric conversion separate.
+
+### B34 S4 declared, 2026-12-12
+
+Microsoft Sorting 77539 stops at the sole my:country text sort in apply-templates. Admit one prefix-qualified direct child key with ASCII NCName components and a 4,096-byte total ceiling through the existing selected dispatch and shared sort compiler. Retain default or explicit text and static orders. Exclude numeric keys, multi-key extension, locale controls, wider paths, attributes, wildcards and changes to iteration or namespace ownership. Stop after checking expanded names and sort-local prefix binding, first child, stable ties, missing keys, sorted focus and restoration, unbound-prefix diagnostics, bounds, cancellation and reuse, repository/WASM gates and both conserved replays.
+
+### B34 S4 complete and S5 declared, 2026-12-12
+
+Microsoft Sorting 77539 alone moved from FXAR0031 to exact. Selected reached 1,538/3,173 (+8 across B34) with one additional initialization and execution. Ordinary stayed byte-identical at 2,497/3,173. All 551 runnable selected and 2,899 runnable workspace tests, repository gates, official WASM and 588 source and two report hashes passed. B34 at 4/30 with zero unproductive streak. [Selected](evidence/b34-s04-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s04-baseline-report-2026-12-12.txt), [identity](evidence/b34-s04-run-identity-2026-12-12.json).
+
+Microsoft Sorting 91704 still refuses static upper-first on a numeric context sort. For a sole numeric for-each key with absent select or dot and no language, admit upper-first and lower-first through the shared numeric compiler. Preserve static order. Exclude dynamic controls, combined language controls, other keys, multiple sorts, dispatch changes and text collation changes. Stop after parity with no hint, ascending and descending, nonnumeric values, zero and equal numeric ties, exclusions, limits, cancellation and reuse, repository/WASM and both replays.
+
+### B34 S5 complete, 2026-12-12
+
+Microsoft Sorting 91704 and Sorting_Sort_SortOnNumbersWithAttributeCaseOrder alone moved from FXAR0031 to exact. Selected reached 1,540/3,173 (+10 across B34), with two additional initializations and successful executions. Expected-error credits remained 136, XML mismatches six and execution failures 15. Ordinary stayed byte-identical at 2,497/3,173.
+
+The earlier numeric case-order exclusion now tests stable document order on all-NaN keys while still rejecting the combined language hint. Clippy prompted extraction of iteration-only text key eligibility. All 552 runnable selected and 2,900 runnable workspace tests, repository checks, official WASM and 588 source and two report hashes passed on the final run. [Selected](evidence/b34-s05-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s05-baseline-report-2026-12-12.txt), [identity](evidence/b34-s05-run-identity-2026-12-12.json).
+
+B34 active at 5/30, zero consecutive unproductive slices and no open blocker. Recheck Microsoft Sorting_SortOnAttributeWithNamespacePrefix for a sole qualified numeric attribute key in dispatch. Verify shared attribute prefix resolution and numeric conversion before admission.
+
+### B34 C01 declared, 2026-12-12
+
+Microsoft Sorting_SortOnAttributeWithNamespacePrefix still refuses the sole numeric @test:foo key. Before admission, the shared attribute candidate path copies all attribute IDs before the first visit charge. Compare rejected qualified lookups on narrow and wide elements. Borrow the existing effective attribute slice, preserving order, visits, cancellation, diagnostics and the owned result. Exclude other axes, new accounting, and grammar changes. Stop after allocation, exact/one-less, cancellation, reuse and order tests, repository/WASM and byte-identical replays against S5. B34 remains at 5/30.
+
+### B34 C01 closed and C02 declared, 2026-12-12
+
+Borrowing attribute IDs lowered the measured peak on 32 and 4,096 attributes from 264 and 32,776 requested bytes to 8 bytes at both widths. Measurement covers lookup only. First and final visit rejection agreed for cancellation and exhaustion, with zero retained bytes. Exact limits and wildcard order passed. All 552 runnable selected and 2,901 runnable workspace tests, repository/WASM gates, 588 source and two report hashes passed. Both reports and refusal traces matched S5. [Selected](evidence/b34-c01-selected-report-2026-12-12.txt), [ordinary](evidence/b34-c01-baseline-report-2026-12-12.txt), [identity](evidence/b34-c01-run-identity-2026-12-12.json).
+
+The S6 numeric attribute review also found the shared compatibility sort converts strings with a token parser that trims Unicode whitespace. [XSLT 1.0 §10](https://www.w3.org/TR/1999/REC-xslt-19991116/#sorting), [XPath 1.0 §4.4](https://www.w3.org/TR/1999/REC-xpath-19991116/#function-number) and [the sorting erratum](https://www.w3.org/1999/11/REC-xslt-19991116-errata/) require numeric string conversion and stable NaN handling. Test XML whitespace and non-XML spaces in both orders. Reuse the existing XPath 1.0 numeric string helper only for compatibility numeric key conversion. No grammar, modern conversion, comparator or collation changes. Stop after exact/one-less and cancellation checks, repository/WASM gates and both replays.
+
+### B34 C02 closed and S6 declared, 2026-12-12
+
+The ascending witness previously sorted the em-space suffix and nonbreaking-space prefix as numbers. The shared compatibility converter now groups both with the other NaNs in stable order, while XML whitespace still permits a number. Both directions passed with controls. All 553 runnable selected and 2,902 runnable workspace tests, repository/WASM gates, 588 source and two report hashes passed. Both reports and refusal traces stayed byte-identical to C01. [Selected](evidence/b34-c02-selected-report-2026-12-12.txt), [ordinary](evidence/b34-c02-baseline-report-2026-12-12.txt), [identity](evidence/b34-c02-run-identity-2026-12-12.json).
+
+Microsoft Sorting_SortOnAttributeWithNamespacePrefix remains blocked at 254..303. Admit only a sole numeric @prefix:local key in apply-templates, ASCII NCName components and 4,096 bytes total, using the existing qualified path compiler and static order controls. Exclude iteration, text, multi-key, locale, wildcard, predicate and path extensions. Stop after alias and namespace discrimination, sort-local rebinding, unbound diagnostics, missing and nonnumeric keys, stable ties, sorted focus, exact/one-less limits, cancellation, reuse, both full replays and repository/WASM gates.
+
+### B34 S6 complete and S7 declared, 2026-12-12
+
+Microsoft Sorting_SortOnAttributeWithNamespacePrefix alone moved from FXAR0031 to exact. Selected reached 1,541/3,173 with one more initialization and successful execution. Ordinary stayed byte-identical at 2,497. All 555 runnable selected and 2,904 runnable workspace tests, repository/WASM gates, 588 source and two report hashes passed. B34 at 6/30 with zero unproductive streak. [Selected](evidence/b34-s06-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s06-baseline-report-2026-12-12.txt), [identity](evidence/b34-s06-run-identity-2026-12-12.json).
+
+Lotus sort26 refuses a sole apply-templates text sort on name/last | primary/name/last. Admit exactly two relative paths of one to three unqualified ASCII child names each, with optional XML whitespace surrounding the separator and at most 4,096 bytes in total. Retain static orders and default or explicit text, shared union compilation and document-order selection. Exclude extra alternatives, multi-key extension, numeric sort, locale controls, attributes, qualified names, predicates, wildcard steps and iteration changes. Stop after first document-order node, branch reversal, duplicate paths, missing keys, stable ties, focus, controls, adjacent exclusions, repository/WASM and both full replays.
+
+### B34 S7 complete, 2026-12-12
+
+Only Lotus/sort_sort26#1 moved from unsupported initialization to exact output. Selected exact rose from 1,541 to 1,542/3,173. Initializations rose from 1,613 to 1,614 and successful executions from 1,598 to 1,599. Execution failures stayed at 15, XML mismatches at six and expected-error credits at 136. Ordinary remained byte-identical at 2,497/3,173. No regressions or provisional blockers.
+
+All 557 focused tests, 2,906 runnable workspace tests, repository and WASM gates passed. Verified 588 source hashes and both report hashes. B34 stands at 7/30 with twelve additional exact matches and zero unproductive streak. Recheck the Lotus boolean43 refusal against shared Boolean conversion before choosing S8.
+
+[Selected](evidence/b34-s07-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s07-baseline-report-2026-12-12.txt), [identity](evidence/b34-s07-run-identity-2026-12-12.json).
+
+### B34 S8 scope, 2026-12-12
+
+Lotus boolean43 refuses value-of boolean($emptyResultTreeFragTest) on a childless global. Admit a direct boolean call with one already-bound unqualified ASCII variable in selected legacy value-of, at most 4,096 bytes, through the existing shared parser and evaluator. Leave missing bindings unsupported on this route. Exclude new initializer forms, namespaced variables, nested conversions, condition changes and modern witness changes. Stop after truth and scope tests, controls and reuse, neighboring refusals, both replays and repository/WASM gates.
+
+### B34 S8 complete, 2026-12-12
+
+Lotus/boolean_boolean43#1 alone moved from unsupported initialization to exact output. The childless global converts to false through the shared variable effective Boolean value path. Selected exact rose from 1,542 to 1,543/3,173, initializations to 1,615 and successful executions to 1,600. Execution failures (15), XML mismatches (6) and expected-error credits (136) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. No regressions.
+
+All 558 focused and 2,907 runnable workspace tests passed, including scope, cancellation, limits and reuse. Repository and WASM gates passed. Verified 588 source hashes and both report hashes. B34 stands at 8/30 with thirteen additional exact matches and zero unproductive streak.
+
+Next candidate is Lotus math08, which refuses subtraction of two bound variables. Before admitting position18 or variable08, check explicit position comparisons for Boolean and node-set operands. The shared explicit path currently parses a single string as a number. This is a separate audit lead outside S8.
+
+[Selected](evidence/b34-s08-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s08-baseline-report-2026-12-12.txt), [identity](evidence/b34-s08-run-identity-2026-12-12.json).
+
+### B34 C03 declared, 2026-12-12
+
+Before math08, test the existing 1 + $v path for plus-prefixed and non-XML whitespace strings. The shared decimal eligibility check accepts both. If reproduced, keep existing magnitude and unsupported lexical limits and modern arithmetic unchanged, but convert eligible legacy operands through the existing XPath 1.0 numeric string rule used for source values. Stop after lexical parity, precision and signed-zero regressions, repository/WASM verification and both replays. No subtraction or positional admission here.
+
+### B34 C03 closed and S9 declared, 2026-12-12
+
+The ordinary 1 + $v witness produced 3 for the string "+2" before repair. Retaining decimal eligibility and using shared XPath numeric conversion afterward gives NaN on both paths for plus and non-XML whitespace. XML whitespace and negative decimals still work. Existing unsupported and precision controls passed. All 559 focused and 2,908 runnable workspace tests, repository and WASM gates passed. Both reports were byte-identical to S8 (1,543 selected, 2,497 ordinary), with 588 source and two report hashes checked. No breadth credit.
+[Selected](evidence/b34-c03-selected-report-2026-12-12.txt), [ordinary](evidence/b34-c03-baseline-report-2026-12-12.txt), [identity](evidence/b34-c03-run-identity-2026-12-12.json).
+
+S9 targets Lotus/math_math08#1 at the second value-of. Admit one XML-whitespace-delimited subtraction of two already-bound unqualified ASCII variable references in legacy value-of up to 4,096 bytes. Use shared arithmetic lowering and evaluation, preserving runtime lexical limits. Exclude parentheses, chained arithmetic, other operators, initializer changes and unbound or qualified operands. Stop after hyphenated names, signed results, scope, lexical controls, reuse, neighboring refusals and all gates with both replays.
+
+Independent follow-up for position18 and variable08 remains outside S9. Source review found explicit position equality collapses variables to one string in both value and sort consumers. Reproduce Boolean, multi-node and reverse proximity behavior before admitting either case. Preserve retained source owners and existing work controls.
+
+### B34 S9 complete, 2026-12-12
+
+Only Lotus/math_math08#1 moved from unsupported initialization to exact. Selected exact rose from 1,543 to 1,544/3,173 with 1,616 initialized and 1,601 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (136) stayed fixed. Ordinary stayed byte-identical at 2,497/3,173. No regressions. All 560 focused and 2,909 runnable workspace tests passed, as did repository and WASM gates. Verified 588 source hashes and both report hashes. B34 stands at 9/30 with fourteen additional exact matches and zero unproductive streak. Next investigate explicit position comparisons as a shared repair before any dependent admission.
+
+[Selected](evidence/b34-s09-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s09-baseline-report-2026-12-12.txt), [identity](evidence/b34-s09-run-identity-2026-12-12.json).
+
+### B34 C04 declared, 2026-12-12
+
+Before position18 or variable08, reproduce the single-path explicit position() = $v and reversed equality defect in ordinary 1.0 value-of and sort. Preserve Boolean type, numeric proximity, XPath numeric conversion of strings and temporary trees, existential node-set comparison and first matching document-order result including reverse axes. Use shared typed operand and owner-aware reads with work controls. Exclude bare predicates, grouped/descendant paths, new grammar, selected admission and ownership changes. Stop after both consumers, control boundaries, reuse, repository and WASM gates and both full reports.
+
+### B34 C04 closed and S10 declared, 2026-12-12
+
+The ordinary witness returned no node for true(), C for a node-set containing positions 3 then 1, and xy for both associated sorts. After repair it returns A, A and yx respectively. Value and sort share typed equality, axis-relative positions and document-order selection. The scan reads retained nodes through their owner and keeps only the best matching index. Tests also cover false, the string true, temporary trees, reverse proximity, exact and one-less XPath work, cancellation and reuse. All 560 selected tests, 2,910 runnable workspace tests, repository/WASM gates, 589 source and two report hashes passed. Both reports stayed byte-identical to S9. No breadth credit.
+[Selected](evidence/b34-c04-selected-report-2026-12-12.txt), [ordinary](evidence/b34-c04-baseline-report-2026-12-12.txt), [identity](evidence/b34-c04-run-identity-2026-12-12.json).
+
+S10 targets Lotus/position_position18#1 (numeric global) and Lotus/variable_variable08#1 (local temporary tree). Admit one unqualified ASCII child name with a single explicit position equality to one unqualified ASCII variable in legacy value-of, either equality order, within 4,096 bytes. Reuse existing predicate parsing, binding validation and C04. Exclude new bare predicates, sorts, other axes, qualified names, multiple steps, other relations and initializer changes. Stop after type, scope, controls, neighboring refusal tests and all gates with both replays.
+
+### B34 S10 complete, 2026-12-12
+
+Only Lotus/position_position18#1 and Lotus/variable_variable08#1 moved from unsupported initialization to exact output. Selected exact rose from 1,544 to 1,546/3,173 with 1,618 initialized and 1,603 successful executions. Execution failures (15), mismatches (6) and expected-error credits (136) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. No regressions or outstanding C04 blockers.
+
+All 561 focused and 2,911 runnable workspace tests passed, including the temporary-tree distinction between a[$n] and a[position()=$n], both operand orders, XPST0008, cancellation, exhaustion and reuse. Repository and WASM gates passed. Verified 589 source hashes and both report hashes. B34 stands at 10/30 with sixteen additional exact matches and zero unproductive streak. Re-rank remaining selected refusals before S11.
+
+[Selected](evidence/b34-s10-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s10-baseline-report-2026-12-12.txt), [identity](evidence/b34-s10-run-identity-2026-12-12.json).
+
+### B34 S11 declared, 2026-12-12
+
+S10 trace ranking found six repeated first-refusal spellings among uniquely resolved value-of, for-each, apply-templates and if starts (two each). Prefer Microsoft/Variables__78116#1 and __78354#1 over namespace iteration, current(), template conditions or sorted iteration. They exercise existing grouped position lowering with a variable and parameter and require no new runtime semantics.
+
+Admit legacy value-of (a/b)[$v]/c only, with unqualified ASCII names, a bare variable checked against existing bindings and at most 4,096 bytes. Exclude literal or explicit comparisons, nested groups, extra steps, other axes, wildcards and new bindings. Stop after grouped versus per-parent focus, typed predicate, empty suffix, scope, control, reuse and adjacent refusal tests, both replays and repository/WASM gates.
+
+### B34 S11 complete and S12 declared, 2026-12-12
+
+Microsoft/Variables__78116#1 and __78354#1 alone moved from unsupported to exact. Selected exact rose to 1,548/3,173, with 1,620 initialized and 1,605 successful executions. Execution failures (15), mismatches (6) and expected-error credits (136) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 562 focused and 2,912 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. No regressions. B34 at 11/30, +18, zero unproductive streak.
+[Selected](evidence/b34-s11-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s11-baseline-report-2026-12-12.txt), [identity](evidence/b34-s11-run-identity-2026-12-12.json).
+
+Microsoft/Sorting__77526#1 and __77569#1 both stop at for-each sorttest/numbers[@dtype = 'text']. S12 admits two relative unqualified ASCII child names with a single final named attribute equality to a simple string literal and optional XML whitespace around equals, up to 4,096 bytes. Reuse shared selection. Exclude wildcard, qualified or deeper paths, other predicates, dispatch, sort changes and any additional blockers. Stop after missing/empty attributes, focus, controls, exclusions, both replays and repository/WASM gates.
+
+### B34 S12 complete, 2026-12-12
+
+Microsoft/Sorting__77526#1 moved from unsupported to exact. Microsoft/Sorting__77569#1 passed the outer attribute filter but still refuses the nested apply-templates numeric context sort (XSLT18208.xsl bytes 295..336). No credit for the latter. Selected exact rose to 1,549/3,173 with 1,621 initialized and 1,606 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (136) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. No regressions or provisional blockers.
+
+All 563 focused and 2,913 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 12/30, +19, zero unproductive streak. Inspect the newly exposed numeric context sort against the shared dispatch compiler before S13.
+[Selected](evidence/b34-s12-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s12-baseline-report-2026-12-12.txt), [identity](evidence/b34-s12-run-identity-2026-12-12.json).
+
+### B34 S13 declared, 2026-12-12
+
+Microsoft/Sorting__77569#1 now stops at XSLT18208.xsl bytes 295..336. Admit a single numeric context sort under apply-templates, with explicit dot or its omitted-select equivalent, default or static ascending/descending order. Reuse shared sort lowering and execution. Exclude named child numeric keys, unions, multi-key changes, language, case-order, dynamic controls and any further refusal. Replace the old numeric default refusal with positive coverage and an adjacent refusal. Stop after stable NaN and numeric ties, mixed text, sorted focus and restoration, limits, cancellation, reuse, repository and WASM gates and both reports.
+
+### B34 S13 complete and S14 declared, 2026-12-12
+
+Only Microsoft/Sorting__77569#1 moved from unsupported to exact. Selected exact rose to 1,550/3,173 with 1,622 initialized and 1,607 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (136) stayed fixed. Ordinary stayed byte-identical at 2,497/3,173. Replaced two previous refusal expectations with positive numeric context coverage including mixed text and element ties. All 564 focused and 2,914 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 13/30, +20, zero unproductive streak. No regressions.
+[Selected](evidence/b34-s13-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s13-baseline-report-2026-12-12.txt), [identity](evidence/b34-s13-run-identity-2026-12-12.json).
+
+Lotus/axes_axes119#1 stops at bytes 392..478. S14 admits only childless select-only apply-templates with an absolute path of one to eight unqualified ASCII child names followed by /ancestor-or-self::*, up to 4,096 bytes overall. Reuse shared navigation. Exclude mode, arguments, sorting, other axes, predicates, qualified names and relative paths. Stop after duplicate ancestor elimination, document order, element-only selection, missing matches, focus restoration, controls, bounds and all gates with both replays.
+
+### B34 S14 complete, 2026-12-12
+
+Only Lotus/axes_axes119#1 moved from unsupported to exact. Selected exact rose to 1,551/3,173 with 1,623 initialized and 1,608 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (136) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. No regressions or provisional blockers.
+
+All 566 focused and 2,916 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 14/30, +21, zero unproductive streak. Re-rank selected refusals for S15. The apparent doc/@* opportunity in Lotus copy61 also involves late attribute recovery, so check that contract before treating it as a simple selector gain.
+[Selected](evidence/b34-s14-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s14-baseline-report-2026-12-12.txt), [identity](evidence/b34-s14-run-identity-2026-12-12.json).
+
+### B34 S15 declared, 2026-12-12
+
+The S14 trace ranking still has two occurrences each for namespace iteration, current-dependent conditions, named-template recursion and sorted path unions. Prefer Lotus/copy_copy61#1 at bytes 617..655 for a narrower select-only change. Existing ordinary attribute_attachment tests already pin late attribute recovery in 1.0. Admit one relative unqualified ASCII child name followed by /@* in legacy childless select-only apply-templates, at most 4,096 bytes. Reuse shared traversal, dispatch and result attachment. Exclude modes, arguments, sorting, deeper or qualified paths, new copy behavior and recovery changes. Stop after attribute focus, namespaces, missing children, early and late copy, controls, bounds and full gates with both reports.
+
+### B34 S15 complete, 2026-12-12
+
+Only Lotus/copy_copy61#1 moved from unsupported to exact. Selected exact rose to 1,552/3,173 with 1,624 initialized and 1,609 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (136) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. Existing 1.0 attachment recovery handled the late copy. The formerly refused doc/@* now matches ordinary output and XPath node visit and XSLT instruction charges. Mode and indexed variants remain guarded.
+
+All 569 focused and 2,919 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 15/30, +22, zero unproductive streak. No regressions or provisional blockers. For S16 inspect the shared arithmetic path for Lotus math97–99. Each starts with literal arithmetic but also uses source and variable operands, so assess the whole fixture before estimating yield.
+[Selected](evidence/b34-s15-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s15-baseline-report-2026-12-12.txt), [identity](evidence/b34-s15-run-identity-2026-12-12.json).
+
+### B34 S16 declared, 2026-12-12
+
+Lotus/math_math97#1, math_math98#1 and math_math99#1 first refuse repeated literal arithmetic at bytes 411..458, 444..486 and 425..463 respectively. The subsequent expressions mix integer literals, named children and bound variables. Admit selected legacy value-of chains of three to eight additive terms (plus or minus), each a single operand or a two-operand product. Operands are nonnegative i32 decimal integers, unqualified ASCII child names or bound ASCII variables. Keep the 4,096-byte limit and use the shared operator splitter, compiler and runtime. Require a separator before subtraction following a name. Exclude grouping, unary signs, division, paths, predicates, new initializers or binding changes. Stop after associativity, precedence, numeric precision, name boundaries, missing nodes, bindings, controls, adjacent exclusions, both reports and repository/WASM gates.
+
+### B34 S16 complete, 2026-12-12
+
+Lotus math97, math98 and math99 alone moved from unsupported to exact. Selected exact rose from 1,552 to 1,555/3,173 with 1,627 initialized and 1,612 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (136) stayed fixed. Ordinary remained byte-identical at 2,497/3,173.
+
+Shared arithmetic lowering and evaluation were unchanged. Three-term expressions previously pinned as refusals now have positive execution checks. Nine-term chains, ambiguous subtraction after digit-ending names, unbound variables and adjacent grammar remain guarded. All 570 focused and 2,920 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 16/30, +25, zero unproductive streak. No regressions or provisional blockers. Re-rank remaining selected refusals before S17 rather than extending arithmetic without a witness.
+
+[Selected](evidence/b34-s16-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s16-baseline-report-2026-12-12.txt), [identity](evidence/b34-s16-run-identity-2026-12-12.json).
+
+### B34 S17 declared, 2026-12-12
+
+S16 ranking shows four repeated positive expression starts with two cases each. Microsoft Sorting 78286 and 78291 stop at sorttest/c|sorttest/a. Expected-error neighbors 78288 and 84006 have non-whitespace content before the sort. Prefer this family over namespace iteration, current-dependent comparisons and recursive argument arithmetic because shared selection, sorting and placement diagnostics already exist.
+
+Admit only legacy for-each with a union of two relative ASCII named child paths and one sort using a union of the same shape. Reuse the existing one-to-three-step, 4,096-byte union guard independently for selection and key. Allow default or static text/number and ascending/descending. Exclude unsorted or multi-key unions, other key shapes, dynamic controls, lang, case-order, modes, predicates and dispatch changes. Stop after document order, duplicates, stable ties, first key, missing keys, focus, placement errors, control and refusal tests, repository/WASM gates and both replays. Record any expected-error movement separately.
+
+### B34 S17 complete, 2026-12-12
+
+All four Microsoft sorting fixtures cleared the selected FXAR0031 refusal. Cases 78286 and 78291 executed successfully but the existing host-collation policy excludes their outputs from exact comparison (three to five exclusions). Cases 78288 and 84006 now fail at initialization with XTSE0010 for misplaced sort instructions. Expected-error credits rose from 136 to 138 and uncredited nonsemantic expected errors fell from 289 to 287. No comparison or exclusion rules changed.
+
+Selected exact stayed 1,555/3,173 with 1,629 initialized and 1,614 successful executions. Execution failures (15) and XML mismatches (6) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 572 focused and 2,922 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 17/30, +25 exact, zero unproductive streak because the named union blocker closed and two expected errors were confirmed. No regressions or provisional blockers. Re-rank remaining refusals for S18 without expanding collation policy.
+
+[Selected](evidence/b34-s17-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s17-baseline-report-2026-12-12.txt), [identity](evidence/b34-s17-run-identity-2026-12-12.json).
+
+### B34 S18 declared, 2026-12-12
+
+S17 traces still pair namespace iteration, current-dependent comparisons and recursive template conditions. Microsoft Sorting 89762 and 89763 share a smaller selector gap across two consumers, /ROOT/node() at bytes 202..238 and 201..244. Admit one absolute unqualified ASCII element name followed by /node() within 4,096 bytes in selected legacy for-each and apply-templates. Keep existing independent instruction, sort, mode and argument restrictions. Exclude relative, deeper, wildcard or qualified parent paths, predicates, new node tests and changes to match, sort, whitespace or collation semantics. Stop after mixed children, absolute focus, missing matches, both sorted and unsorted routes, bounds, control tests, both full replays and repository/WASM gates.
+
+### B34 S18 complete and S19 declared, 2026-12-12
+
+Microsoft Sorting 89762 and 89763 alone moved from unsupported to exact. Selected exact rose to 1,557/3,173 with 1,631 initialized and 1,616 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 574 focused and 2,924 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 18/30, +27 exact, zero unproductive streak. No regressions.
+[Selected](evidence/b34-s18-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s18-baseline-report-2026-12-12.txt), [identity](evidence/b34-s18-run-identity-2026-12-12.json).
+
+S19 targets Lotus node20 and node21 at bytes 475..535 and 477..539. Admit childless legacy apply-templates with exactly parent::node() or ancestor::node() in the default or already admitted named mode. Use existing path navigation and dispatch. Exclude new modes, arguments, sorts, predicates, other axes, path composition or runtime changes. Stop after recursion to the document node, ancestor document order, empty selection at root, focus restoration, controls, neighboring refusals and full gates with both reports.
+
+### B34 S19 complete, 2026-12-12
+
+Only Lotus node20 and node21 moved from unsupported to exact. Selected exact rose to 1,559/3,173 with 1,633 initialized and 1,618 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. Tests cover recursive parent dispatch stopping at the document, ancestor document order, caller focus restoration, mode isolation, limits and reuse. Indexed, sorted and parameterized variants remain guarded.
+
+All 575 focused and 2,925 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 19/30, +29 exact, zero unproductive streak. No regressions or provisional blockers. Re-rank remaining dispatch refusals before S20, including the rooted attribute equality selector in Lotus select81.
+[Selected](evidence/b34-s19-selected-report-2026-12-12.txt), [ordinary](evidence/b34-s19-baseline-report-2026-12-12.txt), [identity](evidence/b34-s19-run-identity-2026-12-12.json).
+
+### B34 S20 declared, 2026-12-13
+
+Lotus select81 first refuses dispatch at bytes 457..516. Admit only childless default-mode legacy apply-templates with an absolute two-name path filtered by the existing nested child literal attribute equality grammar, ASCII and 4,096 bytes including the slash. Preserve all argument, mode, sort and shared path checks. Exclude broader predicates, descendant text dispatch and changes to iteration or runtime. Stop once nested focus, filtering, bounds, controls and refusals pass and both profiles and repository/WASM gates have run. The two text selectors later in this fixture may still block it.
+
+### B34 S20 complete, 2026-12-13
+
+Both reports remained byte-identical at 1,559 selected and 2,497 ordinary exact of 3,173. Only Lotus select81 advanced from its rooted filter refusal to parent-relative text dispatch at 583..626. The named blocker closed. All 576 focused and 2,926 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 20/30, +29 exact, zero unproductive streak. No regression or provisional blocker.
+[Selected](evidence/b34-s20-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s20-baseline-report-2026-12-13.txt), [identity](evidence/b34-s20-run-identity-2026-12-13.json).
+
+### B34 S21 declared, 2026-12-13
+
+Lotus select81 now reaches ..//text() and also uses //text() in the same template. Admit these two descendant text selectors only in childless default-mode legacy select-only dispatch. Preserve shared XPath navigation and built-in templates. Exclude arguments, sorts, named modes, further steps, predicates and changes to whitespace behavior. Stop after discriminating parent/document contexts, Unicode, empty selection, controls, refusals, full replays and repository/WASM gates.
+
+### B34 S21 complete, 2026-12-13
+
+Only Lotus select81 moved from unsupported to exact. Selected exact rose to 1,560/3,173 with 1,634 initialized and 1,619 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 577 focused and 2,927 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 21/30, +30 exact, zero unproductive streak. No regression or provisional blocker.
+[Selected](evidence/b34-s21-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s21-baseline-report-2026-12-13.txt), [identity](evidence/b34-s21-run-identity-2026-12-13.json).
+
+### B34 S22 declared, 2026-12-13
+
+Lotus position71 refuses ./processing-instruction()[2] at 395..456. Admit only childless default-mode legacy select-only dispatch to ./processing-instruction() with one positive ASCII decimal u32 position within 4,096 bytes. Exclude target tests with predicates, other indices or compositions, modes, sorts, parameters and runtime changes. Stop after checking proximity among mixed nodes, absent positions, bounds, controls and adjacent refusals with both full replays and repository/WASM gates.
+
+### B34 S22 complete, 2026-12-13
+
+Only Lotus position71 moved from unsupported to exact. Selected exact rose to 1,561/3,173 with 1,635 initialized and 1,620 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 578 focused and 2,928 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 22/30, +31 exact, zero unproductive streak. No regression or provisional blocker.
+[Selected](evidence/b34-s22-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s22-baseline-report-2026-12-13.txt), [identity](evidence/b34-s22-run-identity-2026-12-13.json).
+
+### B34 S23 declared, 2026-12-13
+
+Microsoft Attributes 89435 refuses //Section/Title at bytes 347..394. Reuse the existing rooted descendant then named child shape for childless, default-mode, select-only legacy dispatch. Require two ASCII unqualified names in at most 4,096 bytes. Exclude deeper paths, qualified steps, new wildcard or predicate forms, modes, arguments, sorts and changes to DTD or matching behavior. Stop after document order, nested parents, namespace isolation, focus, empty selection, controls, bounds and exclusions with both replays and repository/WASM gates.
+
+### B34 S23 complete, 2026-12-13
+
+Only Microsoft Attributes 89435 moved from unsupported to exact. Selected exact rose to 1,562/3,173 with 1,636 initialized and 1,621 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 579 focused and 2,929 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 23/30, +32 exact, zero unproductive streak. No regression or provisional blocker. The DTD report for this case changed from a stylesheet refusal to a parsed single external source subset as dispatch admission advanced. No DTD rules changed. S24 should inspect the repeated namespace iteration and named-template condition refusals against existing ownership and guards before choosing another selector.
+[Selected](evidence/b34-s23-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s23-baseline-report-2026-12-13.txt), [identity](evidence/b34-s23-run-identity-2026-12-13.json).
+
+### B34 S24 declared, 2026-12-13
+
+S23 traces pair Lotus namespace33 (559..595) and axes59 (681..717) at namespace::* iteration. Microsoft 84047 and 84437 also share a condition but depend on recursive parameter arithmetic. Start with the existing qualified namespace focus and shared iteration semantics. Admit only the exact wildcard namespace axis in legacy for-each with literal text, xsl:text and existing simple focus value reads. Exclude new value expressions, sorting, element construction, nested instructions, predicates, named namespace selectors and changes to ownership or navigation. Stop after testing shadowing, inheritance, implicit xml, non-element focus, focus restoration, guards, controls, repository/WASM gates and both replays. Expect axes59 to stay guarded.
+
+### B34 S24 complete, 2026-12-13
+
+Both reports stayed byte-identical at 1,562 selected and 2,497 ordinary exact of 3,173. Neither first refusal advanced. The integration risk closed because the selected body now goes through shared qualified-path checks without calling ordinary sequence lowering. Tests cover document focus, shadowing, inheritance, position, size, string values, implicit xml and restoration. The shared namespace body guard refuses the path IR for name(.) so it remains excluded. Two old namespace wildcard refusals now check indexed selectors instead. All 580 focused and 2,930 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 24/30, +32 exact, zero unproductive streak. No regression or provisional blocker.
+[Selected](evidence/b34-s24-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s24-baseline-report-2026-12-13.txt), [identity](evidence/b34-s24-run-identity-2026-12-13.json).
+
+### B34 S25 declared, 2026-12-13
+
+Lotus namespace33 at 559..595 still refuses the exact wildcard iteration because its only value read is namespace-uri(.). Admit this explicit context argument alongside namespace-uri() for legacy selected value-of and in S24's namespace body. The shared value compiler already maps both to ContextNodeNamespaceUri. Exclude other functions or arguments, sort keys, modes, computed elements and changes to the namespace evaluator. Stop after checking namespace-node URI versus string value, element URI, both spellings, controls, exclusions, repository/WASM gates and both full replays.
+
+### B34 S25 complete, 2026-12-13
+
+Only Lotus namespace33 moved from unsupported to exact. Selected exact rose to 1,563/3,173 with 1,637 initialized and 1,622 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 581 focused and 2,931 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 25/30, +33 exact, zero unproductive streak. No regression or provisional blocker. Re-rank S26 against the named-template pair and independent refusals. Both axes59 and axes62 also require computed element names outside this read-only slice.
+[Selected](evidence/b34-s25-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s25-baseline-report-2026-12-13.txt), [identity](evidence/b34-s25-run-identity-2026-12-13.json).
+
+### B34 S26 declared, 2026-12-13
+
+Grouping S25 refusals by path shape finds six Lotus dispatch sites (axes103–107 and axes111, all starting at byte 490). They share a larger independent blocker than the two recursive-template conditions. Admit childless select-only legacy dispatch from wildcard attributes through wildcard ancestors, one unqualified ASCII child name, a positive decimal u32-indexed wildcard child, then wildcard attributes and a terminal preceding or following axis with *, node(), text(), comment() or processing-instruction(). Keep the 4,096-byte ceiling and shared path evaluation. Exclude modes, arguments, sorts, other predicates, qualified names and changes to navigation or order. Stop after order, deduplication, attribute context, per-parent position, node kinds, negative and control checks, both full replays and repository/WASM gates.
+
+### B34 S26 complete, 2026-12-13
+
+Lotus axes103–107 and axes111 moved from unsupported to exact. Selected exact rose by 6 to 1,569/3,173 with 1,643 initialized and 1,628 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 582 focused and 2,932 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 26/30, +39 exact, zero unproductive streak. No regression or provisional blocker. Independent review recommended an extra per-parent control because following-axis output from the first parent subsumes the second. Include that assertion in S27 verification.
+[Selected](evidence/b34-s26-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s26-baseline-report-2026-12-13.txt), [identity](evidence/b34-s26-run-identity-2026-12-13.json).
+
+### B34 S27 declared, 2026-12-13
+
+Lotus select45 and select51 now refuse two-arm dispatch unions at 508..589 and 529..611. Admit only legacy childless select-only dispatch with two unqualified ASCII named-child arms, each filtered by equality between a named child or its named attribute and a quoted string. Keep the shared union splitter, 4,096-byte cap, shared path evaluation, deduplication and ordering. Exclude position tests, nested predicates, extra arms, modes, parameters and sorts. Stop after overlap, order, child versus attribute, quoting, controls and neighboring exclusions, both full replays and repository/WASM gates.
+
+### B34 S27 complete, 2026-12-13
+
+Lotus select45 and select51 moved from unsupported to exact. Selected exact rose by 2 to 1,571/3,173 with 1,645 initialized and 1,630 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 583 focused and 2,933 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 27/30, +41 exact, zero unproductive streak. No regression or provisional blocker. S26 per-parent preceding-axis assertion passed.
+[Selected](evidence/b34-s27-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s27-baseline-report-2026-12-13.txt), [identity](evidence/b34-s27-run-identity-2026-12-13.json).
+
+### B34 S28 declared, 2026-12-13
+
+Lotus string138 and string139 refuse translate at 798..864 and 801..867. Admit selected legacy value-of on one unqualified ASCII child with one literal and one concat of exactly two bound ASCII NCName variables as the mapping operands, in either order, within 4,096 bytes. Reuse existing selected concat validation and shared path translation. Exclude nested paths, both operands dynamic, arbitrary arguments, additional variables, other instructions and evaluation changes. Stop after Unicode, duplicate/deletion, missing binding, guard and control tests, both full replays and repository/WASM gates.
+
+### B34 S28 complete, 2026-12-13
+
+Lotus string138 and string139 moved from unsupported to exact. Selected exact rose by 2 to 1,573/3,173 with 1,647 initialized and 1,632 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 584 focused and 2,934 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 28/30, +43 exact, zero unproductive streak. No regression or provisional blocker.
+[Selected](evidence/b34-s28-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s28-baseline-report-2026-12-13.txt), [identity](evidence/b34-s28-run-identity-2026-12-13.json).
+
+### B34 S29 declared, 2026-12-13
+
+Lotus predicate37 refuses b[not(.="")] at 578..607. Admit the exact negated empty-string context equality predicate on one ASCII unqualified child in selected legacy xsl:if, either quote style within 4,096 bytes. Keep the shared conditional and path lowerers. Exclude other literal values, deeper steps, additional predicates, choose and value-of changes. Stop after empty, missing, whitespace, mixed child, focus, control and refusal tests, both replays and repository/WASM verification.
+
+### B34 S29 complete, 2026-12-13
+
+Lotus predicate37 moved from unsupported to exact. Selected exact rose by 1 to 1,574/3,173 with 1,648 initialized and 1,633 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 585 focused and 2,935 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 29/30, +44 exact, zero unproductive streak. No regression or provisional blocker. The first Markdown link check found campaign-relative links in the workbench review draft. Moving it to the intended evidence directory and rerunning all gates resolved the failure.
+[Selected](evidence/b34-s29-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s29-baseline-report-2026-12-13.txt), [identity](evidence/b34-s29-run-identity-2026-12-13.json).
+
+### B34 S30 declared, 2026-12-13
+
+Lotus select48 refuses the dispatch union at 518..642. Extend S27 eligibility per arm only for a parenthesized child-attribute literal equality followed by and position()=1 or and position()=last(). Retain the same two-arm, length, lexical and dispatch limits. Exclude other positions, new operands, predicate chaining, sorting, modes, parameters and evaluation changes. Stop after proving original proximity, singleton deduplication, order, controls, refusals, full replays, repository/WASM gates and B34 review.
+
+### B34 S30 complete, 2026-12-13
+
+Lotus select48 moved from unsupported to exact. Selected exact rose by 1 to 1,575/3,173 with 1,649 initialized and 1,634 successful executions. Execution failures (15), XML mismatches (6) and expected-error credits (138) stayed fixed. Ordinary remained byte-identical at 2,497/3,173. All 586 focused and 2,936 runnable workspace tests, repository and WASM gates passed. Verified 589 source and two report hashes. B34 at 30/30, +45 exact, zero unproductive streak. No regression or provisional blocker.
+[Selected](evidence/b34-s30-selected-report-2026-12-13.txt), [ordinary](evidence/b34-s30-baseline-report-2026-12-13.txt), [identity](evidence/b34-s30-run-identity-2026-12-13.json).
+**Continue under standing maintainer authorization.** The [B34 review](evidence/b34-completion-review-2026-12-13.md) closes all thirty slices and four separate repairs. No unresolved exceptions.
+
+## Live B35 register, 2026-12-13
+
+Active at 0/30 with no slice in progress and zero consecutive unproductive slices. Carry forward the [selected 1,575](evidence/b34-s30-selected-report-2026-12-13.txt) and [ordinary 2,497](evidence/b34-s30-baseline-report-2026-12-13.txt) exact matches out of 3,173 from the [B34 closing replay](evidence/b34-s30-run-identity-2026-12-13.json). Review at 30/30 or the first earlier trigger.
+
+S30 traces still pair recursive variable conditions and current-dependent comparisons. Prioritize the independent dispatch refusals in Lotus idkey56 (466..510) and copy16 (491..533). Inspect reuse of the existing literal and two-step id() iteration eligibility before declaring S1. Preserve typed-ID metadata, lookup, duplicate handling and document order. Keep variable operands, DTD admission and copy behavior outside this objective.
