@@ -1478,7 +1478,7 @@ fn parent_child_equals_outer_context(
     let Some(parent) = document.parent(node) else {
         return Ok(false);
     };
-    let required = document.string_value(outer_context);
+    let required = document.string_value_controlled(outer_context, control)?;
     for child in document.children(parent).iter().copied() {
         control.charge(WorkDomain::XPathNodeVisit, 1)?;
         if document.kind(child) == NodeKind::Element
@@ -1487,7 +1487,7 @@ fn parent_child_equals_outer_context(
                 .is_some_and(|candidate| candidate.namespace.is_none() && candidate.local == name)
         {
             control.charge(WorkDomain::XPathOperation, 1)?;
-            if document.string_value(child) == required {
+            if document.string_value_controlled(child, control)? == required {
                 return Ok(true);
             }
         }

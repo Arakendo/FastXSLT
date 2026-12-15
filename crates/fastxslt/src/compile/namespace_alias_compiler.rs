@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use super::{
-    CompileFailure, Document, NodeId, XSLT_NAMESPACE, ensure_no_meaningful_children,
-    ensure_only_attributes, invalid, is_ascii_ncname, namespace_for_prefix, optional_attribute,
+    CompileFailure, Document, NodeId, ensure_no_meaningful_children, ensure_only_attributes,
+    invalid, is_ascii_ncname, namespace_for_prefix, optional_attribute,
 };
 use crate::xml::quick_xml_experiment::{ExpandedName, NamespaceBinding};
 use crate::xslt::golden_semantics_experiment::{
@@ -88,12 +88,7 @@ fn resolve_prefix(
     if prefix == "#default" {
         return Ok(namespace_for_prefix(document, element, "").map(str::to_owned));
     }
-    let namespace = if prefix == "xsl" {
-        Some(XSLT_NAMESPACE)
-    } else {
-        namespace_for_prefix(document, element, prefix)
-    };
-    namespace
+    namespace_for_prefix(document, element, prefix)
         .map(|namespace| Some(namespace.to_owned()))
         .ok_or_else(|| {
             invalid(

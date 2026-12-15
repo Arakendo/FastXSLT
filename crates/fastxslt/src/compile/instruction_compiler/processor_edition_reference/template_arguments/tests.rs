@@ -221,8 +221,26 @@ fn value_argument_keeps_unintegrated_constructor_boundaries() {
     }
 }
 #[test]
-fn selected_apply_mode_keeps_ncname_boundary() {
-    for mode in ["#current", "#all", "#default", "", "p:mode", "one two"] {
+fn selected_apply_mode_accepts_one_bound_name() {
+    let bound = sheet(
+        "1.0",
+        r#"<xsl:template match="/"><xsl:apply-templates mode="p:mode"/></xsl:template>
+        <xsl:template match="r" mode="q:mode">alias</xsl:template>"#,
+    );
+    let program =
+        super::super::compile(&bound, Edition::Legacy, &mut InvocationControl::unbounded())
+            .unwrap();
+    assert_eq!(
+        execute(
+            &program,
+            &document("urn:source", b"<r/>"),
+            "bound",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        "alias"
+    );
+    for mode in ["#current", "#all", "#default", "", "absent:mode", "one two"] {
         let style = sheet(
             "1.0",
             &format!(

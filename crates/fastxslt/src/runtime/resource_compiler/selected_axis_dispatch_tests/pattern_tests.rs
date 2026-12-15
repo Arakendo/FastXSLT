@@ -82,13 +82,137 @@ fn selected_b32_named_descendant_pattern() {
             &source,
             "desc:A;desc:B;plain:C;plain:D;",
         );
-        for excluded in ["/a//b", "a//b/c", "a//b[1]", "a//*", "a//b|c"] {
+        for excluded in ["/a//b", "a//b/c/d", "a//b[1]", "a//*", "a//b|c"] {
             assert_eq!(
                 selected(&[(PRINCIPAL, &style.replace("a//b", excluded))])
                     .unwrap_err()
                     .category,
                 FailureCategory::Unsupported,
                 "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_three_name_patterns_respect_child_and_descendant_edges() {
+    let source = input(
+        "<r xmlns:p='urn:p'><a><b><c/><x><x><c/></x></x></b><x><b><c/><x><c/></x></b></x><p:b><c/></p:b></a></r>",
+    );
+    let sheet = |pattern: &str| {
+        format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="{pattern}">Y</xsl:template>
+        <xsl:template match="c">N</xsl:template>
+        </xsl:stylesheet>"#
+        )
+    };
+    for (pattern, expected) in [
+        ("a/child::b/child::c", "YNNNN"),
+        ("a/b//child::c", "YYNNN"),
+        ("a//child::b/c", "YNYNN"),
+        ("a//b//c", "YYYYN"),
+    ] {
+        controls(
+            &selected(&[(PRINCIPAL, &sheet(pattern))]).unwrap(),
+            &source,
+            expected,
+        );
+    }
+    for pattern in [
+        "a//é/c",
+        "a//b/c|d",
+        "a//b/c[1]",
+        "a//*/c",
+        "a/b//c/d",
+        "/a/b//c",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet(pattern))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{pattern}"
+        );
+    }
+}
+
+#[test]
+fn selected_legacy_priorities_preserve_declaration_ties() {
+    let source = input("<r><n>A</n><n>B</n></r>");
+    let sheet = |version: &str, rules: &str| {
+        format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:apply-templates select="r/n"/></xsl:template>
+        {rules}</xsl:stylesheet>"#
+        )
+    };
+    let wild = r#"<xsl:template match="*" priority=".1">W</xsl:template>"#;
+    let named = r#"<xsl:template match="n" priority="0.10">N</xsl:template>"#;
+    let default = r#"<xsl:template match="n">D</xsl:template>"#;
+    for (first, second, expected) in [
+        (".5", "0.499999999999999", "WW"),
+        ("1.222222222222222", "1.222222222222221", "WW"),
+        ("-.24999", "-.24998", "NN"),
+        ("0.1001", ".1001", "NN"),
+        (".0101", "0.0101", "NN"),
+        (".2511", ".25", "WW"),
+        // Both spellings round to the same binary64 priority.
+        ("100.000000000000001", "100.000000000000000", "NN"),
+    ] {
+        let rules = wild.replace(".1", first) + &named.replace("0.10", second);
+        controls(
+            &selected(&[(PRINCIPAL, &sheet("1.0", &rules))]).unwrap(),
+            &source,
+            expected,
+        );
+    }
+    for priority in [
+        "0.1234567890123456",
+        ".12345e2",
+        "+0.00001",
+        "2147483648.00001",
+    ] {
+        let xml = sheet("1.0", &wild.replace(".1", priority));
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+    for (rules, expected) in [
+        (format!("{wild}{named}"), "NN"),
+        (format!("{named}{wild}"), "WW"),
+        (format!("{wild}{default}"), "WW"),
+        (format!("{wild}{default}").replace(".1", "-0.1"), "DD"),
+        (format!("{wild}{named}").replace(r#".1""#, r#".101""#), "WW"),
+    ] {
+        controls(
+            &selected(&[(PRINCIPAL, &sheet("1.0", &rules))]).unwrap(),
+            &source,
+            expected,
+        );
+    }
+    for version in ["2.0", "3.0"] {
+        for priority in [
+            "0.1",
+            ".1",
+            "0.01",
+            ".01",
+            ".251",
+            "0.1001",
+            ".0101",
+            "0.0101",
+            ".2511",
+            ".1001",
+            "-.24999",
+            "0.499999999999999",
+        ] {
+            let xml = sheet(version, &wild.replace(".1", priority));
+            assert_eq!(
+                selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+                FailureCategory::Unsupported
             );
         }
     }
@@ -117,7 +241,12 @@ fn selected_b32_integral_decimal_priority() {
             &source,
             "named:A;named:B;",
         );
-        for priority in ["-1.0", "0.000", "2147483647.00"] {
+        controls(
+            &selected(&[(PRINCIPAL, &style.replace("-2.0", "-2."))]).unwrap(),
+            &source,
+            "wild:A;wild:B;",
+        );
+        for priority in ["-1.0", "0.000", "2147483647.00", "1.", "-1.", "2147483647."] {
             controls(
                 &selected(&[(PRINCIPAL, &style.replace("-2.0", priority))]).unwrap(),
                 &source,
@@ -130,15 +259,17 @@ fn selected_b32_integral_decimal_priority() {
             "wild:A;wild:B;",
         );
         for excluded in [
-            "0.1",
             "1.00000000000000001",
             "1.0000000000000000000",
             "2147483648.0",
             "-2147483649.0",
             "1e0",
             "+1.0",
-            ".01",
-            "1.",
+            ".",
+            "-.",
+            "+1.",
+            "2147483648.",
+            "1..",
         ] {
             assert_eq!(
                 selected(&[(PRINCIPAL, &style.replace("-2.0", excluded))])
@@ -292,6 +423,72 @@ fn selected_b32_rooted_descendant_child_pattern() {
                 "{excluded}"
             );
         }
+    }
+}
+
+#[test]
+fn selected_qualified_modes_follow_expanded_names_through_builtin_rules() {
+    let source = input("<r><n>A</n><n>B</n></r>");
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:a" xmlns:q="urn:a">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:apply-templates select="r/n" mode="p:v"/>|<xsl:apply-templates xmlns:p="urn:b" mode="p:v"/>|<xsl:apply-templates select="r" mode="v"/></xsl:template>
+        <xsl:template match="text()" mode="q:v" priority="2">A</xsl:template>
+        <xsl:template match="text()" mode="p:v" priority="1">wrong</xsl:template>
+        <xsl:template match="text()" xmlns:p="urn:b" mode="p:v">B</xsl:template>
+        <xsl:template match="r" mode="v">plain:<xsl:apply-templates select="." mode="q:v"/></xsl:template>
+        </xsl:stylesheet>"#;
+    controls(
+        &selected(&[(PRINCIPAL, sheet)]).unwrap(),
+        &source,
+        "AA|BB|plain:AA",
+    );
+    for guarded in [
+        sheet.replace("p:v", "missing:v"),
+        sheet.replace("q:v", "q:v p:v"),
+        sheet.replace("q:v", "q:é"),
+        sheet.replace("r/n", "/"),
+        sheet.replace("r/n", "r/n/t"),
+        sheet.replace("r/n", "*"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &guarded)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn selected_document_namespace_wildcards_keep_kind_and_document_order() {
+    let source = input(
+        "<q:r xmlns:q='urn:a' xmlns:d='urn:a' xmlns:z='urn:b' d:a='A' z:a='B' a='C'><x><q:b d:b='D'/></x><z:b/><d:c/><b/></q:r>",
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:a">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:for-each select="*">
+          <xsl:apply-templates select="//p:*"/>|<xsl:apply-templates select="//@p:*"/>|<xsl:apply-templates xmlns:p="urn:b" select="//@p:*"/>
+        </xsl:for-each></xsl:template>
+        <xsl:template match="*"><xsl:value-of select="name()"/>;</xsl:template>
+        <xsl:template match="@*"><xsl:value-of select="."/>;</xsl:template>
+        </xsl:stylesheet>"#;
+    controls(
+        &selected(&[(PRINCIPAL, sheet)]).unwrap(),
+        &source,
+        "q:r;q:b;d:c;|A;D;|B;",
+    );
+    for excluded in [
+        "//absent:*",
+        ".//p:*",
+        "//p:*[1]",
+        "//p:*|x",
+        "//p:*/x",
+        "//p:*\" mode=\"v",
+    ] {
+        let xml = sheet.replace("//p:*", excluded);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
     }
 }
 
@@ -472,7 +669,7 @@ fn selected_b32_wildcard_attribute_presence() {
         for excluded in [
             "node()[@flag]",
             "*[@p:flag]",
-            "*[@flag=0]",
+            "*[@flag=+0]",
             "*[@flag][1]",
             "*[@flag]|n",
             "r/*[@flag]",
@@ -531,13 +728,10 @@ fn selected_b32_exact_quarter_priority() {
             "quarter;quarter;",
         );
         for excluded in [
-            "0.1",
-            "0.01",
             "0.25000000000000001",
             "0.49999999999999999",
             "2147483648.25",
             "-2147483649.25",
-            ".251",
             "+1.25",
             "2.5e-1",
             "0.2500000000000000000",
@@ -596,7 +790,7 @@ fn selected_b32_wildcard_attribute_literal() {
             "other:A;named:B;named:C;flag:D;named:E;named:F;plain:G;",
         );
         for excluded in [
-            "*[@flag=0]",
+            "*[@flag=+0]",
             "*[@p:flag='false']",
             "*[@flag='false'][1]",
             "*[@flag='false']|n",
@@ -656,14 +850,7 @@ fn selected_b32_omitted_zero_priority() {
                 "named;named;",
             );
         }
-        for excluded in [
-            ".1",
-            "-.24999",
-            ".50000000000000001",
-            "+.5",
-            ".5e0",
-            ".5000000000000000000",
-        ] {
+        for excluded in [".50000000000000001", "+.5", ".5e0", ".5000000000000000000"] {
             assert_eq!(
                 selected(&[(
                     PRINCIPAL,
@@ -742,12 +929,18 @@ fn selected_b32_text_comment_literal() {
             .contains("FXCT0001")
         );
         controls(&compiled, &source, "T;C;t;c;pi;e;T;");
+        let element = style.replace("text()[.='hit']", "n[.='hit']");
+        controls(
+            &selected(&[(PRINCIPAL, &element)]).unwrap(),
+            &source,
+            "t;C;t;c;pi;T;t;",
+        );
         for excluded in [
             "text()[.!='hit']",
             "text()[contains(.,'hit')]",
             "text()[.='hit'][1]",
             "text()[.='hit']|comment()",
-            "n[.='hit']",
+            "n[contains(.,'hit')]",
             "processing-instruction()[contains(.,'hit')]",
         ] {
             assert_eq!(
@@ -880,6 +1073,31 @@ fn selected_b32_explicit_relative_pi_dispatch() {
                 .category,
                 FailureCategory::Unsupported,
                 "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b35_wildcard_attribute_numeric_equality() {
+    let source = input(
+        r#"<r xmlns:p="urn:p"><n flag="&#9;004.0 ">A</n><p:n flag="4">B</p:n><n p:flag="4">C</n><n flag="4&#160;">D</n><n flag="4e0">E</n><n flag="+4">F</n><n flag="-0">G</n><n flag="">H</n></r>"#,
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let compile = |pattern: &str| {
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="{pattern}"><xsl:value-of select="."/></xsl:template><xsl:template match="text()"/></xsl:stylesheet>"#
+            );
+            selected(&[(PRINCIPAL, &sheet)])
+        };
+        for (pattern, expected) in [("*[@flag=4]", "AB"), ("*[@flag=0]", "G")] {
+            controls(&compile(pattern).unwrap(), &source, expected);
+        }
+        for pattern in ["*[@flag=-1]", "*[@flag=4]|n", "*[@flag=4 and @x=1]"] {
+            assert_eq!(
+                compile(pattern).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{pattern}"
             );
         }
     }

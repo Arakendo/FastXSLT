@@ -1116,6 +1116,122 @@ fn child_number_equality_controls(compiled: &StylesheetProgram) {
 }
 
 #[test]
+fn selected_any_implicit_count_uses_expanded_names_across_subtrees() {
+    let source = input(
+        "<r xmlns:p='urn:n' xmlns:q='urn:n'><g><a x='1'/><p:a/></g><g><a x='2'/><q:a/></g></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:apply-templates select="r/g/*"/></xsl:template>
+        <xsl:template match="*"><xsl:number level="any" format="(01)"/><xsl:apply-templates select="@*"/>;</xsl:template>
+        <xsl:template match="@*"><xsl:number level="any"/></xsl:template>
+        </xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        let expected = "(01)1;(01);(02)1;(02);";
+        super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            expected,
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 12);
+        assert!(
+            execute(&program, &source, "cancel", &mut cancel)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        assert_eq!(
+            execute(
+                &program,
+                &source,
+                "reuse",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn selected_multiple_decimal_separators_follow_lineage_depth() {
+    let source = input("<r><x/><a><x/><a/><a><x/><a><a><x/></a></a></a></a></r>");
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="x"><xsl:number level="multiple" count="a" format="1+1-1"/>;</xsl:template>
+        </xsl:stylesheet>"#;
+    for (format, expected) in [
+        ("1+1-1", ";1;1+2;1+2-1-1;"),
+        ("1-1+1-1+1", ";1;1-2;1-2+1-1;"),
+    ] {
+        let program = selected(&[(PRINCIPAL, &sheet.replace("1+1-1", format))]).unwrap();
+        super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            expected,
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 10);
+        assert!(
+            execute(&program, &source, "cancel", &mut cancel)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+    }
+    for format in [
+        "1-1-1-1-1-1",
+        "1++1",
+        "-1+1",
+        "1+1-",
+        "1+A",
+        "01-1",
+        "1.1",
+        "{$f}",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet.replace("1+1-1", format))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{format}"
+        );
+    }
+}
+
+#[test]
+fn selected_multiple_numbering_orders_ancestors_before_matching_siblings() {
+    let source = input("<r xmlns:p='urn:p'><a/><a><a/><p:a/><b/><a/></a></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:for-each select="r/a/*">
+          <xsl:number level="multiple"/>:<xsl:number level="multiple" count="a|b" from="missing" format="1"/>:<xsl:number level="multiple" count="a|b" from="a"/><xsl:text>;</xsl:text>
+        </xsl:for-each></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 20);
+        assert!(
+            execute(&program, &source, "cancel", &mut cancel)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            "2.1:2.1:;1:2:;1:2.2:2;2.2:2.3:;",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+    }
+}
+
+#[test]
 fn selected_single_level_numbering_matches_omitted_level() {
     let source = input(
         "<r xmlns:p='urn:n' xmlns:q='urn:n'><a/><p:a/><!--gap--><other/><q:a/><a/><a xmlns='urn:else'/><q:a/></r>",
@@ -1172,8 +1288,10 @@ fn selected_single_level_numbering_matches_omitted_level() {
                 .all(|visits_for_case| *visits_for_case == visits[0])
         );
         for attributes in [
-            "level='multiple'",
-            "level='any'",
+            "level='multiple' value='1'",
+            "level='multiple' format='{$fmt}'",
+            "level='any' value='1'",
+            "level='any' format='{$fmt}'",
             "level='{$v}'",
             "level='single' count='a|*'",
             "level='single' from='r/s'",
@@ -1229,6 +1347,18 @@ fn selected_position_number_uses_sorted_and_nested_focus() {
         );
         let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
         let expected = "1|A:01[(001) (002) ]1;B:02[(001) ]2;|1";
+        let explicit = sheet.replace("<xsl:number ", "<xsl:number level='single' ");
+        let single = selected(&[(PRINCIPAL, &explicit)]);
+        if version == "1.0" {
+            super::source_arithmetic::measured_controls(
+                &single.unwrap(),
+                &source,
+                expected,
+                &[WorkDomain::XPathOperation, WorkDomain::ResultNode],
+            );
+        } else {
+            assert_eq!(single.unwrap_err().category, FailureCategory::Unsupported);
+        }
         super::source_arithmetic::measured_controls(
             &compiled,
             &source,
@@ -1279,7 +1409,11 @@ fn selected_position_number_static_format_boundary_and_exclusions() {
     for attributes in [
         "value='last()'",
         "value='position() + 1'",
-        "value='position()' level='single'",
+        "value='position()' level='multiple'",
+        "value='position()' level='any'",
+        "value='position()' level='single' count='n'",
+        "value='position()' level='single' from='r'",
+        "value='position()' level='single' format='{$fmt}'",
         "value='position()' from='r'",
         "value='position()' count='k'",
         "value='position()' grouping-size='3' grouping-separator=','",
@@ -1298,6 +1432,51 @@ fn selected_position_number_static_format_boundary_and_exclusions() {
         let err = selected(&[(PRINCIPAL, &guarded)]).unwrap_err();
         assert_eq!(err.category, FailureCategory::Unsupported, "{attributes}");
         assert_eq!(err.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn selected_context_number_recovers_before_format_and_restores_focus() {
+    let source = input("<r><n>abc</n><n/><n>0.42</n><n>1<x>.5</x></n><n> 033 </n></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:for-each select="r/n"><xsl:number value="." format="(001)"/>|</xsl:for-each><xsl:value-of select="position()"/></xsl:template>
+        </xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        let expected = "NaN|NaN|0.42|(002)|(033)|1";
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XdmStringValueNode, 2);
+        assert!(
+            execute(&compiled, &source, "cancel", &mut cancel)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        super::source_arithmetic::measured_controls(
+            &compiled,
+            &source,
+            expected,
+            &[
+                WorkDomain::XPathOperation,
+                WorkDomain::XdmStringValueNode,
+                WorkDomain::ResultNode,
+            ],
+        );
+        for attrs in [
+            r#"value="./n""#,
+            r#"value="." level="any""#,
+            r#"value="." count="n""#,
+            r#"value="." from="r""#,
+            r#"value="." format="I""#,
+            r#"value="." grouping-size="3""#,
+        ] {
+            let guarded = xml.replace(r#"value="." format="(001)""#, attrs);
+            let error = selected(&[(PRINCIPAL, &guarded)]).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported, "{attrs}");
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
     }
 }
 
@@ -1449,6 +1628,86 @@ fn single_from_union_recognizes_each_boundary_and_stops_at_the_nearest() {
 }
 
 #[test]
+fn selected_any_from_resets_at_preceding_or_self_boundaries() {
+    let source = input("<r xmlns:p='urn:p'><a/><a/><b/><a/><p:b/><a/><d/><a/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:for-each select="r/*"><xsl:number level="any" from="b|d" format="(1)"/>;</xsl:for-each></xsl:template>
+        </xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            // Empty E23 lists preserve the format punctuation at each reset.
+            "(1);(2);();(1);(1);(2);();(1);",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 20);
+        assert!(
+            execute(&program, &source, "cancel", &mut cancel)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+    }
+}
+
+#[test]
+fn selected_number_attribute_counts_use_only_matching_elements() {
+    let source = input(
+        "<r xmlns:p='urn:p'><a/><a p:k='y'/><a k='y'/><a k='n'/><p:a k='y'/><a k='y'/><a k=''/></r>",
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:for-each select="r/*">
+        <xsl:number level="single" count="a[@k='y']" from="r"/>:<xsl:number level="any" count="a[@k='y']" from="g|r"/>:<xsl:number level="single" count="a[@k='']"/><xsl:text>;</xsl:text>
+        </xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    let program = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    let mut cancel =
+        InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 25);
+    assert!(
+        execute(&program, &source, "cancel", &mut cancel)
+            .unwrap_err()
+            .contains("FXCT0001")
+    );
+    super::source_arithmetic::measured_controls(
+        &program,
+        &source,
+        "::;::;1:1:;:1:;:1:;2:2:;:2:1;",
+        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+    );
+    for pattern in [
+        "a[@k='y']|b",
+        "a[@k='x/y']",
+        "a[@k='x|y']",
+        "*[@k='y']",
+        "a[@k='y'][1]",
+        "a[@k=$v]",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet.replace("a[@k='y']", pattern))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{pattern}"
+        );
+    }
+    for guard in ["level='multiple' count", "count", "level='single' from"] {
+        let changed = sheet.replace(
+            r#"level="single" count="a[@k='']""#,
+            &format!(r#"{guard}="a[@k='']""#),
+        );
+        assert_eq!(
+            selected(&[(PRINCIPAL, &changed)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
 fn selected_single_from_number_bounds() {
     let sheet_for = |attrs: &str| {
         format!(
@@ -1490,8 +1749,10 @@ fn selected_single_from_number_bounds() {
         "level='single' from='a' count='b' xpath-default-namespace='urn:t'",
         "level='single' from='a' value='1'",
         "level='single' from='a' format='i'",
-        "level='any' from='a'",
-        "level='multiple' from='a'",
+        "level='any' from='a|b|c|d|e|f'",
+        "level='any' from='a/*'",
+        "level='any' from='a' value='1'",
+        "level='multiple' from='a/b'",
         overlong.as_str(),
     ] {
         let sheet = sheet_for(attrs);
@@ -1573,6 +1834,34 @@ fn single_count_union_numbers_matching_siblings_once() {
 }
 
 #[test]
+fn selected_any_named_count_resets_before_count_and_credits_each_node_once() {
+    let source = input("<r xmlns:p='urn:p'><x/><a/><b/><p:a/><a/><d/><a/></r>");
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:for-each select="r/*">
+          <xsl:number level="any" count="a|b|a"/>:<xsl:number level="any" count="a|b" from="b|d" format="01"/><xsl:text>;</xsl:text>
+        </xsl:for-each></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 20);
+        assert!(
+            execute(&program, &source, "cancel", &mut cancel)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            ":;1:01;2:;2:;3:01;3:;4:01;",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+    }
+}
+
+#[test]
 fn selected_single_named_count_keeps_adjacent_numbering_patterns_guarded() {
     let sheet_for = |attrs: &str| {
         format!(
@@ -1597,7 +1886,9 @@ fn selected_single_named_count_keeps_adjacent_numbering_patterns_guarded() {
         "count='a|b[1]'",
         "count='a|b' from='r'",
         "count='a|b' value='1'",
-        "count='a|b' level='any'",
+        "count='a|b|c|d|e|f' level='any'",
+        "count='a|b' level='any' from='r/s'",
+        "count='a|b' level='any' value='1'",
         "count='a|b' format='i'",
         "count='*'",
         "count='a/b'",
@@ -1608,12 +1899,35 @@ fn selected_single_named_count_keeps_adjacent_numbering_patterns_guarded() {
         "count='a' from='a'",
         "count='a' value='1'",
         "count='a' format='i'",
-        "count='a' level='any'",
-        "count='a' level='multiple'",
+        "count='a[1]' level='any'",
+        "count='a[1]' level='multiple'",
         "count='a' lang='en'",
     ] {
         let error = selected(&[(PRINCIPAL, &sheet_for(attrs))]).unwrap_err();
         assert_eq!(error.category, FailureCategory::Unsupported, "{attrs}");
         assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn number_list_affixes_survive_empty_selection_and_dynamic_formats() {
+    let source = input("<r><item/></r>");
+    for version in ["1.0", "3.0"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+            <xsl:output method="text"/>
+            <xsl:variable name="fmt" select="'(1.1) '"/>
+            <xsl:template match="/"><xsl:for-each select="r/item">
+                <xsl:number level="single" count="absent" format="{{$fmt}}"/>|<xsl:number level="multiple" count="absent" format="{{$fmt}}"/>|<xsl:number level="any" count="absent" format="{{$fmt}}"/>|<xsl:number count="item" format="(1)"/>
+            </xsl:for-each></xsl:template>
+        </xsl:stylesheet>"#
+        );
+        let compiled = compile_stylesheet(&input(&sheet)).unwrap();
+        super::source_arithmetic::measured_controls(
+            &compiled,
+            &source,
+            "() |() |() |(1)",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
     }
 }

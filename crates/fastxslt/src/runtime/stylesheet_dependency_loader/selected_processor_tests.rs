@@ -326,7 +326,8 @@ fn replay_branch_resources(case: &str, kind: StylesheetDependencyKind, paths: &[
                     compile_import_graph(child, &mut control, false)
                 })
                 .collect();
-            compile_selected_legacy_include_module(&graph.document, includes, &mut control).unwrap()
+            compile_selected_legacy_include_module(&graph.document, includes, &mut control, true)
+                .unwrap()
         }
     };
     drop(graph);
@@ -358,9 +359,14 @@ fn replay_mixed(case: &str, paths: &[&str]) {
     let mut control = InvocationControl::unbounded();
     let imported = compile_import_graph(import, &mut control, false);
     let included = compile_import_graph(include, &mut control, false);
-    let program =
-        compile_selected_legacy_mixed_module(&graph.document, imported, included, &mut control)
-            .unwrap();
+    let program = compile_selected_legacy_mixed_module(
+        &graph.document,
+        imported,
+        included,
+        &mut control,
+        true,
+    )
+    .unwrap();
     drop(graph);
     assert_corpus_output(&program, &root, case);
 }

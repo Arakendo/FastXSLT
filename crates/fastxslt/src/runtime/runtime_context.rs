@@ -1138,6 +1138,15 @@ pub(super) fn materialize_parentless_temporary_node(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<TemporaryTree, ExecutionFailure> {
+    materialize_parentless_with(|| kind, request_id, control)
+}
+
+// Defer copying borrowed payloads until node admission and identity allocation succeed.
+fn materialize_parentless_with(
+    make_kind: impl FnOnce() -> TemporaryNodeKind,
+    request_id: &str,
+    control: &mut InvocationControl,
+) -> Result<TemporaryTree, ExecutionFailure> {
     control
         .charge(WorkDomain::XdmNode, 1)
         .map_err(|failure| control_failure(failure, request_id))?;
@@ -1146,7 +1155,7 @@ pub(super) fn materialize_parentless_temporary_node(
         identity,
         roots: vec![0],
         nodes: vec![TemporaryNode {
-            kind,
+            kind: make_kind(),
             parent: None,
             children: Vec::new(),
         }],

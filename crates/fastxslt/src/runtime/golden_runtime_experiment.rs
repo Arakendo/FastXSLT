@@ -1291,7 +1291,7 @@ fn execute_attribute_instruction(
 ) -> Result<ResultNode, ExecutionFailure> {
     let context_string =
         result_tree::computed_attributes_require_context_string(std::slice::from_ref(attribute))
-            .then(|| execution_context_string_value(inputs, execution, control))
+            .then(|| attribute_context_string_value(inputs, execution, control))
             .transpose()?
             .flatten();
     let mut materialized = materialize_computed_attributes(
@@ -2565,7 +2565,7 @@ fn execute_literal_element(
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
     let context_string = (literal_attributes_require_context_string(attributes)
         || result_tree::computed_attributes_require_context_string(computed_attributes))
-    .then(|| execution_context_string_value(inputs, execution, control))
+    .then(|| attribute_context_string_value(inputs, execution, control))
     .transpose()?
     .flatten();
     let mut attributes = materialize_literal_attributes(
@@ -2926,6 +2926,23 @@ fn execution_context_value<'a>(
     execution
         .node
         .and_then(|node| inputs.source.and_then(|source| source.value(node)))
+}
+
+// An attribute owns its copy and pays for it during materialization. Borrow
+// the immutable namespace URI instead of first allocating a second copy.
+fn attribute_context_string_value<'a>(
+    inputs: &SequenceInputs<'_>,
+    execution: SequenceContext<'a>,
+    control: &mut InvocationControl,
+) -> Result<Option<std::borrow::Cow<'a, str>>, ExecutionFailure> {
+    if let Some(namespace) = execution.namespace_focus {
+        control
+            .charge(WorkDomain::XdmStringValueNode, 1)
+            .map_err(|failure| control_failure(failure, inputs.request_id))?;
+        return Ok(Some(std::borrow::Cow::Borrowed(namespace.string_value())));
+    }
+    execution_context_string_value(inputs, execution, control)
+        .map(|value| value.map(std::borrow::Cow::Owned))
 }
 
 fn execution_context_string_value(

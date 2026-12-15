@@ -342,7 +342,8 @@ pub(in super::super) fn descendant_parent_attribute(expression: &str) -> bool {
 pub(in super::super) fn simple_axis_iteration(select: &str) -> bool {
     matches!(
         select,
-        "*" | "current()"
+        "*" | "./*"
+            | "current()"
             | ".."
             | "node()"
             | "text()"

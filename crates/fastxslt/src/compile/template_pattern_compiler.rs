@@ -127,22 +127,29 @@ pub(super) fn compile_match_pattern(
         "*[name()=name(current())]/*" => MatchPattern::ElementWithSameNamedParent,
         "*[name()=name(current())][2]/*" => MatchPattern::ElementWithSameNamedParentAtPosition(2),
         positional if parse_named_sibling_attribute_value(positional).is_some() => {
-            let (element_name, position, attribute, value, attribute_filters_position) =
-                parse_named_sibling_attribute_value(positional)
-                    .expect("positional attribute pattern shape was checked");
-            MatchPattern::ElementAtNamedSiblingWithAttributeValue {
-                element: crate::xml::quick_xml_experiment::ExpandedName {
-                    namespace: effective_xpath_default_namespace(document, element)
-                        .map(str::to_owned),
-                    local: element_name.to_owned(),
+            let (local, attribute, value, filter) = parse_named_sibling_attribute_value(positional)
+                .expect("positional attribute pattern shape was checked");
+            let element = crate::xml::quick_xml_experiment::ExpandedName {
+                namespace: effective_xpath_default_namespace(document, element).map(str::to_owned),
+                local: local.to_owned(),
+            };
+            let attribute = crate::xml::quick_xml_experiment::ExpandedName {
+                namespace: None,
+                local: attribute.to_owned(),
+            };
+            let value = value.to_owned();
+            match filter {
+                SiblingFilter::AttributeOnly => MatchPattern::ElementBooleanPredicate {
+                    element,
+                    predicate: crate::xslt::golden_semantics_experiment::MatchBooleanPredicate::AttributeEquals {
+                        attribute, value,
+                    },
                 },
-                position,
-                attribute: crate::xml::quick_xml_experiment::ExpandedName {
-                    namespace: None,
-                    local: attribute.to_owned(),
-                },
-                value: value.to_owned(),
-                attribute_filters_position,
+                SiblingFilter::Position { position, attribute_first } =>
+                    MatchPattern::ElementAtNamedSiblingWithAttributeValue {
+                        element, position, attribute, value,
+                        attribute_filters_position: attribute_first,
+                    },
             }
         }
         positional if parse_named_sibling_boundary(positional).is_some() => {
@@ -690,7 +697,15 @@ fn parse_named_sibling_boundary(pattern: &str) -> Option<(&str, NamedSiblingBoun
     Some((element, boundary))
 }
 
-fn parse_named_sibling_attribute_value(pattern: &str) -> Option<(&str, usize, &str, &str, bool)> {
+enum SiblingFilter {
+    AttributeOnly,
+    Position {
+        position: usize,
+        attribute_first: bool,
+    },
+}
+
+fn parse_named_sibling_attribute_value(pattern: &str) -> Option<(&str, &str, &str, SiblingFilter)> {
     let (element, predicates) = pattern.split_once('[')?;
     if !is_ascii_ncname(element) {
         return None;
@@ -699,19 +714,45 @@ fn parse_named_sibling_attribute_value(pattern: &str) -> Option<(&str, usize, &s
     if let Some((position, attribute)) = predicates.split_once("][@") {
         let position = parse_exact_position(position)?;
         let (attribute, value) = parse_attribute_literal(attribute.strip_suffix(']')?)?;
-        return Some((element, position, attribute, value, false));
+        return Some((
+            element,
+            attribute,
+            value,
+            SiblingFilter::Position {
+                position,
+                attribute_first: false,
+            },
+        ));
     }
     if let Some((position, attribute)) = predicates.strip_suffix(']')?.split_once(" and @") {
-        let position = parse_exact_position(position)?;
+        let number = parse_exact_position(position)?;
         let (attribute, value) = parse_attribute_literal(attribute)?;
-        return Some((element, position, attribute, value, false));
+        // XPath 1.0 §§2.4, 3.4: [N] filters by position, but inside
+        // [N and ...] the admitted positive integer converts to true.
+        let filter = if position.trim().starts_with("position()=") {
+            SiblingFilter::Position {
+                position: number,
+                attribute_first: false,
+            }
+        } else {
+            SiblingFilter::AttributeOnly
+        };
+        return Some((element, attribute, value, filter));
     }
     if let Some(predicates) = predicates.strip_prefix('@')
         && let Some((attribute, position)) = predicates.split_once("][")
     {
         let (attribute, value) = parse_attribute_literal(attribute)?;
         let position = parse_exact_position(position.strip_suffix(']')?)?;
-        return Some((element, position, attribute, value, true));
+        return Some((
+            element,
+            attribute,
+            value,
+            SiblingFilter::Position {
+                position,
+                attribute_first: true,
+            },
+        ));
     }
     None
 }

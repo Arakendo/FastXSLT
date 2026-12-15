@@ -1,6 +1,6 @@
 # Processor-edition profile campaign
 
-Status: **R0 promoted (9/9). B34 complete (30/30). B35 active (0/30). Selected 1,575/3,173, ordinary 2,497/3,173. B34 C01–C04 closed.**
+**R0 promoted (9/9). B37 complete (30/30). B38 active (0/30). Selected 1,843/3,173, ordinary 2,472/3,173. All seven B37 repairs closed.**
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -11,7 +11,7 @@ The [B32 C02 repair and replay](evidence/b32-c02-computed-attribute-copy-content
 
 ## Current work
 
-The [B34 review](evidence/b34-completion-review-2026-12-13.md) records 45 additional selected exact matches, two separate expected-error credits and unchanged ordinary reports. The [B35 register](breadth-workflow.md#live-b35-register-2026-12-13) starts with id() dispatch eligibility under the [review rule](breadth-workflow.md#review-report).
+The [B34 review](evidence/b34-completion-review-2026-12-13.md) records 45 additional selected exact matches, two separate expected-error credits and unchanged ordinary reports. The [B35 review](evidence/b35-completion-review-2026-12-13.md) records 47 additional exact matches and eight shared repairs. The [B36 review](evidence/b36-completion-review-2026-12-14.md) records 72 additional exact matches and four repairs. The [B37 review](evidence/b37-completion-review-2026-12-15.md) records a net gain of 149 selected exact matches and three expected-error credits. The approved empty-list correction accounts for 21 fewer ordinary exact matches. [B38](breadth-workflow.md#live-b38-register-2026-12-15) begins with Lotus copy49 under the [review rule](breadth-workflow.md#review-report).
 
 **Current checkpoint:** B31 committed as e9e2d2fe; C1-C4 and the sequencing decision
 committed as70c50fa6. C1 Boolean

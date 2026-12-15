@@ -64,7 +64,7 @@ impl LocationPath {
             && self.has_no_predicates()
     }
 
-    fn has_no_predicates(&self) -> bool {
+    pub(crate) fn has_no_predicates(&self) -> bool {
         self.final_predicate.is_none()
             && self.final_boolean_predicate.is_none()
             && self.final_context_predicate.is_none()
@@ -108,6 +108,10 @@ impl LocationPath {
             self.origin,
             PathOrigin::DocumentNode | PathOrigin::Descendant
         )
+    }
+
+    pub(crate) fn is_unfiltered_relative_path(&self) -> bool {
+        self.origin == PathOrigin::Relative && self.has_no_predicates()
     }
 
     pub(crate) fn is_plain_relative_child_path(&self) -> bool {

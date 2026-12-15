@@ -1380,7 +1380,7 @@ fn temporary_has_attribute_number(
             control
                 .charge(WorkDomain::XPathOperation, 1)
                 .map_err(|failure| control_failure(failure, request_id))?;
-            if crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(value)
+            if crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(value)
                 == Some(f64::from(required_value))
             {
                 return Ok(true);

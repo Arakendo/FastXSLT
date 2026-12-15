@@ -18,9 +18,9 @@ use super::super::{ExecutionFailure, FailureCategory, control_failure, failure};
 use super::{
     GlobalDocumentContext, InvocationParameter, InvocationParameterValue, RuntimeGlobals,
     TemporaryNode, TemporaryNodeKind, TemporaryTree, allocate_temporary_tree_identity,
-    materialize_parentless_temporary_node, materialize_temporary_nodes,
-    materialize_xslt10_for_each_text_tree, source_node_identity, source_path_string_value,
-    temporary_tree_string_value,
+    materialize_parentless_temporary_node, materialize_parentless_with,
+    materialize_temporary_nodes, materialize_xslt10_for_each_text_tree, source_node_identity,
+    source_path_string_value, temporary_tree_string_value,
 };
 use crate::execution_control_experiment::{InvocationControl, WorkDomain};
 use crate::xdm::atomic_value_experiment::{AtomicValue, BuiltinAtomicType};
@@ -175,8 +175,8 @@ fn materialize_global_default(
             materialize_temporary_nodes(nodes, source, request_id, control)
                 .map(InitializedGlobal::TemporaryTree)
         }
-        GlobalBindingDefault::TemporaryText(value) => materialize_parentless_temporary_node(
-            TemporaryNodeKind::Text(value.clone()),
+        GlobalBindingDefault::TemporaryText(value) => materialize_parentless_with(
+            || TemporaryNodeKind::Text(value.clone()),
             request_id,
             control,
         )
@@ -201,8 +201,8 @@ fn materialize_global_default(
             } else {
                 when_false
             };
-            materialize_parentless_temporary_node(
-                TemporaryNodeKind::Text(value.clone()),
+            materialize_parentless_with(
+                || TemporaryNodeKind::Text(value.clone()),
                 request_id,
                 control,
             )
@@ -381,7 +381,7 @@ fn materialize_parentless_global(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<InitializedGlobal, ExecutionFailure> {
-    let kind = match &binding.default {
+    let make_kind = || match &binding.default {
         GlobalBindingDefault::TemporaryAttribute { name, value } => TemporaryNodeKind::Attribute {
             name: name.clone(),
             value: value.clone(),
@@ -395,7 +395,7 @@ fn materialize_parentless_global(
         }
         _ => unreachable!("parentless global dispatch receives one parentless node"),
     };
-    let tree = materialize_parentless_temporary_node(kind, request_id, control)?;
+    let tree = materialize_parentless_with(make_kind, request_id, control)?;
     Ok(InitializedGlobal::TemporaryTree(tree))
 }
 

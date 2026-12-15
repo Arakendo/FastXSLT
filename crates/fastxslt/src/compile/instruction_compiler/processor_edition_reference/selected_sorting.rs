@@ -12,17 +12,27 @@ pub(super) fn compile(
 ) -> Result<(Vec<SortKey>, Vec<NodeId>), CompileFailure> {
     let mut count = 0;
     let mut requires_sole_key = false;
-    for child in meaningful_children(document, parent) {
+    let children = meaningful_children(document, parent);
+    let ancestor_pair = !union_iteration
+        && matches!(children.as_slice(), [first, second, ..]
+        if ancestor_attribute_pair(document, *first, *second));
+    for child in children {
         if !is_xslt_element(document, child, "sort") {
             continue;
         }
         count += 1;
-        if count > 4 || requires_sole_key {
+        if count > 4 || requires_sole_key || (ancestor_pair && count > 2) {
             return Err(refusal(document, child));
         }
         let select = optional_attribute(document, child, None, "select").unwrap_or(".");
         let kind = optional_attribute(document, child, None, "data-type");
         let iteration = !union_iteration && is_xslt_element(document, parent, "for-each");
+        let localized = iteration
+            && count == 1
+            && select == "."
+            && matches!(kind, None | Some("text"))
+            && localized_case_order(document, child);
+        requires_sole_key |= localized;
         for attribute in document.attributes(child) {
             let name = document.name(*attribute).expect("attribute name");
             let static_text_control = matches!(
@@ -30,6 +40,7 @@ pub(super) fn compile(
                 ("lang", Some("en" | "en-US"))
                     | ("case-order", Some("upper-first" | "lower-first"))
             ) && iteration
+                && !ancestor_pair
                 && matches!(kind, None | Some("text"));
             let ignored_numeric_language = name.local == "lang"
                 && iteration
@@ -45,11 +56,11 @@ pub(super) fn compile(
                 && iteration
                 && count == 1
                 && kind == Some("number")
-                && select == "."
-                && optional_attribute(document, child, None, "lang").is_none();
+                && select == ".";
             requires_sole_key |= ignored_numeric_case;
             if name.namespace.is_some()
                 || !(matches!(name.local.as_str(), "select" | "data-type" | "order")
+                    || (localized && name.local == "lang")
                     || static_text_control
                     || ignored_numeric_case
                     || ignored_numeric_language)
@@ -57,8 +68,8 @@ pub(super) fn compile(
                 return Err(refusal(document, *attribute));
             }
         }
-        let dispatch_attribute =
-            is_xslt_element(document, parent, "apply-templates") && child_attribute_key(select);
+        let dispatch = is_xslt_element(document, parent, "apply-templates");
+        let dispatch_attribute = dispatch && child_attribute_key(select);
         let admitted = if union_iteration {
             requires_sole_key = true;
             child_sort_union(select) && matches!(kind, None | Some("text" | "number"))
@@ -73,20 +84,10 @@ pub(super) fn compile(
                     dispatch_attribute
                         || sole_numeric_attribute
                         || numeric_key(select)
-                        || (is_xslt_element(document, parent, "apply-templates")
-                            && qualified_attribute_key(select))
+                        || (dispatch && qualified_attribute_key(select))
                 }
                 None | Some("text") => {
-                    dispatch_attribute
-                        || matches!(select, "." | "name(.)")
-                        || super::value_admission::qualified_child_step(select)
-                        || (iteration && iteration_text_key(select))
-                        || (is_xslt_element(document, parent, "apply-templates")
-                            && (named_child_sort_path(select) || child_sort_union(select)))
-                        || attribute_substring(select)
-                        || (select.len() <= 4096 && is_ascii_ncname(select))
-                        || (select.len() <= 4096
-                            && select.strip_prefix('@').is_some_and(is_ascii_ncname))
+                    ancestor_pair || dispatch_attribute || text_key(select, iteration, dispatch)
                 }
                 _ => false,
             }
@@ -107,6 +108,50 @@ pub(super) fn compile(
         return Ok((Vec::new(), Vec::new()));
     }
     super::super::super::sort_compiler::compile_sort_keys_with_compatibility(document, parent, true)
+}
+
+fn localized_case_order(document: &Document, key: NodeId) -> bool {
+    matches!(
+        optional_attribute(document, key, None, "lang"),
+        Some("es" | "fr" | "sv" | "tr")
+    ) && matches!(
+        optional_attribute(document, key, None, "case-order"),
+        Some("upper-first" | "lower-first")
+    )
+}
+
+fn text_key(select: &str, iteration: bool, dispatch: bool) -> bool {
+    matches!(select, "." | "name(.)")
+        || super::value_admission::qualified_child_step(select)
+        || (iteration && iteration_text_key(select))
+        || (dispatch && (named_child_sort_path(select) || child_sort_union(select)))
+        || attribute_substring(select)
+        || (select.len() <= 4096 && is_ascii_ncname(select))
+        || (select.len() <= 4096 && select.strip_prefix('@').is_some_and(is_ascii_ncname))
+}
+
+fn ancestor_attribute_pair(document: &Document, first: NodeId, second: NodeId) -> bool {
+    if ![first, second].into_iter().all(|key| {
+        is_xslt_element(document, key, "sort")
+            && matches!(
+                optional_attribute(document, key, None, "data-type"),
+                None | Some("text")
+            )
+    }) {
+        return false;
+    }
+    let primary = optional_attribute(document, first, None, "select").unwrap_or("");
+    let secondary = optional_attribute(document, second, None, "select").unwrap_or("");
+    primary.len() <= 4096
+        && secondary.len() <= 4096
+        && primary.is_ascii()
+        && secondary.is_ascii()
+        && primary
+            .strip_prefix("ancestor::*[")
+            .and_then(|path| path.strip_suffix(']'))
+            .and_then(|path| path.split_once("/@"))
+            .is_some_and(|(child, attr)| is_ascii_ncname(child) && is_ascii_ncname(attr))
+        && secondary.strip_prefix('@').is_some_and(is_ascii_ncname)
 }
 
 fn iteration_text_key(select: &str) -> bool {
@@ -142,6 +187,42 @@ fn numeric_key(select: &str) -> bool {
             })))
 }
 
+pub(super) fn compile_literal_key_dispatch(
+    document: &Document,
+    element: NodeId,
+) -> Result<crate::xslt::golden_semantics_experiment::Instruction, CompileFailure> {
+    use crate::xslt::golden_semantics_experiment::ApplySelection;
+    let children = meaningful_children(document, element);
+    let [sort] = children.as_slice() else {
+        return Err(refusal(document, element));
+    };
+    if !is_xslt_element(document, *sort, "sort")
+        || !matches!(
+            optional_attribute(document, *sort, None, "data-type"),
+            None | Some("text")
+        )
+        || !optional_attribute(document, *sort, None, "select").is_some_and(|key| {
+            key.len() <= 4096
+                && key.is_ascii()
+                && key.strip_prefix('@').is_some_and(is_ascii_ncname)
+        })
+    {
+        return Err(refusal(document, element));
+    }
+    // Forward-compatible declarations still use the selected legacy lookup and sort rules.
+    super::template_invocation_compiler::compile_apply_templates_with_lowerers(
+        document,
+        element,
+        &mut |doc, node, path, location| {
+            super::value_expression_compiler::compile_xslt10_literal_key_lookup(
+                doc, node, path, &location,
+            )
+            .map(|lookup| ApplySelection::Xslt10KeyLookup(Box::new(lookup)))
+        },
+        &mut |doc, node| compile(doc, node, false),
+    )
+}
+
 pub(super) fn compile_apply(
     document: &Document,
     element: NodeId,
@@ -157,9 +238,8 @@ pub(super) fn compile_apply(
         [sort] => {
             let key = optional_attribute(document, *sort, None, "select").unwrap_or(".");
             let kind = optional_attribute(document, *sort, None, "data-type");
-            let child_name = key.is_ascii()
-                && ((key.len() <= 4096 && is_ascii_ncname(key))
-                    || super::value_admission::qualified_child_step(key));
+            let child_name = (key.len() <= 4096 && crate::xml::names::is_ncname(key))
+                || (key.is_ascii() && super::value_admission::qualified_child_step(key));
             let admitted = if key == "." {
                 matches!(kind, None | Some("text" | "number"))
             } else if child_name || child_sort_union(key) {
@@ -190,7 +270,10 @@ pub(super) fn compile_apply(
                 && primary.strip_prefix('@').is_some_and(is_ascii_ncname)
                 && secondary.len() <= 4096
                 && is_ascii_ncname(secondary);
-            if !(child_paths || attribute_then_child) {
+            if !(child_paths
+                || attribute_then_child
+                || ancestor_attribute_pair(document, *first, *second))
+            {
                 return Err(refusal(document, element));
             }
         }

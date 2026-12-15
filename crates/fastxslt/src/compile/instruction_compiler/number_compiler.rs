@@ -650,9 +650,15 @@ fn compile_value(
     {
         return Ok(NumberValue::Xslt10Variable(variable.to_owned()));
     }
-    let lexical = xpath_string_literal(expression).unwrap_or(expression);
-    if lexical.parse::<f64>().is_ok() || xpath_string_literal(expression).is_some() {
-        return Ok(NumberValue::Literal(lexical.to_owned()));
+    if let Some(literal) = xpath_string_literal(expression) {
+        return Ok(NumberValue::Literal(literal.to_owned()));
+    }
+    // Rust accepts bare NaN and Infinity as floats. In XPath 1.0 they
+    // are child name tests and must reach ordinary location-path lowering.
+    if expression.parse::<f64>().is_ok()
+        && !(uses_xslt10_compatibility(document, element) && is_ascii_ncname(expression))
+    {
+        return Ok(NumberValue::Literal(expression.to_owned()));
     }
     if let Some(expression) = super::value_expression_compiler::compile_xslt10_binary_numeric(
         document,

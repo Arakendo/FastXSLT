@@ -83,7 +83,7 @@ pub(super) fn compile_apply_templates_with_sorts(
     )
 }
 
-fn compile_apply_templates_with_lowerers(
+pub(super) fn compile_apply_templates_with_lowerers(
     document: &Document,
     element: NodeId,
     lower_selection: &mut impl FnMut(
@@ -1278,81 +1278,7 @@ fn parse_xslt10_key_selection(
     location: &SourceLocation,
 ) -> Result<Option<ApplySelection>, CompileFailure> {
     if let Some(alternatives) = split_top_level_union(expression) {
-        if alternatives.len() > 8 {
-            return Err(unsupported(
-                "FXXP1023",
-                "the admitted XSLT 1.0 apply-templates union is limited to eight alternatives",
-                location,
-            ));
-        }
-        if alternatives
-            .iter()
-            .all(|alternative| alternative.trim_start().starts_with("key("))
-        {
-            let lookups = alternatives
-                .into_iter()
-                .map(|alternative| {
-                    super::value_expression_compiler::compile_xslt10_literal_key_lookup(
-                        document,
-                        element,
-                        alternative,
-                        location,
-                    )
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            return Ok(Some(ApplySelection::Xslt10KeyUnion(lookups)));
-        }
-        let mut compiled = Vec::with_capacity(alternatives.len());
-        for alternative in alternatives.into_iter().map(str::trim) {
-            if alternative.is_empty() {
-                return Err(invalid(
-                    "XPST0003",
-                    "xsl:apply-templates path union contains an empty alternative",
-                    location,
-                ));
-            }
-            if alternative.starts_with("key(") {
-                compiled.push(Xslt10ApplyUnionPart::Key(Box::new(
-                    super::value_expression_compiler::compile_xslt10_literal_key_lookup(
-                        document,
-                        element,
-                        alternative,
-                        location,
-                    )?,
-                )));
-            } else if alternative.starts_with("id(") {
-                let lookup = super::value_expression_compiler::compile_xslt10_id_lookup(
-                    alternative,
-                    location,
-                )?
-                .expect("id() prefix was checked");
-                compiled.push(Xslt10ApplyUnionPart::Id(Box::new(lookup)));
-            } else if alternative.starts_with("document(") {
-                let Some(ApplySelection::LiteralDocumentPath { reference, path }) =
-                    compile_literal_document_path_selection(document, element, alternative)?
-                else {
-                    return Err(unsupported(
-                        "FXXP1001",
-                        "this union branch requires a literal document child path",
-                        location,
-                    ));
-                };
-                compiled.push(Xslt10ApplyUnionPart::LiteralDocumentPath { reference, path });
-            } else if let Some(variable) = alternative
-                .strip_prefix('$')
-                .filter(|name| is_ascii_ncname(name))
-            {
-                compiled.push(Xslt10ApplyUnionPart::Variable(variable.to_owned()));
-            } else {
-                compiled.push(Xslt10ApplyUnionPart::Path(parse_selection_path(
-                    document,
-                    element,
-                    alternative,
-                    location.clone(),
-                )?));
-            }
-        }
-        return Ok(Some(ApplySelection::Xslt10MixedUnion(compiled)));
+        return compile_xslt10_apply_union(document, element, &alternatives, location).map(Some);
     }
     if expression.trim_start().starts_with("key(") {
         let lookup = super::value_expression_compiler::compile_xslt10_literal_key_lookup(
@@ -1361,6 +1287,89 @@ fn parse_xslt10_key_selection(
         return Ok(Some(ApplySelection::Xslt10KeyLookup(Box::new(lookup))));
     }
     Ok(None)
+}
+
+// Callers own edition and admission. Both routes lower the same split operands.
+pub(super) fn compile_xslt10_apply_union(
+    document: &Document,
+    element: NodeId,
+    alternatives: &[&str],
+    location: &SourceLocation,
+) -> Result<ApplySelection, CompileFailure> {
+    if alternatives.len() > 8 {
+        return Err(unsupported(
+            "FXXP1023",
+            "the admitted XSLT 1.0 apply-templates union is limited to eight alternatives",
+            location,
+        ));
+    }
+    if alternatives
+        .iter()
+        .all(|alternative| alternative.trim_start().starts_with("key("))
+    {
+        let lookups = alternatives
+            .iter()
+            .copied()
+            .map(|alternative| {
+                super::value_expression_compiler::compile_xslt10_literal_key_lookup(
+                    document,
+                    element,
+                    alternative,
+                    location,
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        return Ok(ApplySelection::Xslt10KeyUnion(lookups));
+    }
+    let mut compiled = Vec::with_capacity(alternatives.len());
+    for alternative in alternatives.iter().copied().map(str::trim) {
+        if alternative.is_empty() {
+            return Err(invalid(
+                "XPST0003",
+                "xsl:apply-templates path union contains an empty alternative",
+                location,
+            ));
+        }
+        if alternative.starts_with("key(") {
+            compiled.push(Xslt10ApplyUnionPart::Key(Box::new(
+                super::value_expression_compiler::compile_xslt10_literal_key_lookup(
+                    document,
+                    element,
+                    alternative,
+                    location,
+                )?,
+            )));
+        } else if alternative.starts_with("id(") {
+            let lookup =
+                super::value_expression_compiler::compile_xslt10_id_lookup(alternative, location)?
+                    .expect("id() prefix was checked");
+            compiled.push(Xslt10ApplyUnionPart::Id(Box::new(lookup)));
+        } else if alternative.starts_with("document(") {
+            let Some(ApplySelection::LiteralDocumentPath { reference, path }) =
+                compile_literal_document_path_selection(document, element, alternative)?
+            else {
+                return Err(unsupported(
+                    "FXXP1001",
+                    "this union branch requires a literal document child path",
+                    location,
+                ));
+            };
+            compiled.push(Xslt10ApplyUnionPart::LiteralDocumentPath { reference, path });
+        } else if let Some(variable) = alternative
+            .strip_prefix('$')
+            .filter(|name| is_ascii_ncname(name))
+        {
+            compiled.push(Xslt10ApplyUnionPart::Variable(variable.to_owned()));
+        } else {
+            compiled.push(Xslt10ApplyUnionPart::Path(parse_selection_path(
+                document,
+                element,
+                alternative,
+                location.clone(),
+            )?));
+        }
+    }
+    Ok(ApplySelection::Xslt10MixedUnion(compiled))
 }
 
 fn parse_source_variable_path(

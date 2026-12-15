@@ -30,7 +30,7 @@ fn xslt10_default_single_number_counts_matching_preceding_siblings() {
     let results = execute_transform_set(builder.seal()).expect("execute xsl:number");
     assert_eq!(
         results.by_request["xslt10-number"].serialized,
-        "<out><n>1</n><p>1</p><n>2</n><p>2</p><n>3</n><p>3</p><values>1999|2000|bad|0.42</values></out>"
+        "<out><n>1</n><p>1</p><n>2</n><p>2</p><n>3</n><p>3</p><values>1999|2000|NaN|0.42</values></out>"
     );
 }
 

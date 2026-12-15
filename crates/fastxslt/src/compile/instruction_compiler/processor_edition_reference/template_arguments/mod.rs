@@ -53,34 +53,12 @@ pub(super) fn compile(
     if named {
         require_probe_attribute_set(document, element, "name")?;
     } else {
-        for attribute in document.attributes(element) {
-            let name = document.name(*attribute).expect("attribute");
-            if name.namespace.is_some()
-                || !(name.local == "select"
-                    || name.local == "mode"
-                        && document.value(*attribute).is_some_and(is_ascii_ncname))
-            {
-                return Err(refusal(document, *attribute));
-            }
-        }
-        if let Some(select) = optional_attribute(document, element, None, "select") {
-            let upward_node = matches!(select, "parent::node()" | "ancestor::node()");
-            if (upward_node
-                || (selection_admission::select_only(select)
-                    && document.attributes(element).len() == 1))
-                && matches!(
-                    version,
-                    LocalVersion::LegacyNormal | LocalVersion::LegacyForward
-                )
-                && document.children(element).is_empty()
-            {
-                return compile_apply_templates(document, element);
-            }
-            if !super::rooted_element_children(select, version)
-                && selection_admission::refuses(select)
-            {
-                return Err(refusal(document, element));
-            }
+        validate_dispatch_attributes(document, element, version)?;
+        if let Some(select) = optional_attribute(document, element, None, "select")
+            && let Some(instruction) =
+                compile_dispatch_selection(document, element, select, version)?
+        {
+            return Ok(instruction);
         }
     }
     if !named && let Some(instruction) = super::selected_sorting::compile_apply(document, element)?
@@ -97,6 +75,151 @@ pub(super) fn compile(
     } else {
         compile_apply_templates(document, element)
     }
+}
+
+fn literal_id_child_dispatch(select: &str, max_steps: usize) -> bool {
+    if select.len() > 4096 {
+        return false;
+    }
+    let Some((argument, path)) = select.strip_prefix("id(").and_then(|s| s.rsplit_once(")/"))
+    else {
+        return false;
+    };
+    xpath_string_literal(argument).is_some()
+        && (1..=max_steps).contains(&path.split('/').count())
+        && path.split('/').all(is_ascii_ncname)
+}
+
+fn literal_id_dispatch_union(select: &str, version: LocalVersion) -> Option<Vec<&str>> {
+    if matches!(version, LocalVersion::ModernWitness(_))
+        || select.len() > 4096
+        || !select.starts_with("id(")
+        || !select.contains('|')
+    {
+        return None;
+    }
+    let arms = super::super::super::split_top_level_union(select)?;
+    (arms.len() == 3
+        && arms.iter().all(|arm| {
+            let arm = arm.trim();
+            arm.strip_prefix("id(")
+                .and_then(|s| s.strip_suffix(')'))
+                .is_some_and(|argument| xpath_string_literal(argument).is_some())
+                || literal_id_child_dispatch(arm, 1)
+        }))
+    .then_some(arms)
+}
+
+// A handled selector supplies its own lowering. Ordinary selectors continue
+// through the common sort and argument checks in the caller.
+fn compile_dispatch_selection(
+    document: &Document,
+    element: NodeId,
+    select: &str,
+    version: LocalVersion,
+) -> Result<Option<Instruction>, CompileFailure> {
+    if document.attributes(element).len() == 1 && selected_keys::literal_lookup(select, version) {
+        return super::selected_sorting::compile_literal_key_dispatch(document, element).map(Some);
+    }
+    if document.attributes(element).len() == 1 && document.children(element).is_empty() {
+        let compile_union = |arms: &[&str]| {
+            template_invocation_compiler::compile_apply_templates_with_selection(
+                document,
+                element,
+                &mut |doc, node, _, location| {
+                    template_invocation_compiler::compile_xslt10_apply_union(
+                        doc, node, arms, &location,
+                    )
+                },
+            )
+            .map(Some)
+        };
+        if let Some(arms) = selected_keys::dispatch_union(select, version) {
+            return compile_union(&arms);
+        }
+        if let Some(arms) = literal_id_dispatch_union(select, version) {
+            return compile_union(&arms);
+        }
+    }
+    if (super::selected_id_lookup(select) || literal_id_child_dispatch(select, 3))
+        && matches!(
+            version,
+            LocalVersion::LegacyNormal | LocalVersion::LegacyForward
+        )
+        && document.attributes(element).len() == 1
+        && document.children(element).is_empty()
+    {
+        // The graph policy selects ID compatibility, even in forward mode.
+        return template_invocation_compiler::compile_apply_templates_with_selection(
+            document,
+            element,
+            &mut |doc, node, path, location| {
+                template_invocation_compiler::parse_apply_selection_with_id_compatibility(
+                    doc, node, path, location, true,
+                )
+            },
+        )
+        .map(Some);
+    }
+    let upward_node = matches!(select, "parent::node()" | "ancestor::node()");
+    let named_root = select == "/" && optional_attribute(document, element, None, "mode").is_some();
+    if (upward_node
+        || named_root
+        || (selection_admission::select_only(document, element, select)
+            && document.attributes(element).len() == 1))
+        && matches!(
+            version,
+            LocalVersion::LegacyNormal | LocalVersion::LegacyForward
+        )
+        && document.children(element).is_empty()
+    {
+        return compile_apply_templates(document, element).map(Some);
+    }
+    if !super::rooted_element_children(select, version) && selection_admission::refuses(select) {
+        return Err(refusal(document, element));
+    }
+    Ok(None)
+}
+
+fn qualified_mode_dispatch(
+    document: &Document,
+    element: NodeId,
+    version: LocalVersion,
+    mode: &str,
+) -> bool {
+    !matches!(version, LocalVersion::ModernWitness(_))
+        && super::bound_prefixed_qname(document, element, mode)
+        && document.children(element).is_empty()
+        && optional_attribute(document, element, None, "select").is_none_or(|select| {
+            select == "."
+                || (select.len() <= 4096
+                    && select.is_ascii()
+                    && select
+                        .split('/')
+                        .enumerate()
+                        .all(|(i, step)| i < 2 && is_ascii_ncname(step)))
+        })
+}
+
+fn validate_dispatch_attributes(
+    document: &Document,
+    element: NodeId,
+    version: LocalVersion,
+) -> Result<(), CompileFailure> {
+    for attribute in document.attributes(element) {
+        let name = document.name(*attribute).expect("attribute");
+        if name.namespace.is_some()
+            || !(name.local == "select"
+                || name.local == "mode"
+                    && document.value(*attribute).is_some_and(|value| {
+                        is_ascii_ncname(value)
+                            || qualified_mode_dispatch(document, element, version, value)
+                    }))
+        {
+            return Err(refusal(document, *attribute));
+        }
+    }
+    Ok(())
 }
 
 fn validate_arguments(

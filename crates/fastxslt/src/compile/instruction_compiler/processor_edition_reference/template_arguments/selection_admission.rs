@@ -1,7 +1,11 @@
 //! Private selected dispatch eligibility; shared `XPath` owns semantics.
 use super::super::{is_ascii_ncname, rooted_named_child_path};
 
-pub(super) fn select_only(select: &str) -> bool {
+pub(super) fn select_only(
+    document: &super::Document,
+    element: super::NodeId,
+    select: &str,
+) -> bool {
     if matches!(
         select,
         "following-sibling::node()" | "..//text()" | "//text()"
@@ -10,6 +14,20 @@ pub(super) fn select_only(select: &str) -> bool {
     }
     if select.len() > 4096 || !select.is_ascii() {
         return false;
+    }
+    if let Some(name) = select.strip_prefix("//").and_then(|s| s.strip_suffix(":*")) {
+        return super::super::bound_prefix(
+            document,
+            element,
+            name.strip_prefix('@').unwrap_or(name),
+        );
+    }
+    if select
+        .strip_suffix("//text()")
+        .and_then(|path| path.split_once('/'))
+        .is_some_and(|(parent, child)| is_ascii_ncname(parent) && is_ascii_ncname(child))
+    {
+        return true;
     }
     if select
         .strip_prefix('/')
@@ -23,6 +41,13 @@ pub(super) fn select_only(select: &str) -> bool {
     {
         return index.bytes().all(|b| b.is_ascii_digit())
             && index.parse::<u32>().is_ok_and(|n| n > 0);
+    }
+    if select
+        .strip_suffix("[1]")
+        .and_then(|path| path.split_once('/'))
+        .is_some_and(|(parent, child)| is_ascii_ncname(parent) && is_ascii_ncname(child))
+    {
+        return true;
     }
     if filtered_child_union(select)
         || attribute_relative_axis(select)
@@ -51,6 +76,11 @@ pub(super) fn select_only(select: &str) -> bool {
                     }
             });
     };
+    if let Some(predicate) = path.strip_prefix("*[").and_then(|s| s.strip_suffix(']')) {
+        return predicate.split_once('>').is_some_and(|(count, threshold)| {
+            count.trim() == "count(./*/*)" && threshold.trim() == "0"
+        });
+    }
     super::super::selected_rooted_descendant_child_pattern(select)
         || path.strip_suffix("/*").is_some_and(is_ascii_ncname)
         || path

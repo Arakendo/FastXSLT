@@ -361,6 +361,47 @@ fn xslt10_namespace_alias_rewrites_literal_result_names_and_bindings() {
 }
 
 #[test]
+fn namespace_alias_uses_the_binding_of_xsl_on_the_declaration() {
+    for (from, to, literal, expected) in
+        [("a", "xsl", "a", "urn:local"), ("xsl", "a", "xsl", "urn:a")]
+    {
+        let sheet = format!(
+            r#"<t:stylesheet version="1.0" xmlns:t="http://www.w3.org/1999/XSL/Transform"
+            xmlns:a="urn:a" xmlns:xsl="urn:outer">
+            <t:namespace-alias xmlns:xsl="urn:local" stylesheet-prefix="{from}" result-prefix="{to}"/>
+            <t:template match="/"><{literal}:item xmlns:xsl="urn:local"/></t:template>
+        </t:stylesheet>"#
+        );
+        let doc = parse_stylesheet("urn:binding", sheet.as_bytes());
+        let program = compile_stylesheet(&doc).unwrap();
+        let template = program.root_template.unwrap();
+        let [
+            Instruction::LiteralElement {
+                name, namespaces, ..
+            },
+        ] = template.body.as_slice()
+        else {
+            panic!("expected a literal result");
+        };
+        assert_eq!(name.namespace.as_deref(), Some(expected));
+        assert!(
+            namespaces
+                .iter()
+                .any(|binding| binding.prefix.as_deref() == Some(to)
+                    && binding.namespace == expected)
+        );
+
+        let unbound = sheet.replace(r#" xmlns:xsl="urn:outer""#, "").replace(
+            r#"<t:namespace-alias xmlns:xsl="urn:local""#,
+            "<t:namespace-alias",
+        );
+        let doc = parse_stylesheet("urn:unbound", unbound.as_bytes());
+        let error = compile_stylesheet(&doc).unwrap_err();
+        assert_eq!(error.code, "XTSE0812");
+    }
+}
+
+#[test]
 fn xslt10_namespace_alias_validates_required_bound_prefixes() {
     for (declaration, code) in [
         (r#"<xsl:namespace-alias result-prefix="xsl"/>"#, "XTSE0010"),

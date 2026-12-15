@@ -46,51 +46,43 @@ pub(super) fn evaluate(
         level,
         count,
         from,
-        format,
-        letter_value,
-        language,
-        grouping,
         xslt10_compatibility,
         ..
     } = instruction
     else {
         unreachable!("number execution receives only number instructions")
     };
-    let format = resolve_number_format(
-        inputs,
-        execution,
-        format,
-        grouping.as_deref(),
-        variables,
-        control,
-    )?;
+    // XSLT 1.0 E24 recovers the converted number before any formatting.
+    // Keep the modern evaluation order, including format diagnostics.
+    let mut legacy_integer = None;
+    if *xslt10_compatibility && let Some(value) = value {
+        use crate::xpath::constant_numeric_experiment::{
+            IntegralFunction, evaluate_xslt10_integral, xslt10_double_lexical,
+        };
+        let number = evaluate_value(inputs, value, execution, variables, control, true)?;
+        if !number.is_finite() || number < 0.5 {
+            return Ok(Some(xslt10_double_lexical(number)));
+        }
+        legacy_integer = Some(xslt10_double_lexical(evaluate_xslt10_integral(
+            IntegralFunction::Round,
+            number,
+        )));
+    }
+    let format = validated_number_format(inputs, instruction, execution, variables, control)?;
     let format = format.as_ref();
-    attribute_values::validate_effective_letter_value(
-        inputs,
-        execution,
-        letter_value.as_ref(),
-        format,
-        variables,
-        control,
-    )?;
-    attribute_values::validate_effective_language(
-        inputs,
-        execution,
-        language.as_ref(),
-        format,
-        variables,
-        control,
-    )?;
     let formatted = if let Some(value) = value {
-        control
-            .charge(WorkDomain::XPathOperation, 1)
-            .map_err(|failure| control_failure(failure, inputs.request_id))?;
-        let value = evaluate_value(inputs, value, execution, variables, control)?;
-        Some(if *xslt10_compatibility && !value.is_formattable {
-            value.xslt10_lexical_override.unwrap_or(value.lexical)
+        let lexical = if let Some(lexical) = legacy_integer {
+            lexical
         } else {
-            apply_format(&value.lexical, format)
-        })
+            let number = evaluate_value(inputs, value, execution, variables, control, false)?;
+            let rounded = if number >= 0.5 {
+                (number + 0.5).floor()
+            } else {
+                number
+            };
+            crate::xpath::constant_numeric_experiment::xslt10_double_lexical(rounded)
+        };
+        Some(apply_format(&lexical, format))
     } else {
         let (source, _) = required_source_context(inputs, execution.node)?;
         let count = count
@@ -129,16 +121,60 @@ pub(super) fn evaluate(
                 from.as_ref(),
                 control,
             )?
-            .map(|value| {
-                if value.is_empty() {
-                    format_sequence_tokens(&[], format)
-                } else {
-                    apply_format(&value, format)
-                }
-            }),
+            .map(|value| apply_format(&value, format)),
         }
     };
-    Ok(formatted)
+    // An empty positional list has no numbers or separators, but still
+    // contributes its outer tokens (§7.7.1). E24 recovery returns above.
+    Ok(formatted.or_else(|| {
+        let text = format_sequence_tokens(&[], format);
+        (!text.is_empty()).then_some(text)
+    }))
+}
+
+fn validated_number_format<'a>(
+    inputs: &SequenceInputs<'_>,
+    instruction: &'a Instruction,
+    execution: SequenceContext<'_>,
+    variables: &RuntimeVariables,
+    control: &mut InvocationControl,
+) -> Result<Cow<'a, NumberFormat>, ExecutionFailure> {
+    let Instruction::Number {
+        format,
+        letter_value,
+        language,
+        grouping,
+        ..
+    } = instruction
+    else {
+        unreachable!("number execution receives only number instructions")
+    };
+    let resolved = resolve_number_format(
+        inputs,
+        execution,
+        format,
+        grouping.as_deref(),
+        variables,
+        control,
+    )?;
+    let format = resolved.as_ref();
+    attribute_values::validate_effective_letter_value(
+        inputs,
+        execution,
+        letter_value.as_ref(),
+        format,
+        variables,
+        control,
+    )?;
+    attribute_values::validate_effective_language(
+        inputs,
+        execution,
+        language.as_ref(),
+        format,
+        variables,
+        control,
+    )?;
+    Ok(resolved)
 }
 
 fn resolve_number_format<'a>(
@@ -507,34 +543,33 @@ fn evaluate_value(
     execution: SequenceContext<'_>,
     variables: &RuntimeVariables,
     control: &mut InvocationControl,
-) -> Result<EvaluatedNumberValue, ExecutionFailure> {
-    let (value, original_lexical) = match value {
-        NumberValue::Literal(value) => (
-            value.trim().parse::<f64>().unwrap_or(f64::NAN),
-            Some(value.trim().to_owned()),
-        ),
+    legacy: bool,
+) -> Result<f64, ExecutionFailure> {
+    control
+        .charge(WorkDomain::XPathOperation, 1)
+        .map_err(|failure| control_failure(failure, inputs.request_id))?;
+    let convert = |text: &str| {
+        if legacy {
+            crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(text)
+                .unwrap_or(f64::NAN)
+        } else {
+            text.trim().parse::<f64>().unwrap_or(f64::NAN)
+        }
+    };
+    Ok(match value {
+        NumberValue::Literal(value) => convert(value),
         NumberValue::Xslt10Variable(variable) => {
-            let lexical = value_evaluator::xslt10_variable_string_value(
-                inputs, variable, variables, control,
-            )?;
-            (
-                lexical.trim().parse::<f64>().unwrap_or(f64::NAN),
-                Some(lexical),
-            )
+            value_evaluator::xslt10_number_operand(inputs, variable, variables, control)?
         }
         NumberValue::ContextPosition => execution
             .focus_position
             .to_string()
             .parse::<f64>()
-            .map(|value| (value, None))
             .expect("a decimal usize representation is an XPath number"),
         NumberValue::ContextItem => {
             let lexical =
                 execution_context_string_value(inputs, execution, control)?.unwrap_or_default();
-            (
-                lexical.trim().parse::<f64>().unwrap_or(f64::NAN),
-                Some(lexical),
-            )
+            convert(&lexical)
         }
         NumberValue::Xslt10FirstNodePath(path) => {
             let (source, context) = required_source_context(inputs, execution.node)?;
@@ -549,13 +584,10 @@ fn evaluate_value(
                 })
                 .transpose()?
                 .unwrap_or_default();
-            (
-                lexical.trim().parse::<f64>().unwrap_or(f64::NAN),
-                Some(lexical),
-            )
+            convert(&lexical)
         }
         NumberValue::BinaryNumeric(expression) => {
-            let value = super::value_evaluator::evaluate_binary_numeric_value(
+            super::value_evaluator::evaluate_binary_numeric_value(
                 inputs,
                 execution.node,
                 execution.sequence_focus(),
@@ -564,53 +596,9 @@ fn evaluate_value(
                 control,
             )?
             .parse::<f64>()
-            .expect("the checked numeric evaluator returns an XPath number");
-            (value, None)
+            .expect("the checked numeric evaluator returns an XPath number")
         }
-    };
-    if value.is_nan() {
-        return Ok(EvaluatedNumberValue {
-            lexical: "NaN".to_owned(),
-            xslt10_lexical_override: original_lexical,
-            is_formattable: false,
-        });
-    }
-    if value == f64::INFINITY {
-        return Ok(EvaluatedNumberValue {
-            lexical: "Infinity".to_owned(),
-            xslt10_lexical_override: None,
-            is_formattable: false,
-        });
-    }
-    if value == f64::NEG_INFINITY {
-        return Ok(EvaluatedNumberValue {
-            lexical: "-Infinity".to_owned(),
-            xslt10_lexical_override: None,
-            is_formattable: false,
-        });
-    }
-    if value < 0.5 {
-        return Ok(EvaluatedNumberValue {
-            lexical: if value == 0.0 {
-                "0".to_owned()
-            } else {
-                value.to_string()
-            },
-            xslt10_lexical_override: None,
-            is_formattable: true,
-        });
-    }
-    Ok(EvaluatedNumberValue {
-        lexical: (value + 0.5).floor().to_string(),
-        xslt10_lexical_override: None,
-        is_formattable: true,
     })
-}
-
-struct EvaluatedNumberValue {
-    lexical: String,
-    xslt10_lexical_override: Option<String>,
-    is_formattable: bool,
 }
 
 fn execute_default_single(
@@ -957,11 +945,7 @@ fn execute_any(
         total: 0,
     };
     traversal.visit(source.document_node(), control)?;
-    Ok(Some(if traversal.total == 0 {
-        String::new()
-    } else {
-        traversal.total.to_string()
-    }))
+    Ok((traversal.total != 0).then(|| traversal.total.to_string()))
 }
 
 struct AnyTraversal<'a> {
@@ -1030,4 +1014,28 @@ fn charge_node_visit(
     control
         .charge(WorkDomain::XPathNodeVisit, 1)
         .map_err(|failure| control_failure(failure, request_id))
+}
+
+#[test]
+fn number_list_affixes_are_independent_of_cardinality() {
+    for (picture, values, expected) in [
+        ("1", &[][..], ""),
+        ("(1)", &[], "()"),
+        ("1. ", &[], ". "),
+        ("(1.1)", &[], "()"),
+        ("1.1", &[], ""),
+        ("--1", &[], "--"),
+        ("--", &[], "----"),
+        ("(1)", &["1"], "(1)"),
+        ("(1.1)", &["1", "2"], "(1.2)"),
+        ("*", &["1", "2"], "*1.2*"),
+    ] {
+        let format = parse_admitted_number_format(picture).unwrap();
+        let numbers = values.iter().map(ToString::to_string).collect::<Vec<_>>();
+        assert_eq!(
+            format_sequence_tokens(&numbers, &format),
+            expected,
+            "{picture}"
+        );
+    }
 }

@@ -512,3 +512,44 @@ fn selected_current_name_attribute_value_uses_outer_focus_and_first_match() {
         }
     }
 }
+
+#[test]
+fn selected_current_compares_all_siblings_against_each_outer_node() {
+    let source = super::super::source_numbers::input(
+        "<r xmlns:p='urn:other'><pick>B</pick><pick>A</pick><pick>Z</pick><g><v>A</v></g><g><p:id>A</p:id><v>skip</v></g><g><id>other</id><id><n>A</n></id><v>first</v><v>later</v></g><g><id>B</id><v>second</v></g></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let compile = |path: &str| {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="//pick"><xsl:value-of select="{path}"/>:<xsl:value-of select="."/>;</xsl:for-each></xsl:template></xsl:stylesheet>"#
+            );
+            selected(&[(PRINCIPAL, &style)])
+        };
+        for path in ["//g/v[../id=current()]", "//g/v[current() = ../id]"] {
+            let program = compile(path).unwrap();
+            super::super::source_arithmetic::measured_controls(
+                &program,
+                &source,
+                "second:B;first:A;:Z;",
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XPathOperation,
+                    WorkDomain::XdmStringValueNode,
+                ],
+            );
+        }
+        for path in [
+            "//g/v[../p:id=current()]",
+            "//g/v[../@id=current()]",
+            "//g/v[../id!=current()]",
+            "//g/v[../id=current()][1]",
+            "//g/*[../id=current()]",
+            "//g/v[../../id=current()]",
+            "//g/v[../id=current()/@id]",
+        ] {
+            let error = compile(path).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported, "{path}");
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}

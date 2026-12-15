@@ -5,6 +5,8 @@ Status: Verified corpus disposition
 Corpus: OASIS XSLT/XPath Conformance Test Suite CD04, locally acquired and not redistributed  
 Archive SHA-256: `66750E63994C3A07252D8A6555E82E5CE5127D1942005BCC8314C7D736BD7BD5`
 
+**2026-12-14 update.** [B36 C02](../../../processor-edition-profile/breadth-workflow.md#b36-c02-authorized-2026-12-14) supersedes the September legacy nonnumeric pass-through and any below-half formatting under [XSLT 1.0 erratum E24](https://www.w3.org/1999/11/REC-xslt-19991116-errata/). FastXSLT recovers the converted number's XPath string without formatting. Historical measurements and archived classifications below remain as recorded. This does not change the single-level `from` decision.
+
 ## Pressure
 
 The unchanged `Microsoft/Number__91022#1` case executes successfully but the

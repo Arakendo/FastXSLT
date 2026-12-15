@@ -331,7 +331,7 @@ fn compile_graph(
         .iter()
         .all(|kind| *kind == Some(StylesheetDependencyKind::Include))
     {
-        compile_selected_legacy_include_module(&graph.document, children, control)
+        compile_selected_legacy_include_module(&graph.document, children, control, complete)
     } else if kinds
         == [
             Some(StylesheetDependencyKind::Import),
@@ -340,7 +340,7 @@ fn compile_graph(
     {
         let included = children.pop().unwrap();
         let imported = children.pop().unwrap();
-        compile_selected_legacy_mixed_module(&graph.document, imported, included, control)
+        compile_selected_legacy_mixed_module(&graph.document, imported, included, control, complete)
     } else {
         return Err((
             "harness-limitation",

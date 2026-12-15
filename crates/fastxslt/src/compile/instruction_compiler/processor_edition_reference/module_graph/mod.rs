@@ -13,6 +13,7 @@ pub(crate) fn compile_selected_legacy_mixed_module(
     imported: StylesheetProgram,
     included: StylesheetProgram,
     control: &mut InvocationControl,
+    complete_graph: bool,
 ) -> Result<StylesheetProgram, StrictPreprocessingFailure> {
     let root = compiler::document_element(document)?;
     let children = meaningful_children(document, root);
@@ -35,11 +36,13 @@ pub(crate) fn compile_selected_legacy_mixed_module(
         .collect();
     let principal =
         lower_module_with_globals(document, Edition::Legacy, control, edges, &globals, false)?;
-    Ok(
-        compiler::stylesheet_module_compiler::merge_imported_and_included_programs(
-            document, root, edges[0], edges[1], principal, imported, included,
-        )?,
-    )
+    let mut program = compiler::stylesheet_module_compiler::merge_imported_and_included_programs(
+        document, root, edges[0], edges[1], principal, imported, included,
+    )?;
+    if complete_graph {
+        compiler::finalize_attribute_sets(&mut program)?;
+    }
+    Ok(program)
 }
 
 /// Lower one resolved import-only module; the loader owns recursion and limits.
@@ -103,6 +106,7 @@ pub(crate) fn compile_selected_legacy_include_module(
     document: &Document,
     includes: Vec<StylesheetProgram>,
     control: &mut InvocationControl,
+    complete_graph: bool,
 ) -> Result<StylesheetProgram, StrictPreprocessingFailure> {
     let root = compiler::document_element(document)?;
     let edges: Vec<_> = meaningful_children(document, root)
@@ -132,7 +136,9 @@ pub(crate) fn compile_selected_legacy_include_module(
         )?;
     }
     compiler::finalize_decimal_formats(&mut program)?;
-    compiler::finalize_attribute_sets(&mut program)?;
+    if complete_graph {
+        compiler::finalize_attribute_sets(&mut program)?;
+    }
     compiler::finalize_character_maps(&mut program)?;
     compiler::validate_named_template_references(&program)?;
     Ok(program)
@@ -256,14 +262,14 @@ fn compile_supplied_siblings(
         included_program,
         principal.location(edges[1]),
     )?;
-    Ok(
-        compiler::stylesheet_module_compiler::merge_single_imported_program(
-            program,
-            imported_program,
-            principal.location(edges[0]),
-            principal.location(root),
-        )?,
-    )
+    let mut program = compiler::stylesheet_module_compiler::merge_single_imported_program(
+        program,
+        imported_program,
+        principal.location(edges[0]),
+        principal.location(root),
+    )?;
+    compiler::finalize_attribute_sets(&mut program)?;
+    Ok(program)
 }
 
 // A bounded supplied chain, not a resolver or a general dependency graph.
@@ -412,25 +418,23 @@ fn compile_supplied_leaves(
         .iter()
         .map(|document| lower_module(document, edition, control, &[]))
         .collect::<Result<Vec<_>, _>>()?;
-    if imported_programs.len() == 1 {
-        Ok(
-            compiler::stylesheet_module_compiler::merge_single_imported_program(
-                principal_program,
-                imported_programs.into_iter().next().expect("one import"),
-                principal.location(edges[0]),
-                principal.location(root),
-            )?,
-        )
+    let mut program = if imported_programs.len() == 1 {
+        compiler::stylesheet_module_compiler::merge_single_imported_program(
+            principal_program,
+            imported_programs.into_iter().next().expect("one import"),
+            principal.location(edges[0]),
+            principal.location(root),
+        )?
     } else {
-        Ok(
-            compiler::stylesheet_module_compiler::merge_imported_programs_at(
-                principal,
-                root,
-                principal_program,
-                imported_programs,
-            )?,
-        )
-    }
+        compiler::stylesheet_module_compiler::merge_imported_programs_at(
+            principal,
+            root,
+            principal_program,
+            imported_programs,
+        )?
+    };
+    compiler::finalize_attribute_sets(&mut program)?;
+    Ok(program)
 }
 
 #[cfg(test)]

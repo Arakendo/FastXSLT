@@ -16,6 +16,9 @@ fn program(
     )])
 }
 
+#[path = "selected_encoding_tests/html_identifiers.rs"]
+mod html_identifiers;
+
 fn source() -> Document {
     Document::from_parsed(
         parse_document(

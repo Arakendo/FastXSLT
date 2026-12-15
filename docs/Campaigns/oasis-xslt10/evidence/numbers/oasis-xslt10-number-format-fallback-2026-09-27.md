@@ -1,5 +1,7 @@
 # OASIS XSLT 1.0 Number-Format Fallback -- 2026-09-27
 
+> **2026-12-14 update.** [B37 C01](../../../processor-edition-profile/evidence/b37-c01-empty-list-affixes-2026-12-14.md) supersedes September’s empty-list decision under ADR-0025. The empty-list suppression below is historical. The default separator rule stands.
+
 Date: 2026-09-27  
 Status: Verified implementation and corpus evidence  
 Corpus: OASIS XSLT/XPath Conformance Test Suite CD04, locally acquired and not redistributed  

@@ -1860,6 +1860,7 @@ fn xslt10_path_predicate_compares_candidate_and_outer_context_attributes() {
 
 #[test]
 fn xslt10_path_predicate_compares_a_parent_child_with_the_outer_context() {
+    use crate::execution_control_experiment::{CancellationToken, ControlFailure, WorkLimits};
     let parsed = parse_document(
         "memory:source.xml",
         b"<doc><selected>b</selected><product><id>a</id><name>wrong</name></product><product><id>b</id><name>right</name></product></doc>",
@@ -1882,6 +1883,35 @@ fn xslt10_path_predicate_compares_a_parent_child_with_the_outer_context() {
     assert_eq!(matched.len(), 1);
     assert_eq!(document.string_value(matched[0]), "right");
     assert!(control.consumed(WorkDomain::XPathNodeVisit) > 0);
+    let domain = WorkDomain::XdmStringValueNode;
+    // Each candidate reads both the outer and sibling element plus their text.
+    assert_eq!(control.consumed(domain), 8);
+    for cap in [7, 8] {
+        let mut limits = WorkLimits::unbounded();
+        limits.xdm_string_value_nodes = cap;
+        let mut limited = InvocationControl::new(CancellationToken::new(), limits);
+        let result = evaluate_location_path_controlled(&document, selected, &path, &mut limited);
+        if cap == 8 {
+            assert_eq!(result.unwrap(), matched);
+        } else {
+            assert!(matches!(
+                result,
+                Err(ControlFailure::BudgetExhausted {
+                    domain: WorkDomain::XdmStringValueNode,
+                    ..
+                })
+            ));
+        }
+    }
+    for at in [1, 3] {
+        let mut cancelled = InvocationControl::unbounded().cancelling_on_charge(domain, at);
+        assert!(matches!(
+            evaluate_location_path_controlled(&document, selected, &path, &mut cancelled),
+            Err(ControlFailure::Cancelled {
+                domain: WorkDomain::XdmStringValueNode
+            })
+        ));
+    }
     assert!(
         parse_location_path("../product/name[../id=current()]", location()).is_err(),
         "XPath without XSLT static context must not acquire current()"

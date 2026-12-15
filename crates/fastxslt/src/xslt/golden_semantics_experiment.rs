@@ -1251,7 +1251,7 @@ pub(crate) fn parse_admitted_number_format(format: &str) -> Option<NumberFormat>
         let mut fallback = default_number_format();
         // With no alphanumeric formatting token, XSLT 1.0 supplies token `1`.
         // A nonempty punctuation token is both the prefix and suffix around the
-        // resulting number list (for example `*` produces `*1*2*`).
+        // resulting number list (for example `*` produces `*1.2*`).
         format.clone_into(&mut fallback.prefix);
         format.clone_into(&mut fallback.suffix);
         return Some(fallback);

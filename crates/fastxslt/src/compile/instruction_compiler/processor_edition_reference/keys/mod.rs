@@ -19,17 +19,46 @@ pub(super) fn validate_declaration(
             return Err(refusal(document, *attribute));
         }
     }
-    if !is_ascii_ncname(required_attribute(document, element, None, "name")?)
-        || !is_ascii_ncname(required_attribute(document, element, None, "match")?)
-        || !is_ascii_ncname(
-            required_attribute(document, element, None, "use")?
-                .strip_prefix('@')
-                .unwrap_or(required_attribute(document, element, None, "use")?),
-        )
+    let name = required_attribute(document, element, None, "name")?;
+    let qualified = super::bound_prefixed_qname(document, element, name);
+    if !is_ascii_ncname(name) && !qualified {
+        return Err(refusal(document, element));
+    }
+    let pattern = required_attribute(document, element, None, "match")?;
+    if !declaration_match(pattern) {
+        return Err(refusal(document, element));
+    }
+    let usage = required_attribute(document, element, None, "use")?;
+    if qualified
+        && !(pattern.is_ascii()
+            && is_ascii_ncname(pattern)
+            && usage.is_ascii()
+            && is_ascii_ncname(usage))
     {
         return Err(refusal(document, element));
     }
+    let direct_text = usage == "text()" && is_ascii_ncname(pattern);
+    let scalar = !qualified
+        && name.is_ascii()
+        && pattern.is_ascii()
+        && is_ascii_ncname(pattern)
+        && usage.len() <= 4096
+        && usage.is_ascii()
+        && (xpath_string_literal(usage).is_some()
+            || crate::xpath::constant_numeric_experiment::number_function_call(usage)
+                .is_some_and(is_ascii_ncname));
+    if !direct_text && !scalar && !is_ascii_ncname(usage.strip_prefix('@').unwrap_or(usage)) {
+        return Err(refusal(document, element));
+    }
     ensure_no_meaningful_children(document, element, "xsl:key")
+}
+
+fn declaration_match(pattern: &str) -> bool {
+    is_ascii_ncname(pattern)
+        || (pattern.len() <= 4096
+            && pattern.is_ascii()
+            && (2..=3).contains(&pattern.split('|').count())
+            && pattern.split('|').all(|arm| is_ascii_ncname(arm.trim())))
 }
 
 pub(super) fn lookup(
@@ -68,7 +97,12 @@ pub(super) fn lookup(
     .map(Some)
 }
 
-pub(super) fn literal_value(expression: &str, version: LocalVersion) -> bool {
+pub(super) fn literal_value(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+) -> bool {
     if matches!(version, LocalVersion::ModernWitness(_)) || expression.len() > 4096 {
         return false;
     }
@@ -85,7 +119,33 @@ pub(super) fn literal_value(expression: &str, version: LocalVersion) -> bool {
     }) {
         return literal_arguments(arguments);
     }
-    literal_child(expression, false)
+    literal_child(expression, Some((document, element)))
+        || literal_key_with_named_tail(expression.trim(), "/@")
+}
+
+pub(super) fn dispatch_union(expression: &str, version: LocalVersion) -> Option<[&str; 2]> {
+    if matches!(version, LocalVersion::ModernWitness(_))
+        || expression.len() > 4096
+        || !expression.contains('|')
+    {
+        return None;
+    }
+    let arms = super::super::super::split_top_level_union(expression)?;
+    let [left, right] = arms.as_slice() else {
+        return None;
+    };
+    let named_child = |arm: &str| {
+        arm.trim()
+            .strip_prefix("child::")
+            .is_some_and(|name| name.is_ascii() && is_ascii_ncname(name))
+    };
+    let admitted = match (literal_key(left), literal_key(right)) {
+        (true, true) => true,
+        (true, false) => named_child(right),
+        (false, true) => named_child(left),
+        (false, false) => false,
+    };
+    admitted.then_some([left, right])
 }
 
 pub(super) fn dispatch_lookup(
@@ -97,7 +157,10 @@ pub(super) fn dispatch_lookup(
 ) -> Result<Option<Xslt10KeyLookup>, CompileFailure> {
     if !matches!(version, LocalVersion::ModernWitness(_))
         && expression.len() <= 4096
-        && literal_child(expression, true)
+        && (literal_child(expression, None)
+            || (document.children(element).is_empty()
+                && (literal_key(expression)
+                    || literal_key_with_named_tail(expression.trim(), "/"))))
     {
         // Sorts and parameters are legal apply-templates children, but
         // outside this select-only dispatch shape.
@@ -115,9 +178,10 @@ pub(super) fn dispatch_lookup(
     lookup(document, element, expression, version, bindings)
 }
 
-// Dispatch admits only a numeric position. Value-of also allows an
+// This positioned dispatch route requires a numeric position. Value-of also allows an
 // unfiltered child step and the explicit position() equality spelling.
-fn literal_child(expression: &str, dispatch: bool) -> bool {
+fn literal_child(expression: &str, value_site: Option<(&Document, NodeId)>) -> bool {
+    let dispatch = value_site.is_none();
     let Some((arguments, child)) = expression
         .trim()
         .strip_prefix("key(")
@@ -144,15 +208,36 @@ fn literal_child(expression: &str, dispatch: bool) -> bool {
         }
         call
     } else {
-        if dispatch {
-            return false;
-        }
-        let Some(call) = arguments.strip_suffix(')') else {
+        let Some((document, element)) = value_site else {
             return false;
         };
-        call
+        let Some((name, value)) = arguments.strip_suffix(')').and_then(static_name_arguments)
+        else {
+            return false;
+        };
+        if value.is_ascii() && static_numeric_argument(value) {
+            return child.is_ascii() && name.is_ascii() && is_ascii_ncname(name);
+        }
+        return xpath_string_literal(value).is_some()
+            && (is_ascii_ncname(name)
+                || (child.is_ascii() && super::bound_prefixed_qname(document, element, name)));
     };
     literal_key_name(arguments).is_some_and(|name| !dispatch || name.is_ascii())
+}
+
+// Only classify spelling. The shared expression compiler folds the argument.
+fn static_numeric_argument(value: &str) -> bool {
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+    if value.bytes().filter(u8::is_ascii_digit).count() > 15 {
+        return false;
+    }
+    if let Some((left, right)) = value.split_once('+') {
+        return digits(left.trim_end()) && digits(right.trim_start());
+    }
+    if let Some((whole, fraction)) = value.split_once('.') {
+        return digits(whole) && digits(fraction);
+    }
+    digits(value)
 }
 
 fn literal_arguments(arguments: &str) -> bool {
@@ -160,12 +245,63 @@ fn literal_arguments(arguments: &str) -> bool {
 }
 
 fn literal_key_name(arguments: &str) -> Option<&str> {
+    let (name, value) = named_arguments(arguments)?;
+    xpath_string_literal(value)?;
+    Some(name)
+}
+
+fn named_arguments(arguments: &str) -> Option<(&str, &str)> {
+    static_name_arguments(arguments).filter(|(name, _)| is_ascii_ncname(name))
+}
+
+fn static_name_arguments(arguments: &str) -> Option<(&str, &str)> {
     let arguments = crate::xpath::static_string_experiment::split_arguments(arguments, 2)?;
     let [key, value] = arguments.as_slice() else {
         return None;
     };
-    xpath_string_literal(value.trim())?;
-    xpath_string_literal(key.trim()).filter(|name| is_ascii_ncname(name))
+    let name = xpath_string_literal(key.trim())?;
+    Some((name, value.trim()))
+}
+
+fn literal_key(expression: &str) -> bool {
+    expression
+        .trim()
+        .strip_prefix("key(")
+        .and_then(|call| call.strip_suffix(')'))
+        .is_some_and(literal_arguments)
+}
+
+pub(super) fn literal_lookup(expression: &str, version: LocalVersion) -> bool {
+    !matches!(version, LocalVersion::ModernWitness(_))
+        && expression.len() <= 4096
+        && literal_key(expression)
+}
+
+// Split only the final tail so a quoted lookup value can contain slashes.
+fn literal_key_with_named_tail(expression: &str, separator: &str) -> bool {
+    expression
+        .rsplit_once(separator)
+        .is_some_and(|(call, name)| {
+            name.is_ascii() && is_ascii_ncname(name) && call.ends_with(')') && literal_key(call)
+        })
+}
+
+pub(super) fn static_pattern(
+    expression: &str,
+    pattern: &crate::xslt::golden_semantics_experiment::MatchPattern,
+) -> bool {
+    use crate::xslt::golden_semantics_experiment::MatchPattern;
+    let MatchPattern::Xslt10KeyLookup(lookup) = pattern else {
+        return false;
+    };
+    expression.len() <= 4096
+        && lookup.predicate.is_none()
+        && if lookup.tail.is_some() {
+            literal_key_with_named_tail(expression, "//")
+                || literal_key_with_named_tail(expression, "/")
+        } else {
+            literal_key(expression)
+        }
 }
 
 pub(super) fn literal_iteration(
@@ -174,14 +310,23 @@ pub(super) fn literal_iteration(
     expression: &str,
     version: LocalVersion,
 ) -> Result<Option<Xslt10KeyLookup>, CompileFailure> {
-    if matches!(version, LocalVersion::ModernWitness(_))
-        || expression.len() > 4096
-        || !expression
-            .trim()
-            .strip_prefix("key(")
-            .and_then(|s| s.strip_suffix(')'))
-            .is_some_and(literal_arguments)
-    {
+    if matches!(version, LocalVersion::ModernWitness(_)) || expression.len() > 4096 {
+        return Ok(None);
+    }
+    let descendant_tail = literal_key_with_named_tail(expression.trim(), "//");
+    let admitted_call = expression
+        .trim()
+        .strip_prefix("key(")
+        .and_then(|call| call.strip_suffix(')'))
+        .and_then(named_arguments)
+        .is_some_and(|(_, value)| {
+            xpath_string_literal(value).is_some()
+                || literal_key_with_named_tail(value, "/")
+                || value
+                    .strip_prefix("*//")
+                    .is_some_and(|name| name.is_ascii() && is_ascii_ncname(name))
+        });
+    if !descendant_tail && !admitted_call {
         return Ok(None);
     }
     value_expression_compiler::compile_xslt10_literal_key_lookup(

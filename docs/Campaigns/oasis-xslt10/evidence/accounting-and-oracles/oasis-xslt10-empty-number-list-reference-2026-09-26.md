@@ -1,5 +1,7 @@
 # OASIS XSLT 1.0 Empty Number-List Reference
 
+> **2026-12-14 update.** [B37 C01](../../../processor-edition-profile/evidence/b37-c01-empty-list-affixes-2026-12-14.md) supersedes September’s empty-list decision under ADR-0025. The period alone no longer justifies treating the chapter output as defective. The archive doubt and existing uncredited disposition are preserved pending separate review.
+
 Date: 2026-09-26  
 Status: Verified local compatibility evidence  
 Corpus: OASIS XSLT/XPath Conformance Test Suite CD04, locally acquired and not redistributed

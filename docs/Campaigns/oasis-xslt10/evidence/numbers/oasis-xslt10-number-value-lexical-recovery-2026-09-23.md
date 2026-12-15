@@ -1,7 +1,11 @@
 # OASIS XSLT 1.0 Number-Value Lexical Recovery
 
+> **2026-12-14 update.** [B37 C01](../../../processor-edition-profile/evidence/b37-c01-empty-list-affixes-2026-12-14.md) supersedes September’s empty-list decision under ADR-0025. The rejection of punctuation for empty single-level lists below is historical.
+
 Date: 2026-09-23  
 Status: Local implementation and compatibility evidence
+
+**2026-12-14 update.** [B36 C02](../../../processor-edition-profile/breadth-workflow.md#b36-c02-authorized-2026-12-14) supersedes the September legacy nonnumeric pass-through and any below-half formatting under [XSLT 1.0 erratum E24](https://www.w3.org/1999/11/REC-xslt-19991116-errata/). FastXSLT recovers the converted number's XPath string without formatting. Historical measurements and archived classifications below remain as recorded. This does not change the single-level `from` decision.
 
 ## Question
 

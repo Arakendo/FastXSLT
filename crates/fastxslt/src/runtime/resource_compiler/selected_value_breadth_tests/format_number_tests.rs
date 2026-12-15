@@ -696,3 +696,362 @@ fn selected_b31_rounded_format_literal() {
         }
     }
 }
+
+fn special_decimal_sheet(declaration: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">{declaration}
+    <xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="format-number(1 div 0,'0')"/>|<xsl:value-of select="format-number(-1 div 0,'0')"/>|<xsl:value-of select="format-number('foo','0')"/>|<xsl:value-of select="format-number(2,'000')"/></xsl:template></xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn selected_special_decimal_symbols_are_program_local_and_charged() {
+    let source = source_numbers::input("<r/>");
+    for (declaration, expected) in [
+        (
+            "<xsl:decimal-format infinity='無限'/>",
+            "無限|-無限|NaN|002",
+        ),
+        (
+            "<xsl:decimal-format NaN='非数'/>",
+            "Infinity|-Infinity|非数|002",
+        ),
+        (
+            "<xsl:decimal-format minus-sign='−'/>",
+            "Infinity|−Infinity|NaN|002",
+        ),
+        ("", "Infinity|-Infinity|NaN|002"),
+    ] {
+        let style = special_decimal_sheet(declaration);
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        let ordinary = compiler_program(&style, false);
+        assert_eq!(
+            execute(
+                &ordinary,
+                &source,
+                "ordinary",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+        source_arithmetic::measured_controls(
+            &program,
+            &source,
+            expected,
+            &[WorkDomain::ResultNode],
+        );
+        for result_text_bytes in [0, expected.len() - 1, expected.len()] {
+            let mut control = InvocationControl::new(
+                CancellationToken::new(),
+                WorkLimits {
+                    result_text_bytes,
+                    ..WorkLimits::unbounded()
+                },
+            );
+            let result = execute(&program, &source, "bytes", &mut control);
+            if result_text_bytes == expected.len() {
+                assert_eq!(result.unwrap(), expected);
+            } else {
+                assert!(result.unwrap_err().contains("FXCT0002"));
+            }
+        }
+    }
+}
+
+#[test]
+fn selected_special_decimal_symbols_exclude_graphs_and_other_properties() {
+    let declaration = "<xsl:decimal-format NaN='none'/>";
+    let bounded =
+        |n| special_decimal_sheet(&format!("<xsl:decimal-format NaN='{}'/>", "é".repeat(n)));
+    selected(&[(PRINCIPAL, &bounded(2048))]).unwrap();
+    for sheet in [
+        bounded(2049),
+        special_decimal_sheet(&declaration.repeat(2)),
+        special_decimal_sheet("<xsl:decimal-format name='n' infinity='big'/>"),
+        special_decimal_sheet("<xsl:decimal-format NaN='none' infinity='big'/>"),
+        special_decimal_sheet("<xsl:decimal-format percent='pp'/>"),
+        special_decimal_sheet("<xsl:decimal-format per-mille='7'/>"),
+        special_decimal_sheet("<xsl:decimal-format per-mille='m' percent='p'/>"),
+        special_decimal_sheet("<xsl:decimal-format NaN='x'>content</xsl:decimal-format>"),
+        special_decimal_sheet(declaration).replace("version=\"1.0\"", "version=\"2.0\""),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+    let dep = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"/>"#;
+    let principal = special_decimal_sheet(&format!("<xsl:include href='dep.xsl'/>{declaration}"));
+    assert_eq!(
+        selected(&[
+            (PRINCIPAL, &principal),
+            ("https://example.invalid/dep.xsl", dep)
+        ])
+        .unwrap_err()
+        .category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn selected_decimal_minus_sign_applies_only_to_implicit_signs() {
+    let source = source_numbers::input("<r/>");
+    for (declaration, sign) in [
+        ("<xsl:decimal-format minus-sign='_'/>", "_"),
+        ("<xsl:decimal-format minus-sign='−'/>", "−"),
+        ("", "-"),
+    ] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">{declaration}
+        <xsl:output method="text"/><xsl:template match="/">
+        <xsl:value-of select="format-number(-1234.5,'#,##0.0')"/>|<xsl:value-of select="format-number(-2,'0;0')"/>|<xsl:value-of select="format-number(-2,'+0;-0')"/>|<xsl:value-of select="format-number(2,'0')"/>
+        </xsl:template></xsl:stylesheet>"#
+        );
+        let expected = format!("{sign}1,234.5|{sign}2|-2|2");
+        let ordinary = compiler_program(&style, false);
+        assert_eq!(
+            execute(
+                &ordinary,
+                &source,
+                "ordinary",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        source_arithmetic::measured_controls(
+            &program,
+            &source,
+            &expected,
+            &[WorkDomain::ResultNode],
+        );
+    }
+    for sign in ["", "--", "7", "a", " ", "%", "#", ".", ",", ";", "‰"] {
+        let sheet = special_decimal_sheet(&format!("<xsl:decimal-format minus-sign='{sign}'/>"));
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{sign}"
+        );
+    }
+}
+
+fn decimal_call_sheet(declaration: &str, expression: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">{declaration}
+    <xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="{expression}"/></xsl:template></xsl:stylesheet>"#
+    )
+}
+
+fn check_decimal_call(style: &str, expected: &str) {
+    let source = source_numbers::input("<r/>");
+    let ordinary = compiler_program(style, false);
+    assert_eq!(
+        execute(
+            &ordinary,
+            &source,
+            "ordinary",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        expected
+    );
+    let program = selected(&[(PRINCIPAL, style)]).unwrap();
+    source_arithmetic::measured_controls(&program, &source, expected, &[WorkDomain::ResultNode]);
+    for result_text_bytes in [0, expected.len() - 1, expected.len()] {
+        let mut control = InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                result_text_bytes,
+                ..WorkLimits::unbounded()
+            },
+        );
+        let result = execute(&program, &source, "bytes", &mut control);
+        if result_text_bytes == expected.len() {
+            assert_eq!(result.unwrap(), expected);
+        } else {
+            assert!(result.unwrap_err().contains("FXCT0002"));
+        }
+    }
+}
+
+#[test]
+fn selected_custom_scale_markers_are_program_local() {
+    for (declaration, picture, expected) in [
+        ("<xsl:decimal-format percent='c'/>", "###.###c", "48.57c"),
+        ("<xsl:decimal-format per-mille='m'/>", "###.###m", "485.7m"),
+        ("<xsl:decimal-format per-mille='c'/>", "c0.0", "c485.7"),
+        ("<xsl:decimal-format percent='P'/>", "P0.00", "P48.57"),
+        ("", "0.000c", "0.486c"),
+    ] {
+        let sheet = decimal_call_sheet(declaration, &format!("format-number(0.4857,'{picture}')"));
+        check_decimal_call(&sheet, expected);
+    }
+}
+
+#[test]
+fn repeated_scale_markers_fail_only_when_evaluated() {
+    let source = source_numbers::input("<r/>");
+    for property in ["percent", "per-mille"] {
+        let style = decimal_call_sheet(
+            &format!("<xsl:decimal-format {property}='c'/>"),
+            "format-number(2,'c0c')",
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        assert!(
+            execute(
+                &program,
+                &source,
+                "invalid",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap_err()
+            .contains("XTDE1310")
+        );
+        let skipped = style
+            .replace("<xsl:value-of", r#"<xsl:if test="false()"><xsl:value-of"#)
+            .replace("</xsl:template>", "</xsl:if>ok</xsl:template>");
+        check_decimal_call(&skipped, "ok");
+    }
+}
+
+#[test]
+fn selected_negative_picture_prefix_is_literal_and_does_not_double_the_sign() {
+    for (sign, value, picture, expected) in [
+        ("_", "-1234.5", "+#,##0.0;_0", "_1,234.5"),
+        ("−", "-2", "00;_0", "_02"),
+        ("_", "-2", "0;!0", "!2"),
+        ("_", "2", "+0;_0", "+2"),
+        ("_", "0", "+0;_0", "+0"),
+        ("−", "-2", "0", "−2"),
+    ] {
+        let sheet = decimal_call_sheet(
+            &format!("<xsl:decimal-format minus-sign='{sign}'/>"),
+            &format!("format-number({value},'{picture}')"),
+        );
+        check_decimal_call(&sheet, expected);
+    }
+    for picture in [
+        "_0;0", "0;__0", "0;_+0", "0;_(0)", "0;0_", "0;_0%", "0;%0", "0;_0;0", "0;_", "0;x0",
+    ] {
+        let sheet = decimal_call_sheet("", &format!("format-number(-2,'{picture}')"));
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet)]).unwrap_err().code,
+            "FXAR0031",
+            "{picture}"
+        );
+    }
+}
+
+#[test]
+fn selected_custom_digit_pictures_are_declaration_local() {
+    let marks = "<xsl:decimal-format digit='!' pattern-separator=':'/>";
+    for (expr, expected) in [
+        ("format-number(1234.5,'+!,!!!.!:-!,!!!.!')", "+1,234.5"),
+        ("format-number(-1234.5,'+!,!!!.!:-!,!!!.!')", "-1,234.5"),
+        ("format-number(-1234.5,'!,!!!.!')", "-1,234.5"),
+    ] {
+        check_decimal_call(&decimal_call_sheet(marks, expr), expected);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &decimal_call_sheet("", expr))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported
+        );
+    }
+    let other = "<xsl:decimal-format digit='?' pattern-separator='|'/>";
+    check_decimal_call(
+        &decimal_call_sheet(other, "format-number(12,'??|??')"),
+        "12",
+    );
+    for (decl, expr) in [
+        (marks, "format-number(@n,'!!')"),
+        (marks, "format-number(12,'!!:!!:!!')"),
+        (marks, "format-number(12,'!!','fmt')"),
+        (other, "format-number(12,'!!')"),
+        (
+            "<xsl:decimal-format digit='!' pattern-separator='!'/>",
+            "format-number(1,'0')",
+        ),
+        (
+            "<xsl:decimal-format digit='!' pattern-separator='%'/>",
+            "format-number(1,'0')",
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &decimal_call_sheet(decl, expr))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{expr}"
+        );
+    }
+    for width in [128, 129] {
+        let sheet = decimal_call_sheet(marks, &format!("format-number(1,'{}')", "!".repeat(width)));
+        assert_eq!(selected(&[(PRINCIPAL, &sheet)]).is_ok(), width == 128);
+    }
+}
+
+#[test]
+fn selected_custom_picture_errors_are_dynamic() {
+    for sheet in [
+        decimal_call_sheet(
+            "<xsl:decimal-format digit='!' pattern-separator=':'/>",
+            "format-number(12,'!.!.!')",
+        ),
+        decimal_call_sheet(
+            "<xsl:decimal-format decimal-separator='|' grouping-separator=' '/>",
+            "format-number(12,'0|0|0')",
+        ),
+    ] {
+        let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        let source = source_numbers::input("<r/>");
+        let err = execute(
+            &compiled,
+            &source,
+            "bad",
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap_err();
+        assert!(err.contains("XTDE1310"), "{err}");
+        let skipped = sheet
+            .replace("<xsl:value-of", r#"<xsl:if test="false()"><xsl:value-of"#)
+            .replace("</xsl:template>", "</xsl:if>ok</xsl:template>");
+        check_decimal_call(&skipped, "ok");
+    }
+}
+
+#[test]
+fn selected_custom_separators_preserve_grouping_spaces_and_declaration_errors() {
+    let pair = |decimal: &str, grouping: &str| {
+        format!(
+            "<xsl:decimal-format decimal-separator='{decimal}' grouping-separator='{grouping}'/>"
+        )
+    };
+    for (decimal, grouping, picture, expected) in [
+        ("|", ".", "0.000|00", "1.234|50"),
+        (",", " ", "# ###,##", "1 234,5"),
+        (",", ".", "#.###,##", "1.234,5"),
+    ] {
+        check_decimal_call(
+            &decimal_call_sheet(
+                &pair(decimal, grouping),
+                &format!("format-number(1234.5,'{picture}')"),
+            ),
+            expected,
+        );
+    }
+    let dup = decimal_call_sheet(&pair("!", "!"), "format-number(12,'##!##')");
+    let error = selected(&[(PRINCIPAL, &dup)]).unwrap_err();
+    assert_eq!(error.code, "XTSE0020");
+    assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    for (decimal, grouping) in [(" ", ","), ("|", "  "), ("||", ","), ("#", "."), (",", "%")] {
+        let xml = decimal_call_sheet(&pair(decimal, grouping), "format-number(12,'0')");
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

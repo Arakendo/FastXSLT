@@ -395,3 +395,453 @@ fn child_kind_iteration_input() -> Document {
     )
     .unwrap()
 }
+
+#[test]
+fn selected_b35_exact_sibling_position_uses_source_order() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = Document::from_parsed(parse_document("urn:b35:position",
+        br#"<r xmlns:p="urn:p"><g><?a x?><a z="2">A</a><p:a/><b/><a z="1">B</a></g><g><a z="3">C</a></g></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        let compile = |pattern: &str| {
+            let sheet = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+            <xsl:output method="text"/>
+            <xsl:template match="/"><xsl:apply-templates select="r/g"/></xsl:template>
+            <xsl:template match="g"><xsl:apply-templates select="a"><xsl:sort select="@z" data-type="number"/></xsl:apply-templates></xsl:template>
+            <xsl:template match="a[position()=1]">1<xsl:value-of select="."/></xsl:template>
+            <xsl:template match="{pattern}">2<xsl:value-of select="."/></xsl:template>
+            </xsl:stylesheet>"#
+            );
+            selected(&[(PRINCIPAL, &sheet)])
+        };
+        let program = compile("a[position() = 2]").unwrap();
+        let run =
+            |control: &mut InvocationControl| execute(&program, &source, "positions", control);
+        let mut measured = InvocationControl::unbounded();
+        assert_eq!(run(&mut measured).unwrap(), "2B1A1C");
+        let used = measured.consumed(WorkDomain::XsltTemplateCandidate);
+        let mut limits = WorkLimits::unbounded();
+        limits.xslt_template_candidates = used - 1;
+        assert!(
+            run(&mut InvocationControl::new(
+                CancellationToken::new(),
+                limits
+            ))
+            .unwrap_err()
+            .contains("FXCT0002")
+        );
+        assert!(
+            run(&mut InvocationControl::unbounded().cancelling_after_template_candidates(1))
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        let mut exact = WorkLimits::unbounded();
+        exact.xslt_template_candidates = used;
+        assert_eq!(
+            run(&mut InvocationControl::new(CancellationToken::new(), exact)).unwrap(),
+            "2B1A1C"
+        );
+        for pattern in [
+            "a[position()=+2]",
+            "a[position()&lt;+2]",
+            "a[position()=2]|b",
+        ] {
+            let error = compile(pattern).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported, "{pattern}");
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}
+
+#[test]
+fn selected_b35_last_named_sibling_under_builtin_descent() {
+    let source = Document::from_parsed(parse_document("urn:b35:last",
+        br#"<r xmlns:p="urn:p"><g><a>A</a><a>B</a><?a x?><p:a>D</p:a><b/></g><g><a>C</a><!--tail--></g></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        let compile = |pattern: &str| compile_text_pattern(version, pattern);
+        let program = compile("a[position()=last()]").unwrap();
+        check_pattern_controls(&program, &source, "BC", 12);
+        for pattern in ["a[position()&lt;last()]", "a[position()=last()]|b"] {
+            let error = compile(pattern).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported, "{pattern}");
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}
+
+fn check_pattern_controls(
+    program: &StylesheetProgram,
+    source: &Document,
+    expected: &str,
+    minimum_visits: usize,
+) {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let run = |control: &mut InvocationControl| execute(program, source, "sibling", control);
+    let mut measured = InvocationControl::unbounded();
+    assert_eq!(run(&mut measured).unwrap(), expected);
+    let used = measured.consumed(WorkDomain::XPathNodeVisit);
+    assert!(used >= minimum_visits);
+    let limited = |budget| {
+        let mut limits = WorkLimits::unbounded();
+        limits.xpath_node_visits = budget;
+        run(&mut InvocationControl::new(
+            CancellationToken::new(),
+            limits,
+        ))
+    };
+    assert!(limited(used - 1).unwrap_err().contains("FXCT0002"));
+    assert!(
+        run(&mut InvocationControl::unbounded().cancelling_after_template_candidates(1))
+            .unwrap_err()
+            .contains("FXCT0001")
+    );
+    assert_eq!(limited(used).unwrap(), expected);
+}
+
+#[test]
+fn selected_b35_sibling_attribute_predicate_order() {
+    let source = Document::from_parsed(parse_document("urn:b35:attribute-order",
+        br#"<r xmlns:p="urn:p"><g><?a n?><a p:k="x">A</a><b/><a k="x">B</a><p:a k="x"/><a k="x">C</a></g><g><a k="x">D</a><a>E</a><a k="x">F</a></g></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        let compile = |pattern: &str| compile_text_pattern(version, pattern);
+        for (pattern, expected) in [
+            ("a[2][@k='x']", "B"),
+            ("a[position()=2 and @k='x']", "B"),
+            ("a[@k='x'][2]", "CF"),
+        ] {
+            let program = compile(pattern).unwrap();
+            check_pattern_controls(&program, &source, expected, 1);
+        }
+        for pattern in ["a[2 and @k='x']", "a[+2][@k='x']", "a[2][@k='x']|b"] {
+            let error = compile(pattern).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported, "{pattern}");
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}
+
+fn compile_text_pattern(
+    version: &str,
+    pattern: &str,
+) -> Result<StylesheetProgram, ExecutionFailure> {
+    let sheet = format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+            <xsl:output method="text"/>
+            <xsl:template match="{pattern}"><xsl:value-of select="."/></xsl:template>
+            <xsl:template match="text()"/>
+            </xsl:stylesheet>"#
+    );
+    selected(&[(PRINCIPAL, &sheet)])
+}
+
+#[test]
+fn selected_b35_paired_attribute_equality() {
+    let source = Document::from_parsed(parse_document("urn:b35:pair",
+        br#"<r xmlns:p="urn:p"><a y="2" x="1">A</a><a x="1" y="2">B</a><a x="1">C</a><a y="2">D</a><a p:x="1" y="2">E</a><a x="1" y="3">F</a><p:a x="1" y="2">G</p:a></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (pattern, expected) in [
+            ("a[@x='1'][@y='2']", "AB"),
+            ("a[@x='1' and @y='2']", "AB"),
+            ("a[@x='1' and @x='1']", "ABCF"),
+            ("a[@x='1'][@x='2']", ""),
+        ] {
+            let program = compile_text_pattern(version, pattern).unwrap();
+            check_pattern_controls(&program, &source, expected, 10);
+        }
+        for pattern in ["a[@x='1'][@y='2']|b", "a[@x='1' and @y='2']|a"] {
+            let error = compile_text_pattern(version, pattern).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported, "{pattern}");
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}
+
+#[test]
+fn selected_b35_two_same_name_predicate_arms_dispatch_once() {
+    let source = Document::from_parsed(parse_document("urn:b35:pair-union",
+        br#"<r><g><a x="1" y="2">A</a><a x="1" y="3">B</a><a>C</a></g><g><a x="1" y="2">D</a></g></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (left, right, expected) in [
+            ("a[position()=1]", "a[position()=last()]", "ACD"),
+            ("a[@x='1'][@y='2']", "a[@x='1'][@y='3']", "ABD"),
+            ("a[@x='1'][@y='2']", "a[@y='2' and @x='1']", "AD"),
+        ] {
+            for pattern in [format!("{left} | {right}"), format!("{right}|{left}")] {
+                let program = compile_text_pattern(version, &pattern).unwrap();
+                check_pattern_controls(&program, &source, expected, 1);
+            }
+        }
+        for pattern in [
+            "a|a[position()=1]",
+            "a[position()=last()]|b[position()=1]",
+            "a[@x='1'][@y='2']|a[position()=1]",
+            "a[1][@x='1']|a[2][@x='1']",
+            "a[position()&lt;last()]|a[position()=4]",
+            "a[position()=1]|a[position()=2]|a[position()=3]",
+        ] {
+            let error = compile_text_pattern(version, pattern).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported, "{pattern}");
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}
+
+#[test]
+fn selected_b35_strict_sibling_upper_bound() {
+    let source = Document::from_parsed(parse_document("urn:b35:before",
+        br#"<r xmlns:p="urn:p"><g><?a x?><p:a>P</p:a><a>A</a><a>B</a><b/><a>C</a><a>D</a></g><g><a>E</a></g></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (pattern, expected) in [
+            ("a[position()&lt;1]", ""),
+            ("a[position()&lt;2]", "AE"),
+            ("a[position() &lt; 3]", "ABE"),
+            ("a[position()&lt;2]|a[position()=4]", "ADE"),
+            ("a[position()=1] | a[position()&lt;3]", "ABE"),
+        ] {
+            let program = compile_text_pattern(version, pattern).unwrap();
+            check_pattern_controls(&program, &source, expected, 1);
+        }
+    }
+}
+
+#[test]
+fn selected_b35_named_element_string_match() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source=Document::from_parsed(parse_document("urn:b35:string",
+        br#"<r xmlns:p="urn:p"><a>X<n>Y</n><!--ignored--></a><a>Z</a><p:a>XY</p:a><a>Q</a></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (pattern, expected) in [
+            ("a[.='XY']", "XY"),
+            ("a[.='XY' or .='Q']", "XYQ"),
+            ("a[not(.='XY')]", "ZQ"),
+            ("a[.!='XY']", "ZQ"),
+        ] {
+            let program = compile_text_pattern(version, pattern).unwrap();
+            let run =
+                |control: &mut InvocationControl| execute(&program, &source, "string", control);
+            let mut measured = InvocationControl::unbounded();
+            assert_eq!(run(&mut measured).unwrap(), expected);
+            let used = measured.consumed(WorkDomain::XdmStringValueNode);
+            assert!(used >= 9);
+            let limited = |budget| {
+                let mut limits = WorkLimits::unbounded();
+                limits.xdm_string_value_nodes = budget;
+                run(&mut InvocationControl::new(
+                    CancellationToken::new(),
+                    limits,
+                ))
+            };
+            assert!(limited(used - 1).unwrap_err().contains("FXCT0002"));
+            assert!(
+                run(&mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XdmStringValueNode, 2))
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(limited(used).unwrap(), expected);
+        }
+        for pattern in ["a[contains(.,'X')]", "a[.='Q']|a[.='Z']"] {
+            let error = compile_text_pattern(version, pattern).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported, "{pattern}");
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}
+
+#[test]
+fn selected_b35_sequential_position_focus() {
+    let source=Document::from_parsed(parse_document("urn:b35:chain",
+        br#"<r xmlns:p="urn:p"><g><?a skip?><a>A</a><a>B</a><p:a>P</p:a><a>C</a><a>D</a><a>E</a></g><g><a>F</a><a>G</a><a>H</a></g></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (pattern, expected) in [
+            ("a[(position() mod 2)=1][position() &gt; 1]", "CEH"),
+            (
+                "a[(position() mod 2)=1][position() &gt; 1][position()=2]",
+                "E",
+            ),
+            ("a[(position() mod 2) &gt; 0][position() &gt; 1][2]", "E"),
+            ("a[(position() mod 2)=1][position() &gt; 1][last()]", "EH"),
+        ] {
+            check_pattern_controls(
+                &compile_text_pattern(version, pattern).unwrap(),
+                &source,
+                expected,
+                1,
+            );
+        }
+        for pattern in [
+            "a[(position() mod 0)=1][1]",
+            "a[(position() mod 2)=1][+1]",
+            "a[(position() mod 2)=1][1]|b",
+            "a[(position() mod 2)=1][@k=1]",
+            "a[(position() mod 2)=1][1][2][3]",
+        ] {
+            assert_eq!(
+                compile_text_pattern(version, pattern).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{pattern}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b35_sequential_attribute_focus() {
+    let source=Document::from_parsed(parse_document("urn:b35:sequence-attributes",
+        br#"<r xmlns:p="urn:p"><a k="2">A</a><a k="5">B</a><a k=" 8 ">C</a><a/><a k="&#160;11">D</a><a/><a p:k="14">E</a></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        for (pattern, expected) in [
+            ("a[(position() mod 2)=1][@k &gt; 5][last()]", "C"),
+            ("a[(@k mod 3)=2][position() &gt; 1][last()]", "C"),
+            ("a[(position() mod 2)=1][2][@k &lt; 10]", "C"),
+            ("a[(position() mod 2)=1][2][@k &lt; 8]", ""),
+        ] {
+            check_pattern_controls(
+                &compile_text_pattern(version, pattern).unwrap(),
+                &source,
+                expected,
+                1,
+            );
+        }
+        for pattern in [
+            "a[(@k mod 0)=1][2][last()]",
+            "a[(@k mod 3)=1][@k=1][last()]",
+            "a[(position() mod 2)=1][@k=1][last()]|b",
+        ] {
+            assert_eq!(
+                compile_text_pattern(version, pattern).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{pattern}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b36_key_pattern_is_relative_to_indexed_nodes() {
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let compile = |pattern: &str| {
+        let sheet = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+            <xsl:output method="text"/>
+            <xsl:key name="k" match="g" use="@key"/>
+            <xsl:template match="{pattern}"><xsl:value-of select="."/></xsl:template>
+            <xsl:template match="text()"/>
+        </xsl:stylesheet>"#
+        );
+        selected(&[(PRINCIPAL, &sheet)])
+    };
+    let input = |value: &str| {
+        Document::from_parsed(
+            parse_document(
+                "urn:b36:key",
+                value.as_bytes(),
+                super::super::super::XML_LIMITS,
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    let source = input(
+        "<r xmlns:p='urn:p'><v>X</v><g key='a/b'><v>A</v><p:v>wrong</p:v><g key='a/b'><v>B</v></g></g><g key='z'><v>C</v></g></r>",
+    );
+    let other = input("<r><g key='z'><v>X</v></g><g key='a/b'><v>Y</v></g></r>");
+    let program = compile("key('k','a/b')//v").unwrap();
+    check_pattern_controls(&program, &source, "AB", 1);
+    for (doc, expected) in [(&other, "Y"), (&source, "AB")] {
+        assert_eq!(
+            execute(&program, doc, "reuse", &mut InvocationControl::unbounded()).unwrap(),
+            expected
+        );
+    }
+    let scoped = input(
+        "<r xmlns:p='urn:p'><g key='a/b'><v>A</v><p:v>B</p:v><w><v>C</v></w></g><g key='z'><v>D</v></g></r>",
+    );
+    for (pattern, expected) in [("key('k','a/b')", "ABC"), ("key('k','a/b')/v", "A")] {
+        let program = compile(pattern).unwrap();
+        check_pattern_controls(&program, &scoped, expected, 1);
+        assert_eq!(
+            execute(
+                &program,
+                &other,
+                "reuse",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            "Y"
+        );
+    }
+    for pattern in [
+        "key('k','x')/v/w",
+        "key('k','x')|v",
+        "key('k','x')/v|v",
+        "key('k','x')//v|v",
+        "key('k','x')//*",
+    ] {
+        assert_eq!(
+            compile(pattern).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{pattern}"
+        );
+    }
+}
+
+#[test]
+fn b36_element_union_excludes_same_named_attributes() {
+    for pattern in ["A | B", "r/A | r/B"] {
+        element_pattern_kind_controls(pattern, r#"<r A="attr" B="other"><A/><B/></r>"#, "aaEE");
+    }
+}
+
+#[test]
+fn b36_element_local_excludes_same_named_attributes() {
+    element_pattern_kind_controls(
+        "*:A",
+        r#"<r xmlns:p="urn:p" p:A="attr" A="other"><A/><p:A/></r>"#,
+        "aaEE",
+    );
+}
+
+#[test]
+fn b36_element_namespace_excludes_same_named_attributes() {
+    element_pattern_kind_controls(
+        "p:*",
+        r#"<r xmlns:p="urn:p" p:A="attr" p:B="other"><p:A/><p:B/></r>"#,
+        "aaEE",
+    );
+}
+
+fn element_pattern_kind_controls(pattern: &str, input: &str, expected: &str) {
+    let parse = |uri: &str, xml: &str| {
+        Document::from_parsed(
+            parse_document(uri, xml.as_bytes(), super::super::super::XML_LIMITS).unwrap(),
+        )
+        .unwrap()
+    };
+    let source = parse("urn:b36:union", input);
+    let sheet = parse(
+        PRINCIPAL,
+        &format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="3.0">
+            <xsl:output method="text"/>
+            <xsl:template match="r"><xsl:apply-templates select="@*"/><xsl:apply-templates select="*"/></xsl:template>
+            <xsl:template match="{pattern}">E</xsl:template>
+            <xsl:template match="@*">a</xsl:template>
+        </xsl:stylesheet>"#
+        ),
+    );
+    let program = crate::compile::golden_stylesheet_experiment::compile_stylesheet(&sheet).unwrap();
+    check_pattern_controls(&program, &source, expected, 1);
+}

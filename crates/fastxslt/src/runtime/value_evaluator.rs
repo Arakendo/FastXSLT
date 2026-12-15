@@ -173,6 +173,8 @@ pub(super) fn xslt10_variable_string_length_boolean(
     .map(|length| length != 0)
 }
 
+pub(super) use xslt10_compatibility::xslt10_number_operand;
+
 pub(super) fn xslt10_variable_string_value(
     inputs: &SequenceInputs<'_>,
     variable: &str,

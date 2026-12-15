@@ -174,6 +174,42 @@ fn atomic_string_lexical(value: &AtomicValue) -> Cow<'_, str> {
     Cow::Borrowed(value.lexical())
 }
 
+// Preserve typed numbers (including infinities) and booleans. Only strings
+// and first-node string values need the XPath 1.0 numeric lexical grammar.
+pub(in crate::runtime) fn xslt10_number_operand(
+    inputs: &SequenceInputs<'_>,
+    name: &str,
+    variables: &RuntimeVariables,
+    control: &mut InvocationControl,
+) -> Result<f64, ExecutionFailure> {
+    let atomic = variables
+        .atomics
+        .get(name)
+        .or_else(|| {
+            variables
+                .atomic_sequences
+                .get(name)
+                .and_then(|values| values.first())
+        })
+        .or_else(|| {
+            variables
+                .allows_global_fallback(name)
+                .then(|| inputs.globals.atomics.get(name))
+                .flatten()
+        });
+    match atomic.and_then(variable_equality::boolean_or_number) {
+        Some(variable_equality::Operand::Number(value)) => Ok(value),
+        Some(variable_equality::Operand::Boolean(value)) => Ok(f64::from(u8::from(value))),
+        _ => {
+            let text = variable_string_value(inputs, name, variables, control)?;
+            Ok(
+                crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(&text)
+                    .unwrap_or(f64::NAN),
+            )
+        }
+    }
+}
+
 pub(super) fn variable_numeric_lexical_value(
     inputs: &SequenceInputs<'_>,
     name: &str,

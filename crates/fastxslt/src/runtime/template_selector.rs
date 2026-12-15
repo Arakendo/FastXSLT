@@ -226,13 +226,15 @@ pub(super) fn matches_pattern(
         MatchPattern::DocumentChildElement(required) => {
             matches_document_child_element(source, node, required.as_ref(), request_id, control)
         }
-        MatchPattern::Element(name) => Ok(source.name(node) == Some(name)),
-        MatchPattern::ElementLocal(local) => Ok(source
-            .name(node)
-            .is_some_and(|name| name.local == local.as_str())),
-        MatchPattern::ElementNamespace(namespace) => Ok(source
-            .name(node)
-            .is_some_and(|name| name.namespace.as_deref() == Some(namespace.as_str()))),
+        MatchPattern::Element(name) => Ok(is_named_element(source, node, name)),
+        MatchPattern::ElementLocal(local) => Ok(source.kind(node) == NodeKind::Element
+            && source
+                .name(node)
+                .is_some_and(|name| name.local == local.as_str())),
+        MatchPattern::ElementNamespace(namespace) => Ok(source.kind(node) == NodeKind::Element
+            && source
+                .name(node)
+                .is_some_and(|name| name.namespace.as_deref() == Some(namespace.as_str()))),
         MatchPattern::DescendantAnyElement | MatchPattern::AnyElement => {
             Ok(source.kind(node) == NodeKind::Element)
         }
@@ -268,17 +270,7 @@ pub(super) fn matches_pattern(
             if source.kind(node) != NodeKind::Element {
                 return Ok(false);
             }
-            for candidate in source.attributes(node) {
-                control
-                    .charge(WorkDomain::XPathNodeVisit, 1)
-                    .map_err(|failure| control_failure(failure, request_id))?;
-                if source.name(*candidate) == Some(attribute)
-                    && source.string_value(*candidate) == value.as_str()
-                {
-                    return Ok(true);
-                }
-            }
-            Ok(false)
+            source_has_attribute_value(source, node, attribute, value, request_id, control)
         }
         MatchPattern::AnyElementNumberEquals(expected) => {
             control
@@ -301,9 +293,13 @@ pub(super) fn matches_pattern(
                     control
                         .charge(WorkDomain::XPathOperation, 1)
                         .map_err(|failure| control_failure(failure, request_id))?;
-                    if crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(
-                        &source.string_value(*candidate),
-                    ) == Some(f64::from(*value))
+                    if source
+                        .attribute_string_value_controlled(*candidate, control)
+                        .map_err(|failure| control_failure(failure, request_id))?
+                        .and_then(
+                            crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string,
+                        )
+                        == Some(f64::from(*value))
                     {
                         return Ok(true);
                     }
@@ -336,8 +332,13 @@ pub(super) fn matches_pattern(
             control
                 .charge(WorkDomain::XPathOperation, 1)
                 .map_err(|failure| control_failure(failure, request_id))?;
-            Ok(source_node_test_matches(source, node, node_test)
-                && match_string_predicate(&source.string_value(node), predicate))
+            if !source_node_test_matches(source, node, node_test) {
+                return Ok(false);
+            }
+            let value = source
+                .string_value_controlled(node, control)
+                .map_err(|failure| control_failure(failure, request_id))?;
+            Ok(match_string_predicate(&value, predicate))
         }
         MatchPattern::ElementWithAttributeValue {
             element,
@@ -347,17 +348,7 @@ pub(super) fn matches_pattern(
             if source.name(node) != Some(element) {
                 return Ok(false);
             }
-            for candidate in source.attributes(node) {
-                control
-                    .charge(WorkDomain::XPathNodeVisit, 1)
-                    .map_err(|failure| control_failure(failure, request_id))?;
-                if source.name(*candidate) == Some(attribute)
-                    && source.string_value(*candidate) == value.as_str()
-                {
-                    return Ok(true);
-                }
-            }
-            Ok(false)
+            source_has_attribute_value(source, node, attribute, value, request_id, control)
         }
         MatchPattern::ElementWithTwoAttributeValues {
             element,
@@ -376,9 +367,16 @@ pub(super) fn matches_pattern(
                     .charge(WorkDomain::XPathNodeVisit, 1)
                     .map_err(|failure| control_failure(failure, request_id))?;
                 let name = source.name(*candidate);
-                let value = source.string_value(*candidate);
-                first_matches |= name == Some(first_attribute) && value == *first_value;
-                second_matches |= name == Some(second_attribute) && value == *second_value;
+                if name != Some(first_attribute) && name != Some(second_attribute) {
+                    continue;
+                }
+                let value = source
+                    .attribute_string_value_controlled(*candidate, control)
+                    .map_err(|failure| control_failure(failure, request_id))?;
+                first_matches |=
+                    name == Some(first_attribute) && value == Some(first_value.as_str());
+                second_matches |=
+                    name == Some(second_attribute) && value == Some(second_value.as_str());
             }
             Ok(first_matches && second_matches)
         }
@@ -638,17 +636,14 @@ impl super::match_boolean_predicate::Context for SourceBooleanContext<'_> {
         name: &crate::xml::quick_xml_experiment::ExpandedName,
         value: &str,
     ) -> Result<bool, Self::Error> {
-        for attribute in self.source.attributes(self.node) {
-            self.control
-                .charge(WorkDomain::XPathNodeVisit, 1)
-                .map_err(|failure| control_failure(failure, self.request_id))?;
-            if self.source.name(*attribute) == Some(name)
-                && self.source.string_value(*attribute) == value
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        source_has_attribute_value(
+            self.source,
+            self.node,
+            name,
+            value,
+            self.request_id,
+            self.control,
+        )
     }
 
     fn attribute_number(
@@ -768,7 +763,7 @@ fn matches_descendant_sibling_boundary(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<bool, ExecutionFailure> {
-    if source.name(node) != Some(element) {
+    if !is_named_element(source, node, element) {
         return Ok(false);
     }
     let Some(parent) = source.parent(node) else {
@@ -781,7 +776,7 @@ fn matches_descendant_sibling_boundary(
         control
             .charge(WorkDomain::XPathNodeVisit, 1)
             .map_err(|failure| control_failure(failure, request_id))?;
-        if source.name(sibling) == Some(element) {
+        if is_named_element(source, sibling, element) {
             named_position += 1;
             if candidate_position.is_some() {
                 later_match = true;
@@ -799,7 +794,7 @@ fn matches_descendant_sibling_boundary(
         control
             .charge(WorkDomain::XPathNodeVisit, 1)
             .map_err(|failure| control_failure(failure, request_id))?;
-        if source.name(candidate_ancestor) == Some(ancestor) {
+        if is_named_element(source, candidate_ancestor, ancestor) {
             return Ok(true);
         }
         current = source.parent(candidate_ancestor);
@@ -831,7 +826,7 @@ fn matches_sequential_predicates(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<bool, ExecutionFailure> {
-    if source.name(node) != Some(element) {
+    if !is_named_element(source, node, element) {
         return Ok(false);
     }
     let Some(parent) = source.parent(node) else {
@@ -842,7 +837,7 @@ fn matches_sequential_predicates(
         control
             .charge(WorkDomain::XPathNodeVisit, 1)
             .map_err(|failure| control_failure(failure, request_id))?;
-        if source.name(*sibling) == Some(element) {
+        if is_named_element(source, *sibling, element) {
             candidates.push(*sibling);
         }
     }
@@ -860,7 +855,9 @@ fn matches_sequential_predicates(
                         .charge(WorkDomain::XPathNodeVisit, 1)
                         .map_err(|failure| control_failure(failure, request_id))?;
                     if source.name(*attribute) == Some(required) {
-                        value = Some(source.string_value(*attribute));
+                        value = source
+                            .attribute_string_value_controlled(*attribute, control)
+                            .map_err(|failure| control_failure(failure, request_id))?;
                         break;
                     }
                 }
@@ -868,8 +865,7 @@ fn matches_sequential_predicates(
             } else {
                 None
             };
-            if evaluate_sequence_predicate(predicate, offset + 1, size, attribute_value.as_deref())
-            {
+            if evaluate_sequence_predicate(predicate, offset + 1, size, attribute_value) {
                 filtered.push(candidate);
             }
         }
@@ -887,11 +883,17 @@ fn match_string_predicate(value: &str, predicate: &MatchStringPredicate) -> bool
     }
 }
 
+fn is_named_element(
+    source: &Document,
+    node: NodeId,
+    name: &crate::xml::quick_xml_experiment::ExpandedName,
+) -> bool {
+    source.kind(node) == NodeKind::Element && source.name(node) == Some(name)
+}
+
 fn source_node_test_matches(source: &Document, node: NodeId, node_test: &MatchNodeTest) -> bool {
     match node_test {
-        MatchNodeTest::Element(name) => {
-            source.kind(node) == NodeKind::Element && source.name(node) == Some(name)
-        }
+        MatchNodeTest::Element(name) => is_named_element(source, node, name),
         MatchNodeTest::Text => source.kind(node) == NodeKind::Text,
         MatchNodeTest::Comment => source.kind(node) == NodeKind::Comment,
         MatchNodeTest::ProcessingInstruction(target) => {
@@ -927,7 +929,7 @@ fn matches_qualified_path_alternatives(
             control
                 .charge(WorkDomain::XPathNodeVisit, 1)
                 .map_err(|failure| control_failure(failure, request_id))?;
-            if source.name(candidate) != Some(expected) {
+            if !is_named_element(source, candidate, expected) {
                 matches = false;
                 break;
             }
@@ -955,7 +957,7 @@ fn matches_named_sibling_boundary(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<bool, ExecutionFailure> {
-    if source.name(node) != Some(element) {
+    if !is_named_element(source, node, element) {
         return Ok(false);
     }
     let Some(parent) = source.parent(node) else {
@@ -969,13 +971,14 @@ fn matches_named_sibling_boundary(
         control
             .charge(WorkDomain::XPathNodeVisit, 1)
             .map_err(|failure| control_failure(failure, request_id))?;
-        if source.name(sibling) == Some(element) {
+        let named = is_named_element(source, sibling, element);
+        if named {
             named_position += 1;
         }
         if sibling == node {
             reached_candidate = true;
             candidate_position = Some(named_position);
-        } else if reached_candidate && source.name(sibling) == Some(element) {
+        } else if reached_candidate && named {
             later_match = true;
         }
     }
@@ -998,7 +1001,7 @@ fn matches_named_sibling_attribute_value(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<bool, ExecutionFailure> {
-    if source.name(node) != Some(element)
+    if !is_named_element(source, node, element)
         || !source_has_attribute_value(source, node, attribute, value, request_id, control)?
     {
         return Ok(false);
@@ -1011,7 +1014,7 @@ fn matches_named_sibling_attribute_value(
         control
             .charge(WorkDomain::XPathNodeVisit, 1)
             .map_err(|failure| control_failure(failure, request_id))?;
-        if source.name(sibling) != Some(element) {
+        if !is_named_element(source, sibling, element) {
             continue;
         }
         if !attribute_filters_position
@@ -1039,7 +1042,10 @@ fn source_has_attribute_value(
             .charge(WorkDomain::XPathNodeVisit, 1)
             .map_err(|failure| control_failure(failure, request_id))?;
         if source.name(*attribute) == Some(required_name)
-            && source.string_value(*attribute) == required_value
+            && source
+                .attribute_string_value_controlled(*attribute, control)
+                .map_err(|failure| control_failure(failure, request_id))?
+                == Some(required_value)
         {
             return Ok(true);
         }
@@ -1282,11 +1288,28 @@ fn match_path_pattern(
                     .name(parent)
                     .is_some_and(|name| name.namespace.is_none() && name.local == *ancestor)
             {
-                return Ok(true);
+                if path.has_no_predicates() {
+                    return Ok(true);
+                }
+                // The ancestor name alone cannot prove a filtered match.
+                // Evaluate from its parent so the first child step selects it.
+                if let Some(context) = source.parent(parent)
+                    && evaluate_location_path_controlled(source, context, path, control)
+                        .map_err(|failure| control_failure(failure, request_id))?
+                        .contains(&node)
+                {
+                    return Ok(true);
+                }
             }
             current = source.parent(parent);
         }
         return Ok(false);
+    }
+    if path.is_unfiltered_relative_path()
+        && let Some(matches) =
+            match_three_name_descendant_path(source, node, &path.steps, request_id, control)?
+    {
+        return Ok(matches);
     }
     let mut first_step = node;
     for _ in 1..path.steps.len() {
@@ -1309,6 +1332,52 @@ fn match_path_pattern(
         .map_err(|failure| control_failure(failure, request_id))
 }
 
+// A descendant separator admits zero or more intervening elements. Walk
+// strictly upwards once, retaining only whether a suitable middle step
+// has been seen below the current candidate.
+fn match_three_name_descendant_path(
+    source: &Document,
+    node: NodeId,
+    steps: &[PathStep],
+    request_id: &str,
+    control: &mut InvocationControl,
+) -> Result<Option<bool>, ExecutionFailure> {
+    use PathStep::{ChildNamed as Child, DescendantOrSelfAnyNode as Gap};
+    let (first, middle, last, first_gap, last_gap) = match steps {
+        [Child(a), Child(b), Gap, Child(c)] => (a, b, c, false, true),
+        [Child(a), Gap, Child(b), Child(c)] => (a, b, c, true, false),
+        [Child(a), Gap, Child(b), Gap, Child(c)] => (a, b, c, true, true),
+        _ => return Ok(None),
+    };
+    let named = |id, required: &str| {
+        source.kind(id) == NodeKind::Element
+            && source
+                .name(id)
+                .is_some_and(|name| name.namespace.is_none() && name.local == required)
+    };
+    if !named(node, last) {
+        return Ok(Some(false));
+    }
+    let mut found_middle = false;
+    let mut current = node;
+    while let Some(parent) = source.parent(current) {
+        control
+            .charge(WorkDomain::XPathNodeVisit, 1)
+            .map_err(|failure| control_failure(failure, request_id))?;
+        if found_middle && named(parent, first) {
+            return Ok(Some(true));
+        }
+        // For a/b//c a failed parent must allow another b farther up.
+        // For a//b/c only the immediate parent of c can be b.
+        found_middle = (first_gap && found_middle) || named(parent, middle);
+        if !last_gap && !found_middle {
+            return Ok(Some(false));
+        }
+        current = parent;
+    }
+    Ok(Some(false))
+}
+
 fn matches_plain_relative_child_path(
     source: &Document,
     node: NodeId,
@@ -1318,6 +1387,9 @@ fn matches_plain_relative_child_path(
 ) -> Result<bool, ExecutionFailure> {
     let mut candidate = node;
     for (index, step) in path.steps.iter().enumerate().rev() {
+        if source.kind(candidate) != NodeKind::Element {
+            return Ok(false);
+        }
         let matches = match step {
             PathStep::ChildNamed(required) => source
                 .name(candidate)

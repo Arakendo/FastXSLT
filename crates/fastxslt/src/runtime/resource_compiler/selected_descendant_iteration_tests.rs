@@ -171,24 +171,34 @@ fn selected_wildcard_iteration_uses_element_children_and_restores_focus() {
         super::super::super::XML_LIMITS).unwrap()).unwrap();
     for version in ["1.0", "2.0", "3.0"] {
         for strip in [false, true] {
-            let compiled = program(version, "*", strip).unwrap();
-            let expected = if strip {
-                "1/3:A;2/3:B;3/3:C;|1/2|2/2"
-            } else {
-                "1/3:A;2/3:B;3/3: C ;|1/2|2/2"
-            };
-            assert_eq!(
-                execute(
-                    &compiled,
-                    &input,
-                    "wildcard",
-                    &mut InvocationControl::unbounded()
-                )
-                .unwrap(),
-                expected
-            );
+            for path in ["*", "./*"] {
+                let compiled = program(version, path, strip).unwrap();
+                let expected = if strip {
+                    "1/3:A;2/3:B;3/3:C;|1/2|2/2"
+                } else {
+                    "1/3:A;2/3:B;3/3: C ;|1/2|2/2"
+                };
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &input,
+                        "wildcard",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
         }
-        for select in ["r/*/a", "*/a", "@*[1]", "namespace::*[1]", "*[1]"] {
+        for select in [
+            "r/*/a",
+            "*/a",
+            "@*[1]",
+            "namespace::*[1]",
+            "*[1]",
+            "./*[1]",
+            "./*/a",
+        ] {
             let error = program(version, select, false).unwrap_err();
             assert_eq!(error.category, FailureCategory::Unsupported);
             assert_eq!(error.location.unwrap().resource, PRINCIPAL);
@@ -278,4 +288,93 @@ fn b34_iteration_filters_nested_children_by_attribute_literal() {
         }
     }
     assert_iteration_controls("p/a[@k = 'v']");
+}
+
+#[test]
+fn mixed_child_iteration_preserves_order_visibility_and_shallow_copy() {
+    for version in ["1.0", "2.0", "3.0"] {
+        for path in ["*|text()", "text() | *"] {
+            for (strip, expected) in [
+                (false, "1/5: ;2/5:B;3/5: ;4/5:C;5/5: ;|1/1"),
+                (true, "1/2:B;2/2:C;|1/1"),
+            ] {
+                let compiled = program(version, path, strip).unwrap();
+                assert_eq!(
+                    execute(
+                        &compiled,
+                        &source(),
+                        "union",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap(),
+                    expected
+                );
+            }
+        }
+    }
+    assert_iteration_controls("*|text()");
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:template match="r"><out><xsl:for-each select="*|text()"><xsl:copy/></xsl:for-each></out></xsl:template></xsl:stylesheet>"#;
+    let input = Document::from_parsed(
+        parse_document(
+            "urn:mixed",
+            b"<r>A<!--omit--><b n='skip'>nested</b><?skip data?>Z</r>",
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let compiled = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    assert_eq!(
+        execute(
+            &compiled,
+            &input,
+            "copy",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        "<out>A<b></b>Z</out>"
+    );
+    let sorted = sheet.replace("<xsl:copy/>", "<xsl:sort/><xsl:copy/>");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &sorted)]).unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+    for excluded in [
+        "text()|text()",
+        "*|comment()",
+        "*|text()|node()",
+        "*|text()[1]",
+    ] {
+        assert_eq!(
+            program("1.0", excluded, false).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+    let exact = format!("*{}|text()", " ".repeat(4088));
+    assert!(program("1.0", &exact, false).is_ok());
+    assert_eq!(
+        program("1.0", &exact.replace('|', " |"), false)
+            .unwrap_err()
+            .category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn explicit_wildcard_preserves_iteration_limits_and_duplicate_local_diagnostics() {
+    assert_iteration_controls("./*");
+    for path in ["*", "./*"] {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+            <xsl:template match="/"><xsl:variable name="v">outer</xsl:variable>
+            <out><xsl:for-each select="{path}"><xsl:variable name="v">inner</xsl:variable></xsl:for-each></out>
+            </xsl:template></xsl:stylesheet>"#
+        );
+        let error = selected(&[(PRINCIPAL, &xml)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Invalid);
+        assert_eq!(error.code, "FXST0017");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
 }

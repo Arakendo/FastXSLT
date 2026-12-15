@@ -35,6 +35,7 @@ fn selected_constant_parameters_preserve_shared_import_and_include_precedence() 
         &principal,
         vec![lower()],
         &mut InvocationControl::unbounded(),
+        true,
     ) else {
         panic!("same-precedence duplicate must fail")
     };
@@ -46,6 +47,7 @@ fn selected_constant_parameters_preserve_shared_import_and_include_precedence() 
         &principal,
         vec![lower()],
         &mut InvocationControl::unbounded(),
+        true,
     )
     .unwrap();
     drop(dependency);
@@ -81,6 +83,7 @@ fn selected_mixed_composition_preserves_included_import_precedence_and_qualifica
         low_selected,
         make_included(),
         &mut InvocationControl::unbounded(),
+        true,
     )
     .unwrap();
     assert_eq!(
@@ -94,7 +97,7 @@ fn selected_mixed_composition_preserves_included_import_precedence_and_qualifica
         "high"
     );
     assert!(
-        matches!(compile_selected_legacy_mixed_module(&principal, compiler::compile_stylesheet(&low).unwrap(), make_included(), &mut InvocationControl::unbounded()), Err(StrictPreprocessingFailure::Compile(error)) if error.code == "FXST1058")
+        matches!(compile_selected_legacy_mixed_module(&principal, compiler::compile_stylesheet(&low).unwrap(), make_included(), &mut InvocationControl::unbounded(), true), Err(StrictPreprocessingFailure::Compile(error)) if error.code == "FXST1058")
     );
 }
 
@@ -202,6 +205,7 @@ fn selected_positioned_includes_preserve_order_and_reject_incompatible_artifacts
             &principal,
             vec![included],
             &mut InvocationControl::unbounded(),
+            true,
         )
         .unwrap();
         assert_eq!(
@@ -219,7 +223,7 @@ fn selected_positioned_includes_preserve_order_and_reject_incompatible_artifacts
             compile_selected_legacy_include_module(
                 &principal,
                 vec![incompatible],
-                &mut InvocationControl::unbounded()
+                &mut InvocationControl::unbounded(), true
             ), Err(StrictPreprocessingFailure::Compile(error)) if error.code == "FXST1058"
         ));
     }

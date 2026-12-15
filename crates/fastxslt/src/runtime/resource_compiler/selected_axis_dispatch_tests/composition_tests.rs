@@ -1324,8 +1324,15 @@ fn selected_b31_rooted_child_dispatch() {
             .unwrap_err()
             .contains("FXCT0001")
         );
+        let root = style
+            .replace("/r/n", "/")
+            .replace(r#"match="n" mode="visit""#, r#"match="/" mode="visit""#);
+        controls(
+            &selected(&[(PRINCIPAL, &root)]).unwrap(),
+            &source,
+            "1/1:AwrongBwrong;|focus",
+        );
         for excluded in [
-            "/",
             "/r/*",
             "/r/p:n",
             "/r/n[1]",
@@ -2361,6 +2368,40 @@ fn upward_node_dispatch_includes_document_and_restores_focus() {
                     FailureCategory::Unsupported
                 );
             }
+        }
+    }
+}
+
+#[test]
+fn named_mode_root_dispatch_restores_nested_caller_focus() {
+    let source = input("<!--before--><r><a><!--inner--></a><a/></r><!--after-->");
+    let call = r#"<xsl:apply-templates select="/" mode="top"/>"#;
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:mode">
+              <xsl:output method="text"/>
+              <xsl:template match="/"><xsl:apply-templates select="r/a"/></xsl:template>
+              <xsl:template match="a">{call}|<xsl:value-of select="name()"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template>
+              <xsl:template match="/" mode="top"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:apply-templates select="comment()" mode="top"/></xsl:template>
+              <xsl:template match="comment()" mode="top"><xsl:value-of select="."/></xsl:template>
+              <xsl:template match="comment()">wrong</xsl:template>
+            </xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        controls(
+            &program,
+            &source,
+            "1/1:beforeafter|a:1/2;1/1:beforeafter|a:2/2;",
+        );
+        for invalid in [
+            r#"<xsl:apply-templates select="/"/>"#,
+            r#"<xsl:apply-templates select="/" mode="p:top"/>"#,
+            r#"<xsl:apply-templates select="/" mode="top"><xsl:sort/></xsl:apply-templates>"#,
+            r#"<xsl:apply-templates select="/" mode="top"><xsl:with-param name="x" select="1"/></xsl:apply-templates>"#,
+        ] {
+            let error = selected(&[(PRINCIPAL, &sheet.replace(call, invalid))]).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported);
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
         }
     }
 }

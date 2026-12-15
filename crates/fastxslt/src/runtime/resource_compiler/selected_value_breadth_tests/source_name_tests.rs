@@ -427,7 +427,9 @@ fn selected_b24_context_expanded_names() {
         }
         for excluded in [
             "namespace-uri(namespace::*)",
-            "local-name(namespace::*[1])",
+            "local-name(namespace::*[2])",
+            "name(namespace::*[last()])",
+            "namespace-uri(namespace::*[1])",
             "namespace-uri('x')",
         ] {
             assert_eq!(
@@ -1041,6 +1043,55 @@ fn selected_b29_grouped_ancestor_attribute() {
                 program(version, expression).unwrap_err().category,
                 FailureCategory::Unsupported,
                 "{expression}"
+            );
+        }
+    }
+}
+
+#[test]
+fn first_namespace_name_uses_effective_prefix_order() {
+    for version in ["1.0", "2.0", "3.0"] {
+        let xml = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+        <xsl:output method="text"/>
+        <xsl:template match="/">[<xsl:value-of select="name(namespace::*[1])"/>]<xsl:for-each select="r/*">[<xsl:value-of select="name(namespace::*[1])"/>|<xsl:value-of select="local-name(namespace::*[1])"/>]</xsl:for-each></xsl:template>
+        </xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        for (source, expected) in [
+            ("<r><c/><c xmlns:z='urn:z'/></r>", "[][xml|xml][xml|xml]"),
+            (
+                "<r xmlns:p='urn:p'><c/><c xmlns:z='urn:z' xmlns:a='urn:a'/><c xmlns='urn:d'/><c xmlns:p='urn:other'/></r>",
+                "[][p|p][a|a][|][p|p]",
+            ),
+        ] {
+            let doc = super::source_numbers::input(source);
+            super::source_arithmetic::measured_controls(
+                &compiled,
+                &doc,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+            assert!(
+                execute(
+                    &compiled,
+                    &doc,
+                    "cancel",
+                    &mut InvocationControl::unbounded()
+                        .cancelling_on_charge(WorkDomain::XPathNodeVisit, 0)
+                )
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            assert_eq!(
+                execute(
+                    &compiled,
+                    &doc,
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                expected
             );
         }
     }

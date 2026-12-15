@@ -20,7 +20,9 @@ use selection_predicates::{
 mod string_composition;
 use string_composition::root_filtered_concat;
 pub(super) use string_composition::source_literal_string_function;
+mod custom_decimal;
 mod literal_arithmetic;
+pub(super) use custom_decimal::{custom_decimal_picture, paired_symbols};
 pub(super) use literal_arithmetic::additive_chain;
 use literal_arithmetic::{
     attribute_integer_subtraction, child_integer_addition, child_product_integer_difference,
@@ -441,6 +443,12 @@ pub(super) fn language(expression: &str) -> bool {
 }
 
 pub(super) fn attribute_read(expression: &str) -> bool {
+    if expression.len() <= 4096
+        && expression.is_ascii()
+        && expression.strip_prefix("../@").is_some_and(is_ascii_ncname)
+    {
+        return true;
+    }
     if expression.len() <= 4096
         && expression.split_once("::").is_some_and(|(axis, test)| {
             let axis = axis.trim_matches([' ', '\t', '\r', '\n']);
@@ -1972,9 +1980,23 @@ pub(super) fn literal_default_format(expression: &str) -> bool {
                 && (numeric_shape(numeric)
                     || numeric_shape(affixed)
                     || picture.split_once(';').is_some_and(|(positive, negative)| {
-                        decorated_numeric(positive) && decorated_numeric(negative)
+                        decorated_numeric(positive)
+                            && (decorated_numeric(negative)
+                                || negative
+                                    .strip_prefix(passive_negative_prefix)
+                                    .is_some_and(numeric_shape))
                     }))
         })
+}
+
+// Paired pictures may supply their own negative prefix independently of
+// decimal-format's implicit sign. Keep syntax and scaling tokens separate.
+fn passive_negative_prefix(c: char) -> bool {
+    c.is_ascii_punctuation()
+        && !matches!(
+            c,
+            '#' | '.' | ',' | ';' | '%' | '\'' | '"' | '(' | ')' | '+' | '-'
+        )
 }
 
 fn format_numeric_literal(number: &str) -> bool {
@@ -2008,6 +2030,32 @@ fn following_sibling_text_count(expression: &str) -> bool {
             })
 }
 
+fn sibling_equals_current(expression: &str) -> bool {
+    if expression.len() > 4096 || !expression.is_ascii() {
+        return false;
+    }
+    let Some((steps, predicate)) = expression
+        .strip_prefix("//")
+        .and_then(|path| path.strip_suffix(']'))
+        .and_then(|path| path.split_once('['))
+    else {
+        return false;
+    };
+    if !steps
+        .split_once('/')
+        .is_some_and(|(parent, child)| is_ascii_ncname(parent) && is_ascii_ncname(child))
+    {
+        return false;
+    }
+    let Some((left, right)) = predicate.split_once('=') else {
+        return false;
+    };
+    let (("current()", sibling) | (sibling, "current()")) = (left.trim(), right.trim()) else {
+        return false;
+    };
+    sibling.strip_prefix("../").is_some_and(is_ascii_ncname)
+}
+
 pub(super) fn current_context_value(expression: &str) -> bool {
     let following_boolean = expression.len() <= 4096 && {
         let path = expression
@@ -2020,6 +2068,7 @@ pub(super) fn current_context_value(expression: &str) -> bool {
     };
 
     following_boolean
+        || sibling_equals_current(expression)
         || matches!(
             expression,
             "current()"
@@ -2103,6 +2152,10 @@ pub(super) fn source_node_scalar(expression: &str) -> bool {
         || direct_child_node_name(expression)
         || qualified_child_attribute_name(expression)
         || qualified_two_child_name(expression)
+        || matches!(
+            expression,
+            "name(namespace::*[1])" | "local-name(namespace::*[1])"
+        )
         || filtered_namespace_scalar(expression)
         || bounded_path_name(expression)
 }

@@ -586,8 +586,84 @@ fn selected_bare_variable_avt_scopes_and_neighbouring_refusals() {
     }
 }
 
+fn compiler_program(sheet: &str, is_selected: bool) -> StylesheetProgram {
+    if is_selected {
+        selected(&[(PRINCIPAL, sheet)]).unwrap()
+    } else {
+        let document = Document::from_parsed(
+            parse_document(PRINCIPAL, sheet.as_bytes(), super::super::XML_LIMITS).unwrap(),
+        )
+        .unwrap();
+        crate::compile::golden_stylesheet_experiment::compile_stylesheet(&document).unwrap()
+    }
+}
+
 #[test]
-fn variable_backed_attribute_retention_uses_result_text_budget() {
+fn context_attribute_retention_charges_each_owned_copy() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+    use crate::runtime::golden_runtime_experiment::{ResultNode, execute_program};
+
+    for (selected_profile, body) in [
+        (false, r#"<out a="{.}" b="{.}"/>"#),
+        (true, r#"<out a="{.}" b="{.}"/>"#),
+        (
+            false,
+            r#"<out a="{.}"><xsl:attribute name="b"><xsl:value-of select="."/></xsl:attribute></out>"#,
+        ),
+    ] {
+        let sheet = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+        );
+        let program = compiler_program(&sheet, selected_profile);
+        for (xml, expected) in [("<r>é<s>中</s><!--ignored-->😀</r>", "é中😀"), ("<r/>", "")]
+        {
+            let source = Document::from_parsed(
+                parse_document(
+                    "urn:attribute-source",
+                    xml.as_bytes(),
+                    super::super::XML_LIMITS,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+            let run = |control: &mut InvocationControl| {
+                execute_program(&program, &source, "context-retention", control)
+            };
+            let limited = |result_text_bytes| {
+                InvocationControl::new(
+                    CancellationToken::new(),
+                    WorkLimits {
+                        result_text_bytes,
+                        ..WorkLimits::unbounded()
+                    },
+                )
+            };
+            let total = 2 * expected.len();
+            if total > 0 {
+                for cap in [0, expected.len(), total - 1] {
+                    let err = run(&mut limited(cap)).unwrap_err();
+                    assert_eq!(err.code, "FXCT0002");
+                    assert_eq!(err.work_domain, Some(WorkDomain::ResultTextByte));
+                    assert_eq!(err.request_id.as_deref(), Some("context-retention"));
+                }
+                let mut cancelled = InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::ResultTextByte, 0);
+                assert_eq!(run(&mut cancelled).unwrap_err().code, "FXCT0001");
+            }
+            let mut control = limited(total);
+            let tree = run(&mut control).unwrap();
+            let [ResultNode::Element { attributes, .. }] = tree.children.as_slice() else {
+                panic!("expected one element")
+            };
+            assert_eq!(attributes.len(), 2);
+            assert!(attributes.iter().all(|attr| attr.value == expected));
+            assert_eq!(control.consumed(WorkDomain::ResultTextByte), total);
+        }
+    }
+}
+
+#[test]
+fn literal_and_variable_attribute_retention_uses_result_text_budget() {
     use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
     use crate::runtime::golden_runtime_experiment::{
         MultipleMatchPolicy, ResultNode, execute_program_with_parameters,
@@ -601,6 +677,10 @@ fn variable_backed_attribute_retention_uses_result_text_budget() {
     )
     .unwrap();
     for (is_selected, avt, prefix, suffix) in [
+        (false, "é中😀", "", ""),
+        (true, "é中😀", "", ""),
+        (false, "", "", ""),
+        (true, "", "", ""),
         (false, "{$p}", "", ""),
         (true, "{$p}", "", ""),
         (false, "{concat('',$p)}", "", ""),
@@ -615,15 +695,7 @@ fn variable_backed_attribute_retention_uses_result_text_budget() {
             let sheet = format!(
                 r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:param name="p" select="''"/><xsl:template match="/">{local_binding}<out a="{avt}"/></xsl:template></xsl:stylesheet>"#
             );
-            let program = if is_selected {
-                selected(&[(PRINCIPAL, &sheet)]).unwrap()
-            } else {
-                let document = Document::from_parsed(
-                    parse_document(PRINCIPAL, sheet.as_bytes(), super::super::XML_LIMITS).unwrap(),
-                )
-                .unwrap();
-                crate::compile::golden_stylesheet_experiment::compile_stylesheet(&document).unwrap()
-            };
+            let program = compiler_program(&sheet, is_selected);
             let run = |host: &str, control: &mut InvocationControl| {
                 let parameters = BTreeMap::from([(
                     "p".to_owned(),
@@ -667,7 +739,11 @@ fn variable_backed_attribute_retention_uses_result_text_budget() {
                 )
             };
             for host in ["é中😀", "", "β"] {
-                let expected = format!("{prefix}{}{suffix}", shadow_value.unwrap_or(host));
+                let expected = if avt.contains('{') {
+                    format!("{prefix}{}{suffix}", shadow_value.unwrap_or(host))
+                } else {
+                    avt.to_owned()
+                };
                 if !expected.is_empty() {
                     for cap in [0, expected.len() - 1] {
                         let err = run(host, &mut limited(cap)).unwrap_err();
@@ -986,6 +1062,151 @@ fn selected_global_parameter_alias_refuses_graphs_including_leaf_modules() {
             let error = selected(&[(PRINCIPAL, &main), (PART, &dependency)]).unwrap_err();
             assert_eq!(error.category, FailureCategory::Unsupported);
             assert_eq!(error.location.unwrap().resource, owner);
+        }
+    }
+}
+
+#[test]
+fn selected_attribute_sets_link_only_after_the_complete_graph_is_available() {
+    const PART: &str = "https://example.invalid/part.xsl";
+    const LEAF: &str = "https://example.invalid/leaf.xsl";
+    let sheet = |body: &str| {
+        format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">{body}</xsl:stylesheet>"#
+        )
+    };
+    let source = Document::from_parsed(
+        parse_document("urn:source", b"<r/>", super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    let a = r#"<xsl:attribute-set name="s"><xsl:attribute name="a">A</xsl:attribute></xsl:attribute-set>"#;
+    let b = r#"<xsl:attribute-set name="s"><xsl:attribute name="b">B</xsl:attribute></xsl:attribute-set>"#;
+    let use_set =
+        r#"<xsl:template match="/"><out xsl:use-attribute-sets="s">body</out></xsl:template>"#;
+    let check = |modules: &[(&str, &str)]| {
+        let program = selected(modules).unwrap();
+        let result = execute_compiled_stylesheet_for_test(&program, &source, "sets").unwrap();
+        assert!(
+            result.contains(r#"a="A""#) && result.contains(r#"b="B""#),
+            "{result}"
+        );
+    };
+    for kind in ["include", "import"] {
+        let edge = format!(r#"<xsl:{kind} href="part.xsl"/>"#);
+        check(&[
+            (PRINCIPAL, &sheet(&format!("{edge}{a}{use_set}"))),
+            (PART, &sheet(b)),
+        ]);
+        let nested = sheet(&format!(r#"<xsl:{kind} href="leaf.xsl"/>"#));
+        check(&[
+            (PRINCIPAL, &sheet(&format!("{edge}{a}{b}"))),
+            (PART, &nested),
+            (LEAF, &sheet(use_set)),
+        ]);
+        let error = selected(&[(PRINCIPAL, &sheet(&edge)), (PART, &sheet(use_set))]).unwrap_err();
+        assert_eq!(error.code, "XTSE0710");
+        assert_eq!(error.location.unwrap().resource, PART);
+    }
+    let mixed = sheet(&format!(
+        r#"<xsl:import href="leaf.xsl"/><xsl:include href="part.xsl"/>{use_set}"#
+    ));
+    check(&[(PRINCIPAL, &mixed), (PART, &sheet(a)), (LEAF, &sheet(b))]);
+}
+
+#[test]
+fn selected_static_set_references_bound_the_complete_standalone_graph() {
+    use super::super::execute_compiled_stylesheet_controlled_for_test as run;
+    use crate::execution_control_experiment::WorkDomain;
+    let sheet = |body: &str| {
+        format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="xml" omit-xml-declaration="yes"/>{body}<xsl:template match="/"><out xsl:use-attribute-sets="a">body</out></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let a = r#"<xsl:attribute-set name="a" use-attribute-sets=" b "><xsl:attribute name="x">local</xsl:attribute></xsl:attribute-set>"#;
+    let b = r#"<xsl:attribute-set name="b" use-attribute-sets="c"/>"#;
+    let c = r#"<xsl:attribute-set name="c"><xsl:attribute name="x">base</xsl:attribute><xsl:attribute name="y">Y</xsl:attribute></xsl:attribute-set>"#;
+    let extra = r#"<xsl:attribute-set name="b"/>"#;
+    let source = Document::from_parsed(
+        parse_document("urn:source", b"<r/>", super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    let chain = format!("{a}{b}{c}{}", extra.repeat(5));
+    let program = selected(&[(PRINCIPAL, &sheet(&chain))]).unwrap();
+    let mut cancel = InvocationControl::unbounded().cancelling_on_charge(WorkDomain::ResultNode, 1);
+    assert!(
+        run(&program, &source, "cancel", &mut cancel)
+            .unwrap_err()
+            .contains("FXCT0001")
+    );
+    let output = execute_compiled_stylesheet_for_test(&program, &source, "reuse").unwrap();
+    assert!(
+        output.contains(r#"x="local""#) && output.contains(r#"y="Y""#) && !output.contains("base"),
+        "{output}"
+    );
+    for (body, code) in [
+        (a.to_owned(), "XTSE0710"),
+        (
+            format!("{a}{}", b.replace(r#"="c""#, r#"="a""#)),
+            "XTSE0720",
+        ),
+        (format!("{chain}{extra}"), "FXAR0031"),
+        (format!("{a}{b}{b}{c}"), "FXAR0031"),
+        (format!("{a}{c}").replace(" b ", "b c"), "FXAR0031"),
+        (a.replace(" b ", "p:b"), "FXAR0031"),
+        (a.replace(" b ", "{b}"), "FXAR0031"),
+        (a.replace(" b ", " "), "FXAR0031"),
+    ] {
+        let err = selected(&[(PRINCIPAL, &sheet(&body))]).unwrap_err();
+        assert_eq!(err.code, code, "{body}");
+        assert_eq!(err.location.unwrap().resource, PRINCIPAL);
+    }
+    let plain = format!(r#"<xsl:attribute-set name="a"/>{}"#, extra.repeat(8));
+    selected(&[(PRINCIPAL, &sheet(&plain))]).unwrap();
+    let principal = sheet(&format!(r#"<xsl:include href="part.xsl"/>{a}"#)).replace(
+        r#"<xsl:output method="xml" omit-xml-declaration="yes"/>"#,
+        "",
+    );
+    let part = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:attribute-set name="b"/></xsl:stylesheet>"#;
+    let control = principal.replace(" use-attribute-sets=\" b \"", "");
+    selected(&[
+        (PRINCIPAL, &control),
+        ("https://example.invalid/part.xsl", part),
+    ])
+    .unwrap();
+    assert_eq!(
+        selected(&[
+            (PRINCIPAL, &principal),
+            ("https://example.invalid/part.xsl", part)
+        ])
+        .unwrap_err()
+        .code,
+        "FXAR0031"
+    );
+}
+
+#[test]
+fn namespace_alias_remains_guarded_in_module_graphs() {
+    let alias = r#"<xsl:namespace-alias stylesheet-prefix="a" result-prefix="xsl"/>"#;
+    let sheet = |content: &str| {
+        format!(
+            r#"<xsl:stylesheet version="1.0"
+        xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:a="urn:a">
+        {content}</xsl:stylesheet>"#
+        )
+    };
+    for kind in ["include", "import"] {
+        let link = format!("<xsl:{kind} href='dep.xsl'/>");
+        let body = format!("{alias}<xsl:template match='/'><a:item/></xsl:template>");
+        for (main, dep) in [
+            (sheet(&link), sheet(&body)),
+            (sheet(&format!("{link}{body}")), sheet("")),
+        ] {
+            let error = selected(&[
+                (PRINCIPAL, &main),
+                ("https://example.invalid/dep.xsl", &dep),
+            ])
+            .unwrap_err();
+            assert_eq!(error.code, "FXAR0031");
         }
     }
 }

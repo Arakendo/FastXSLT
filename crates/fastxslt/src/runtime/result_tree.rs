@@ -651,6 +651,17 @@ fn materialize_attribute(
     control: &mut InvocationControl,
 ) -> Result<ResultAttribute, ExecutionFailure> {
     charge_result_node(control, context.request_id)?;
+    // Charge the retained copy here. The value helper also evaluates PI targets.
+    let retained = match value {
+        LiteralAttributeValue::Text(text) => Some(text.as_str()),
+        LiteralAttributeValue::ContextStringValue => context.context_value,
+        _ => None,
+    };
+    if let Some(text) = retained {
+        control
+            .charge(WorkDomain::ResultTextByte, text.len())
+            .map_err(|failure| control_failure(failure, context.request_id))?;
+    }
     let value = materialize_attribute_value(value, location, context, control)?;
     Ok(ResultAttribute {
         name: name.clone(),

@@ -618,6 +618,14 @@ pub(crate) fn selected_legacy_output_limitation(settings: &OutputSettings) -> Op
         .encoding
         .as_deref()
         .is_none_or(|value| value.eq_ignore_ascii_case("UTF-8"));
+    if (settings.doctype_public.is_some() || settings.doctype_system.is_some())
+        && (settings.method.as_deref() != Some("html")
+            || !utf8
+            || (settings.doctype_public.is_some() && settings.doctype_system.is_some())
+            || settings.html_version.is_some())
+    {
+        return Some("composed DOCTYPE identifier exceeds the selected HTML output profile");
+    }
     if settings.media_type.is_some() && (settings.method.as_deref() != Some("text") || !utf8) {
         return Some("composed media type exceeds the selected text output profile");
     }

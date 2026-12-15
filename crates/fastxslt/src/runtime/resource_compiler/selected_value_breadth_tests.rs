@@ -14,6 +14,8 @@ mod context_strings;
 mod finite_arithmetic;
 #[path = "selected_value_breadth_tests/nonfinite_number_tests.rs"]
 mod nonfinite_numbers;
+#[path = "selected_value_breadth_tests/numbering_format_tests.rs"]
+mod numbering_formats;
 #[path = "selected_value_breadth_tests/numeric_string_tests.rs"]
 mod numeric_strings;
 #[path = "selected_value_breadth_tests/source_name_tests.rs"]
@@ -1168,4 +1170,192 @@ fn b34_grouped_child_variable_filters_before_suffix() {
             );
         }
     }
+}
+
+#[test]
+fn qualified_value_references_use_expanded_lexical_scope() {
+    let sheet = |body: &str| {
+        format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0" xmlns:p="urn:a" xmlns:q="urn:a" xmlns:b="urn:b">
+    <xsl:output method="text"/>
+    <xsl:variable name="p:x" select="'global'"/>
+    <xsl:variable name="b:x" select="'other'"/>
+    <xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let xml = sheet(
+        r#"<xsl:value-of select="$q:x"/>|<xsl:for-each select="r">
+    <xsl:variable name="q:x">local</xsl:variable><xsl:variable name="x" select="'plain'"/>
+    <xsl:value-of select="$p:x"/>|<xsl:value-of select="$x"/>|<xsl:value-of xmlns:q="urn:b" select="$q:x"/>
+    </xsl:for-each>|<xsl:value-of select="$p:x"/>"#,
+    );
+    let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+    let input = source_numbers::input("<r/>");
+    let expected = "global|local|plain|other|global";
+    source_arithmetic::measured_controls(
+        &compiled,
+        &input,
+        expected,
+        &[WorkDomain::XsltInstruction, WorkDomain::ResultNode],
+    );
+    assert!(
+        execute(
+            &compiled,
+            &input,
+            "cancel",
+            &mut InvocationControl::unbounded()
+                .cancelling_on_charge(WorkDomain::XsltInstruction, 0)
+        )
+        .unwrap_err()
+        .contains("FXCT0001")
+    );
+    assert_eq!(
+        execute(
+            &compiled,
+            &input,
+            "reuse",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        expected
+    );
+    for expr in ["$p:missing", "$unknown:x", "$p:x/foo", "$p:x:y"] {
+        let xml = sheet(&format!(r#"<xsl:value-of select="{expr}"/>"#));
+        let error = selected(&[(PRINCIPAL, &xml)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported, "{expr}");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+    let duplicate =
+        sheet(r#"<xsl:variable name="p:v" select="'a'"/><xsl:variable name="q:v" select="'b'"/>"#);
+    assert_eq!(
+        selected(&[(PRINCIPAL, &duplicate)]).unwrap_err().code,
+        "FXST0017"
+    );
+    for len in [4096, 4097] {
+        let local = "v".repeat(len - 3);
+        let xml = sheet(&format!(
+            r#"<xsl:variable name="p:{local}" select="'a'"/><xsl:value-of select="$q:{local}"/>"#
+        ));
+        assert_eq!(selected(&[(PRINCIPAL, &xml)]).is_ok(), len == 4096);
+    }
+    let forward =
+        sheet(r#"<xsl:value-of select="$q:x"/>"#).replace("version=\"1.0\"", "version=\"2.0\"");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &forward)]).unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn selected_parent_attribute_read_uses_immediate_focus() {
+    let input = Document::from_parsed(parse_document("urn:parent-attribute",
+        br#"<r id="root" xmlns:p="urn:p"><g id="one&amp;two"><n id="self"/><n/></g><g p:id="other"><n/></g><g id="last"><n/></g></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for version in ["1.0", "2.0", "3.0"] {
+        let xml = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="../@id"/>[<xsl:for-each select="//n"><xsl:value-of select="../@id"/>|</xsl:for-each>]</xsl:template></xsl:stylesheet>"#
+        );
+        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        let expected = "[one&two|one&two||last|]";
+        let mut measured = InvocationControl::unbounded();
+        assert_eq!(
+            execute(&compiled, &input, "parent", &mut measured).unwrap(),
+            expected
+        );
+        let visits = measured.consumed(WorkDomain::XPathNodeVisit);
+        assert!(visits > 1);
+        for budget in [visits - 1, visits] {
+            let mut limits = WorkLimits::unbounded();
+            limits.xpath_node_visits = budget;
+            let result = execute(
+                &compiled,
+                &input,
+                "limit",
+                &mut InvocationControl::new(CancellationToken::new(), limits),
+            );
+            if budget == visits {
+                assert_eq!(result.unwrap(), expected);
+            } else {
+                assert!(result.unwrap_err().contains("FXCT0002"));
+            }
+        }
+        let mut cancelled =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 1);
+        assert!(
+            execute(&compiled, &input, "cancel", &mut cancelled)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        assert_eq!(
+            execute(
+                &compiled,
+                &input,
+                "reuse",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+        for expression in ["../../@id", "../@p:id", "../@*", "../@id[1]", "../@&#xe9;"] {
+            assert_eq!(
+                program(version, expression).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn direct_local_alias_preserves_scope_and_controls() {
+    let sheet = |body: &str| {
+        format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="text"/>
+    <xsl:variable name="global" select="'outside'"/>
+    <xsl:template match="r">{body}</xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let input = source_numbers::input("<r id='attr'/>");
+    for (declaration, expected) in [
+        (r#"<xsl:variable name="a" select="'first'"/>"#, "first"),
+        (r#"<xsl:variable name="a" select="@id"/>"#, "attr"),
+        (r#"<xsl:variable name="a">temp</xsl:variable>"#, "temp"),
+    ] {
+        let xml = sheet(&format!(
+            r#"{declaration}<xsl:variable name="b" select=" $a "/><xsl:variable name="c" select="$b"/><xsl:value-of select="$c"/>"#
+        ));
+        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        assert_eq!(
+            execute(
+                &compiler_program(&xml, false),
+                &input,
+                "ordinary",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+        source_arithmetic::measured_controls(
+            &compiled,
+            &input,
+            expected,
+            &[WorkDomain::XPathOperation, WorkDomain::ResultNode],
+        );
+    }
+    for body in [
+        r#"<xsl:variable name="b" select="$global"/>"#,
+        r#"<xsl:variable name="&#xE9;">t</xsl:variable><xsl:variable name="b" select="$&#xE9;"/>"#,
+        r#"<xsl:variable name="a">t</xsl:variable><xsl:variable name="b" select="&#xA0;$a"/>"#,
+        r#"<xsl:variable name="b" select="$b"/>"#,
+        r#"<xsl:variable name="b" select="$a"/><xsl:variable name="a">later</xsl:variable>"#,
+        r#"<xsl:variable name="a">t</xsl:variable><xsl:variable name="b" select="$a/foo"/>"#,
+        r#"<xsl:if test="true()"><xsl:variable name="a">inner</xsl:variable></xsl:if><xsl:variable name="b" select="$a"/>"#,
+    ] {
+        let err = selected(&[(PRINCIPAL, &sheet(body))]).unwrap_err();
+        assert_eq!(err.category, FailureCategory::Unsupported, "{body}");
+        assert_eq!(err.location.unwrap().resource, PRINCIPAL);
+    }
+    let dup =
+        sheet(r#"<xsl:variable name="a">t</xsl:variable><xsl:variable name="a" select="$a"/>"#);
+    assert_eq!(selected(&[(PRINCIPAL, &dup)]).unwrap_err().code, "FXST0017");
 }

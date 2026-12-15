@@ -6,6 +6,75 @@ use super::{
 };
 
 #[test]
+fn xslt10_number_bare_names_are_child_steps_even_for_float_spellings() {
+    let mut resources = ResourceSetBuilder::new(ResourceLimits::new(2, 4096, 8192));
+    resources.admit("urn:sheet", br#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/>
+        <xsl:template match="r"><xsl:number value="NaN" format="(01)"/>|<xsl:number value="inf"/>|<xsl:number value="Infinity"/>|<xsl:number value="'Infinity'"/>|<xsl:number value="NAN"/></xsl:template>
+    </xsl:stylesheet>"#.to_vec()).unwrap();
+    resources
+        .admit(
+            "urn:source",
+            b"<r><NaN>2.5</NaN><NaN>8</NaN><inf>4</inf><Infinity>5</Infinity></r>".to_vec(),
+        )
+        .unwrap();
+    let snapshot = resources.seal();
+    let program = compile_resource(&snapshot, "urn:sheet").unwrap();
+    let mut builder = TransformSetBuilder::new(snapshot, program, 1, policy(4096));
+    builder
+        .add(request("bare", "result", "urn:source"))
+        .unwrap();
+    let results = execute_transform_set(builder.seal()).unwrap();
+    assert_eq!(results.by_request["bare"].serialized, "(03)|4|5|NaN|NaN");
+}
+
+#[test]
+fn xslt10_number_e24_recovers_converted_numbers_before_formatting() {
+    const STYLE: &str = "urn:number:e24";
+    const SOURCE: &str = "urn:number:source";
+    let mut resources = ResourceSetBuilder::new(ResourceLimits::new(2, 4096, 8192));
+    let mut sheet = String::from(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/>
+        <xsl:template match="/">"#,
+    );
+    for value in [
+        "'abc'",
+        "0 div 0",
+        "1 div 0",
+        "-1 div 0",
+        "-1.5",
+        "0",
+        "-0",
+        "0.42",
+        "0.499999",
+        "0.49999999999999994",
+        "0.5",
+        "1.5",
+        "'2.5'",
+        "'1e2'",
+        "'+3'",
+        "'&#xa0;2'",
+        "' 3 '",
+    ] {
+        use std::fmt::Write;
+        write!(sheet, r#"<xsl:number value="{value}" format="(001)"/>|"#).unwrap();
+    }
+    sheet.push_str(r#"<xsl:variable name="flag" select="'abc'"/><xsl:number value="$flag" format="(001)"/></xsl:template></xsl:stylesheet>"#);
+    resources.admit(STYLE, sheet.into_bytes()).unwrap();
+    resources.admit(SOURCE, b"<r/>".to_vec()).unwrap();
+    let snapshot = resources.seal();
+    let program = compile_resource(&snapshot, STYLE).unwrap();
+    let mut builder = TransformSetBuilder::new(snapshot, program, 1, policy(4096));
+    builder.add(request("e24", "result", SOURCE)).unwrap();
+    let results = execute_transform_set(builder.seal()).unwrap();
+    assert_eq!(
+        results.by_request["e24"].serialized,
+        "NaN|NaN|Infinity|-Infinity|-1.5|0|0|0.42|0.499999|0.49999999999999994|(001)|(002)|(003)|NaN|NaN|NaN|(003)|NaN"
+    );
+}
+
+#[test]
 fn xslt10_number_applies_bounded_decimal_format_tokens() {
     const STYLESHEET: &str = "urn:fastxslt:number-format";
     const SOURCE: &str = "urn:fastxslt:number-format-source";
@@ -30,7 +99,7 @@ fn xslt10_number_applies_bounded_decimal_format_tokens() {
 
     assert_eq!(
         results.by_request["number-format"].serialized,
-        "<out>01|(012) |bad|(7) bad</out>"
+        "<out>01|(012) |NaN|(7) NaN</out>"
     );
 }
 
@@ -63,7 +132,7 @@ fn xslt10_number_value_converts_the_first_selected_node() {
 
     assert_eq!(
         results.by_request["number-path-value"].serialized,
-        "<out>(7) |bad||</out>"
+        "<out>(7) |NaN|NaN|</out>"
     );
 }
 
@@ -247,7 +316,7 @@ fn xslt10_number_uses_the_default_separator_with_one_or_no_format_tokens() {
 
     assert_eq!(
         results.by_request["number-single-token-separator"].serialized,
-        "<out>;1.1.1|A.A.A=|*1.1.1*|</out>"
+        "<out>;1.1.1|A.A.A=|*1.1.1*|==</out>"
     );
 }
 

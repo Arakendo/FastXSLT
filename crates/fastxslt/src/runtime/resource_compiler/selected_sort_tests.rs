@@ -1,5 +1,8 @@
 //! Selected numeric sort integration and policy qualification.
 use super::*;
+
+#[path = "selected_sort_tests/localized.rs"]
+mod localized;
 use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
 use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
 
@@ -93,6 +96,8 @@ fn numeric_context_sort_ignores_static_case_order() {
                 "",
                 "case-order='upper-first'",
                 "select='.' case-order='lower-first'",
+                "case-order='upper-first' lang='en'",
+                "select='.' lang='fr' case-order='lower-first'",
             ] {
                 let sort = format!("<xsl:sort data-type='number' order='{order}' {attrs}/>");
                 sort_controls(
@@ -105,7 +110,9 @@ fn numeric_context_sort_ignores_static_case_order() {
         for sort in [
             "<xsl:sort data-type='number' case-order='{$v}'/>",
             "<xsl:sort data-type='number' case-order='other'/>",
-            "<xsl:sort data-type='number' case-order='upper-first' lang='en'/>",
+            "<xsl:sort data-type='number' case-order='upper-first' lang='{$v}'/>",
+            "<xsl:sort data-type='number' case-order='{$v}' lang='en'/>",
+            "<xsl:sort data-type='number' case-order='upper-first' lang='fr'/><xsl:sort/>",
             "<xsl:sort data-type='number' case-order='upper-first' select='@n'/>",
             "<xsl:sort data-type='number' case-order='upper-first'/><xsl:sort/>",
             "<xsl:sort/><xsl:sort data-type='number' case-order='lower-first'/>",
@@ -987,12 +994,9 @@ fn selected_b30_static_case_order_sort() {
                 sort_controls(&compiled, &source, expected);
                 let numeric = style.replace("<xsl:sort ", r#"<xsl:sort data-type="number" "#);
                 let numeric = selected(&[(PRINCIPAL, &numeric)]);
-                if lang.is_empty() {
-                    // Every key converts to NaN, so even descending order is stable.
-                    sort_controls(&numeric.unwrap(), &source, "A;B;C;D;E;F;");
-                } else {
-                    assert_eq!(numeric.unwrap_err().category, FailureCategory::Unsupported);
-                }
+                // Every key converts to NaN. Static language and case hints
+                // leave both directions in input order.
+                sort_controls(&numeric.unwrap(), &source, "A;B;C;D;E;F;");
                 let dynamic =
                     style.replace(&format!("case-order=\"{case}\""), r#"case-order="{$case}""#);
                 assert_eq!(
@@ -1418,7 +1422,7 @@ fn selected_single_child_text_sort_in_dispatch() {
         overlong.as_str(),
         "select='key' data-type='number'",
         "select='q:key' xmlns:q='urn:q' data-type='number'",
-        "select='&#xe9;'",
+        "select='&#x301;'",
         "select='key[1]'",
         "select='key/sub'",
         "select='*'",
@@ -1992,5 +1996,90 @@ fn rooted_children_preserve_selection_bounds() {
                 "{path}"
             );
         }
+    }
+}
+
+#[test]
+fn ancestor_existence_then_attribute_sorts_iteration_and_dispatch() {
+    // The outer matching ancestor has string value "ba", the inner one "a".
+    // Empty-valued attributes count, and a missing key sorts before "ab".
+    let xml = br#"<r><g>b<k flag=""/><g>a<k flag="1"/><n id="A" rank="2"/><n id="B" rank="1"/><n id="C" rank="1"/></g></g><g>ab<k flag="1"/><n id="D"/></g><g>z<k/><n id="E"/></g></r>"#;
+    let source = Document::from_parsed(
+        parse_document("urn:ancestor-sort", xml, super::super::super::XML_LIMITS).unwrap(),
+    )
+    .unwrap();
+    let keys =
+        r#"<xsl:sort select="ancestor::*[k/@flag]" order="ascending"/><xsl:sort select="@rank"/>"#;
+    for version in ["1.0", "2.0", "3.0"] {
+        for action in [
+            format!(
+                r#"<xsl:for-each select="//n">{keys}<xsl:value-of select="@id"/></xsl:for-each>"#
+            ),
+            format!(r#"<xsl:apply-templates select="//n">{keys}</xsl:apply-templates>"#),
+        ] {
+            let style = format!(
+                r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/><xsl:template match="/">{action}</xsl:template><xsl:template match="n"><xsl:value-of select="@id"/></xsl:template></xsl:stylesheet>"#
+            );
+            sort_controls(&selected(&[(PRINCIPAL, &style)]).unwrap(), &source, "EDBCA");
+            for changed in [
+                style.replace("k/@flag", "k/m/@flag"),
+                style.replace("k/@flag", "&#xe9;/@flag"),
+                style.replace("@rank", "@&#xe9;"),
+                style.replace("k/@flag", "k/@p:flag"),
+                style.replace("k/@flag", "k"),
+                style.replace("@rank", "@*"),
+                style.replace("order=", "lang='en' order="),
+                style.replace("order=", "data-type='number' order="),
+                style.replace(keys, &format!("{keys}<xsl:sort/>")),
+                style.replace(r#"<xsl:sort select="@rank"/>"#, ""),
+            ] {
+                let error = selected(&[(PRINCIPAL, &changed)]).unwrap_err();
+                assert_eq!(error.category, FailureCategory::Unsupported);
+                assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+            }
+        }
+    }
+}
+
+#[test]
+fn unqualified_dispatch_sort_matches_unicode_child_names_exactly() {
+    for name in ["日本", "é", "e\u{301}"] {
+        let xml = format!(
+            r#"<r xmlns:p="urn:other"><n id="A"><{name}>z</{name}><{name}>a</{name}></n><n id="B"><p:{name}>z</p:{name}></n><n id="C"><{name}>m</{name}></n><n id="D"><{name}>m</{name}></n></r>"#
+        );
+        let source = Document::from_parsed(
+            parse_document(
+                "urn:sort-unicode",
+                xml.as_bytes(),
+                super::super::super::XML_LIMITS,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        for version in ["1.0", "2.0", "3.0"] {
+            let attrs = format!("select='{name}' data-type='text'");
+            let sheet = single_dispatch_sort(version, &attrs);
+            sort_controls(
+                &selected(&[(PRINCIPAL, &sheet)]).unwrap(),
+                &source,
+                "B:1/4;C:2/4;D:3/4;A:4/4;|1",
+            );
+        }
+    }
+    let key = "é".repeat(2048);
+    let within = single_dispatch_sort("1.0", &format!("select='{key}'"));
+    assert!(selected(&[(PRINCIPAL, &within)]).is_ok());
+    for attrs in [
+        format!("select='{key}a'").as_str(),
+        "select='日本' data-type='number'",
+        "select='日本' lang='en'",
+        "select='日本[1]'",
+        "select='日本/sub'",
+        "select='1日本'",
+    ] {
+        let sheet = single_dispatch_sort("1.0", attrs);
+        let error = selected(&[(PRINCIPAL, &sheet)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported);
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
     }
 }

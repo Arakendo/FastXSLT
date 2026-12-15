@@ -1,5 +1,7 @@
 # OASIS XSLT 1.0 Number-Format Reference Inconsistency
 
+> **2026-12-14 update.** [B37 C01](../../../processor-edition-profile/evidence/b37-c01-empty-list-affixes-2026-12-14.md) supersedes September’s empty-list decision under ADR-0025. The empty-list argument below is superseded. The independent separator conflict and existing uncredited disposition remain.
+
 Date: 2026-09-28  
 Status: Verified corpus disposition  
 Corpus: OASIS XSLT/XPath Conformance Test Suite CD04, locally acquired and not redistributed  

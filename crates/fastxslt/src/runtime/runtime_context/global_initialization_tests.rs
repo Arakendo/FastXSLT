@@ -119,6 +119,41 @@ fn failed_initializer_keeps_completed_values_and_prior_messages_without_partial_
 }
 
 #[test]
+fn parentless_payload_is_copied_only_after_admission() {
+    let payload = "x".repeat(1024 * 1024);
+    let copies = std::cell::Cell::new(0);
+    let make = || {
+        copies.set(copies.get() + 1);
+        TemporaryNodeKind::Text(payload.clone())
+    };
+    let limited = |xdm_nodes| {
+        InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                xdm_nodes,
+                ..WorkLimits::unbounded()
+            },
+        )
+    };
+    for (mut control, code) in [
+        (limited(0), "FXCT0002"),
+        (
+            limited(1).cancelling_on_charge(WorkDomain::XdmNode, 0),
+            "FXCT0001",
+        ),
+    ] {
+        let err = materialize_parentless_with(make, "guard", &mut control).unwrap_err();
+        assert_eq!(err.code, code);
+        assert_eq!(copies.get(), 0);
+    }
+    let mut exact = limited(1);
+    let tree = materialize_parentless_with(make, "exact", &mut exact).unwrap();
+    assert_eq!(copies.get(), 1);
+    assert_eq!(exact.consumed(WorkDomain::XdmNode), 1);
+    assert!(matches!(&tree.nodes[0].kind, TemporaryNodeKind::Text(value) if value == &payload));
+}
+
+#[test]
 fn initializer_handoff_preserves_exact_retention_limit_and_cancellation() {
     let globals = RuntimeGlobals::default();
     let initializer = binding(GlobalBindingDefault::TemporaryText("payload".into()));

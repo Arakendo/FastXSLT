@@ -651,3 +651,141 @@ fn selected_b24_processing_instruction_copy() {
         }
     }
 }
+
+#[test]
+fn selected_copy_qualified_children_and_unions_use_expanded_names() {
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:copy-names",
+            br#"<r><z:a xmlns:z="urn:a">A</z:a><a>B</a><a xmlns="urn:other">wrong</a>
+            <b><a>nested</a><z:a xmlns:z="urn:a">C</z:a><z:a xmlns:z="urn:other">wrong</z:a>
+            <b><z:a xmlns:z="urn:a">deep</z:a></b></b></r>"#,
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let compile = |version: &str, select: &str| {
+        let style = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:a" xmlns:q="urn:a" exclude-result-prefixes="p q">
+        <xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:template match="r"><out><xsl:copy-of select="{select}"/></out></xsl:template>
+        </xsl:stylesheet>"#
+        );
+        selected(&[(PRINCIPAL, &style)])
+    };
+    for version in ["1.0", "2.0", "3.0"] {
+        for (select, expected) in [
+            (
+                "a | p:a",
+                r#"<out><z:a xmlns:z="urn:a">A</z:a><a>B</a></out>"#,
+            ),
+            ("p:a|q:a", r#"<out><z:a xmlns:z="urn:a">A</z:a></out>"#),
+            ("b/p:a", r#"<out><z:a xmlns:z="urn:a">C</z:a></out>"#),
+        ] {
+            let compiled = compile(version, select).unwrap();
+            let run = |control: &mut InvocationControl| {
+                execute(&compiled, &source, "copy-union", control)
+            };
+            let mut measured = InvocationControl::unbounded();
+            assert_eq!(run(&mut measured).unwrap(), expected);
+            let used = measured.consumed(WorkDomain::ResultNode);
+            let mut limits = WorkLimits::unbounded();
+            limits.result_nodes = used - 1;
+            assert!(
+                run(&mut InvocationControl::new(
+                    CancellationToken::new(),
+                    limits
+                ))
+                .unwrap_err()
+                .contains("FXCT0002")
+            );
+            assert!(
+                run(&mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 1))
+                .unwrap_err()
+                .contains("FXCT0001")
+            );
+            let mut exact = WorkLimits::unbounded();
+            exact.result_nodes = used;
+            assert_eq!(
+                run(&mut InvocationControl::new(CancellationToken::new(), exact)).unwrap(),
+                expected
+            );
+        }
+        for select in [
+            "b/x:a",
+            "b/p:a[1]",
+            "/b/p:a",
+            "b/b/p:a",
+            "p:b/a",
+            "b/@p:a",
+            "b/p:a|a",
+            "a|x:a",
+            "p:a|@a",
+            "p:a|*",
+            "p:a|q:a|a",
+            "p:a|a/b",
+            "p:a|a[1]",
+            "p:a|document('x')",
+        ] {
+            let error = compile(version, select).unwrap_err();
+            assert_eq!(error.code, "FXAR0031", "{select}");
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}
+
+#[test]
+fn selected_copy_relative_descendant_stays_within_each_focus() {
+    let input=Document::from_parsed(parse_document("urn:relative-copy",
+        b"<r><b>outside</b><group><b>1</b><a><b>  <n/>  </b></a></group><group/><group><b>3</b></group></r>",
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for (strip, expected) in [
+        (false, "<out><b>1</b><b>  <n></n>  </b><b>3</b></out>"),
+        (true, "<out><b>1</b><b><n></n></b><b>3</b></out>"),
+    ] {
+        let compiled = program("1.0", ".//b", strip).unwrap();
+        assert_eq!(
+            execute(
+                &compiled,
+                &input,
+                "relative",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:template match="/"><out><xsl:copy-of select=".//b"/></out></xsl:template></xsl:stylesheet>"#;
+    let root = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    assert_eq!(
+        execute(&root, &input, "root", &mut InvocationControl::unbounded()).unwrap(),
+        "<out><b>outside</b><b>1</b><b>  <n></n>  </b><b>3</b></out>"
+    );
+    assert_copy_controls(".//b");
+    for path in [
+        ".//*",
+        ".//@id",
+        ".//b[1]",
+        ".//b/c",
+        ".//p:b",
+        ".//é",
+        "&#xA0;.//b",
+    ] {
+        assert_eq!(
+            program("1.0", path, false).unwrap_err().code,
+            "FXAR0031",
+            "{path}"
+        );
+    }
+    assert_eq!(program("2.0", ".//b", false).unwrap_err().code, "FXAR0031");
+    assert_eq!(
+        program("1.0", &format!(".//{}", "x".repeat(4094)), false)
+            .unwrap_err()
+            .code,
+        "FXAR0031"
+    );
+}

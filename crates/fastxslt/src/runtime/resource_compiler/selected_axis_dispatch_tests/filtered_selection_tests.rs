@@ -313,6 +313,36 @@ fn descendant_text_dispatch_distinguishes_parent_and_document() {
 }
 
 #[test]
+fn two_child_descendant_text_dispatch_keeps_source_order() {
+    let xml = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:apply-templates select="r/a//text()"/>|<xsl:value-of select="position()"/></xsl:template>
+        <xsl:template match="text()"><xsl:value-of select="."/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template>
+        </xsl:stylesheet>"#;
+    let program = selected(&[(PRINCIPAL, xml)]).unwrap();
+    controls(
+        &program,
+        &input("<r xmlns:p='urn:p'>skip<a>A<x>B</x><!--skip-->C</a><p:a>wrong</p:a><a>D</a></r>"),
+        "A:1/4;B:2/4;C:3/4;D:4/4;|1",
+    );
+    controls(&program, &input("<r><a/><x><a>wrong</a></x></r>"), "|1");
+    for excluded in [
+        "r/a//text()[1]",
+        "r/a/b//text()",
+        "r/*//text()",
+        r#"r/a//text()" mode="m"#,
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml.replace("r/a//text()", excluded))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
 fn explicit_child_pi_dispatch_counts_only_pi_siblings() {
     let source = input("<?first a?><!--gap--><r><?nested b?></r><?second c?>");
     let compile = |path: &str| {
@@ -595,5 +625,89 @@ fn filtered_child_union_uses_unfiltered_step_positions() {
             compile(&invalid).unwrap_err().category,
             FailureCategory::Unsupported
         );
+    }
+}
+
+#[test]
+fn first_named_child_dispatch_filters_per_parent_before_combining_focus() {
+    let many = input(
+        "<r xmlns:p='urn:p'><g><p:a>skip</p:a><b/><a>A</a><a>B</a></g><g/><p:g><a>skip</a></p:g><g>text<a>C</a><a>D</a></g></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p"><xsl:output method="text"/><xsl:template match="r"><xsl:apply-templates select="g/a[1]"/>|<xsl:value-of select="name()"/></xsl:template><xsl:template match="a"><xsl:value-of select="."/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        controls(&program, &many, "A:1/2;C:2/2;|r");
+        controls(&program, &input("<r><g><b/></g></r>"), "|r");
+        let name = "a".repeat(4096 - "g/[1]".len());
+        let within = sheet.replace("g/a[1]", &format!("g/{name}[1]"));
+        assert!(selected(&[(PRINCIPAL, &within)]).is_ok());
+        let overlong = format!("g/{name}a[1]");
+        for path in [
+            overlong.as_str(),
+            "g/p:a[1]",
+            "p:g/a[1]",
+            "g/&#xe9;[1]",
+            "g/*[1]",
+            "g/a[2]",
+            "g/a[last()]",
+            "g/a[1][1]",
+            "g/a/b[1]",
+            "g//a[1]",
+        ] {
+            let error = selected(&[(PRINCIPAL, &sheet.replace("g/a[1]", path))]).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported, "{path}");
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
+        for replacement in [
+            r#"<xsl:apply-templates select="g/a[1]" mode="m"/>"#,
+            r#"<xsl:apply-templates select="g/a[1]"><xsl:sort/></xsl:apply-templates>"#,
+        ] {
+            let changed = sheet.replace(r#"<xsl:apply-templates select="g/a[1]"/>"#, replacement);
+            assert_eq!(
+                selected(&[(PRINCIPAL, &changed)]).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn rooted_grandchild_count_dispatch_uses_only_element_steps() {
+    let source = input(
+        "<r xmlns:p='urn:p'><seed/><a><b><c/><d/></b></a><e><f>text<!--c--><?pi x?></f></e><g><p:h><p:i/></p:h></g></r>",
+    );
+    for version in ["1.0", "2.0", "3.0"] {
+        let compile = |path: &str, attrs: &str, body: &str| {
+            let sheet = format!(
+                r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+                <xsl:output method="text"/>
+                <xsl:template match="/"><xsl:for-each select="r/seed"><xsl:apply-templates select="{path}" {attrs}>{body}</xsl:apply-templates>|<xsl:value-of select="name()"/></xsl:for-each></xsl:template>
+                <xsl:template match="*"><xsl:value-of select="name(.)"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template>
+                </xsl:stylesheet>"#
+            );
+            selected(&[(PRINCIPAL, &sheet)])
+        };
+        let path = "//*[count(./*/*) &gt; 0]";
+        for selection in [path, "//*[count(./*/*)>0]"] {
+            let program = compile(selection, "", "").unwrap();
+            controls(&program, &source, "r:1/3;a:2/3;g:3/3;|seed");
+            controls(&program, &input("<r><seed>text</seed></r>"), "|seed");
+        }
+        for (selection, attrs, body) in [
+            ("//*[count(./*)>0]", "", ""),
+            ("//*[count(./*/*/*)>0]", "", ""),
+            ("//*[count(./a/*)>0]", "", ""),
+            ("//*[count(./*/*)>=0]", "", ""),
+            ("//*[count(./*/*)>1]", "", ""),
+            ("//*[count(./*/*)>0][1]", "", ""),
+            (path, "mode='m'", ""),
+            (path, "", "<xsl:sort/>"),
+        ] {
+            let failure = compile(selection, attrs, body).unwrap_err();
+            assert_eq!(failure.category, FailureCategory::Unsupported);
+            assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+        }
     }
 }

@@ -54,8 +54,11 @@ fn selected_b32_empty_copy() {
         );
         controls(&compiled, &source, expected);
         for excluded in [
-            r#"<xsl:copy use-attribute-sets="a"/>"#,
-            r#"<xsl:copy><xsl:attribute name="a">x</xsl:attribute></xsl:copy>"#,
+            r#"<xsl:copy use-attribute-sets="p:a"/>"#,
+            r#"<xsl:copy><xsl:attribute name="a"/><xsl:attribute name="b"/></xsl:copy>"#,
+            r#"<xsl:copy><xsl:attribute name="{@a}">x</xsl:attribute></xsl:copy>"#,
+            r#"<xsl:copy><xsl:attribute name="a"><xsl:value-of select="."/></xsl:attribute></xsl:copy>"#,
+            r#"<xsl:copy><xsl:attribute name="a" namespace="urn:a"/></xsl:copy>"#,
             r#"<xsl:copy copy-namespaces="no"/>"#,
         ] {
             assert_eq!(
@@ -117,6 +120,14 @@ fn copied_source_attribute_charges_utf8_before_retention() {
             "<out a=\"é水\"></out>",
         ),
         (r#"<xsl:copy-of select="r"/>"#, "<r a=\"é水\"></r>"),
+        (
+            r#"<xsl:for-each select="r"><xsl:copy><xsl:attribute name="a">é水</xsl:attribute></xsl:copy></xsl:for-each>"#,
+            "<r a=\"é水\"></r>",
+        ),
+        (
+            r#"<out><xsl:copy><xsl:attribute name="a">é水</xsl:attribute></xsl:copy></out>"#,
+            "<out a=\"é水\"></out>",
+        ),
     ] {
         let style = format!(
             r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
@@ -150,6 +161,122 @@ fn copied_source_attribute_charges_utf8_before_retention() {
             )
             .unwrap(),
             expected
+        );
+    }
+}
+
+#[test]
+fn shallow_copy_static_attribute_respects_source_kind() {
+    let source = input("<r a='source'><n a='old'><deep/></n>text<!--c--><?pi body?></r>");
+    let copy = r#"<xsl:copy><xsl:attribute name="a">new</xsl:attribute></xsl:copy>"#;
+    for version in ["1.0", "2.0", "3.0"] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+            <xsl:output omit-xml-declaration="yes"/>
+            <xsl:template match="/"><out>
+            <xsl:for-each select="r/@a">{copy}</xsl:for-each>
+            <xsl:for-each select="r"><xsl:for-each select="node()">{copy}</xsl:for-each></xsl:for-each>
+            </out></xsl:template></xsl:stylesheet>"#
+        );
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        controls(
+            &program,
+            &source,
+            r#"<out a="source"><n a="new"></n>text<!--c--><?pi body?></out>"#,
+        );
+    }
+}
+
+fn copy_sets_sheet(names: &str, body: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output omit-xml-declaration="yes"/>
+    <xsl:attribute-set name="base"><xsl:attribute name="k">é</xsl:attribute></xsl:attribute-set>
+    <xsl:attribute-set name="derived" use-attribute-sets="base"/>
+    <xsl:attribute-set name="other"><xsl:attribute name="k">水</xsl:attribute></xsl:attribute-set>
+    <xsl:template match="/"><out><xsl:copy use-attribute-sets="{names}">{body}</xsl:copy>
+    <xsl:for-each select="r"><xsl:copy use-attribute-sets="{names}">{body}</xsl:copy></xsl:for-each>
+    </out></xsl:template></xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn selected_copy_sets_link_before_explicit_attributes_and_charge_only_retained_values() {
+    let source = input("<r k='source'/>");
+    for (names, body, value) in [
+        ("derived", "", "é"),
+        ("base&#x9;derived other", "", "水"),
+        ("other derived", "", "é"),
+        (
+            "other derived",
+            "<xsl:attribute name='k'>x</xsl:attribute>",
+            "x",
+        ),
+    ] {
+        let sheet = copy_sets_sheet(names, body);
+        let program = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        let ordinary = compiler_program(&sheet, false);
+        let expected = format!(r#"<out k="{value}"><r k="{value}"></r></out>"#);
+        assert_eq!(
+            execute(
+                &ordinary,
+                &source,
+                "ordinary",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+        let total = 2 * value.len();
+        for result_text_bytes in [0, total - 1, total] {
+            let mut control = InvocationControl::new(
+                CancellationToken::new(),
+                WorkLimits {
+                    result_text_bytes,
+                    ..WorkLimits::unbounded()
+                },
+            );
+            let result = execute(&program, &source, "retention", &mut control);
+            if result_text_bytes == total {
+                assert_eq!(result.unwrap(), expected);
+                assert_eq!(control.consumed(WorkDomain::ResultTextByte), total);
+            } else {
+                assert!(result.unwrap_err().contains("FXCT0002"));
+            }
+        }
+        let mut cancelled =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::ResultTextByte, 0);
+        assert!(
+            execute(&program, &source, "cancel", &mut cancelled)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        controls(&program, &source, &expected);
+    }
+}
+
+#[test]
+fn selected_copy_sets_distinguish_missing_from_unsupported() {
+    let error = selected(&[(PRINCIPAL, &copy_sets_sheet("missing", ""))]).unwrap_err();
+    assert_eq!(error.code, "XTSE0710");
+    assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    for (names, body) in [
+        ("", ""),
+        ("base other base other", ""),
+        ("p:base", ""),
+        ("{@a}", ""),
+        ("base", "text"),
+        ("base", "<xsl:attribute name='a'/><xsl:attribute name='b'/>"),
+        (
+            "base",
+            "<xsl:attribute name='a'><xsl:value-of select='.'/></xsl:attribute>",
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &copy_sets_sheet(names, body))])
+                .unwrap_err()
+                .code,
+            "FXAR0031"
         );
     }
 }

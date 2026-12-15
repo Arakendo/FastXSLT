@@ -1433,18 +1433,30 @@ fn processor_policy_computed_body_preserves_nested_fallback_and_path_mode() {
 }
 
 #[test]
+fn processor_policy_exact_sibling_position_matches_second_item() {
+    let sheet = document("urn:position", br#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="2.0"><xsl:template match="item[position()=2]"><xsl:text>x</xsl:text></xsl:template></xsl:stylesheet>"#);
+    let source = document(
+        "urn:items",
+        b"<root><item>A</item><item>B</item><item>C</item></root>",
+    );
+    let program = compile(&sheet, Edition::Legacy, &mut InvocationControl::unbounded()).unwrap();
+    let result = execute_compiled_stylesheet_for_test(&program, &source, "position").unwrap();
+    assert!(result.ends_with("AxC"), "{result}");
+}
+
+#[test]
 fn processor_policy_matched_integration_refuses_unpropagated_routes() {
     for declarations in [
         r#"<xsl:template name="n"><xsl:param name="p" select="system-property('xsl:version')"/><xsl:text>x</xsl:text></xsl:template>"#,
         r#"<xsl:template match="item"><xsl:param name="p" select="system-property('xsl:version')"/></xsl:template>"#,
-        r#"<xsl:template match="item[position()=2]"><xsl:text>x</xsl:text></xsl:template>"#,
+        r#"<xsl:template match="item[position()&lt;last()]"><xsl:text>x</xsl:text></xsl:template>"#,
         r#"<xsl:template match="item"><xsl:value-of select="system-property('xsl:vendor')"/></xsl:template>"#,
         r#"<xsl:template match="item"><result value="{text()}"/></xsl:template>"#,
         r#"<xsl:template match="item"><result xsl:version="1e0"/></xsl:template>"#,
         r#"<xsl:template match="document-node()"/>"#,
         r#"<xsl:template match="item"><xsl:element name="{name()}"/></xsl:template>"#,
         r#"<xsl:template match="item"><xsl:element name="result" namespace="{@namespace}"/></xsl:template>"#,
-        r#"<xsl:template match="item"><xsl:element name="result"><xsl:attribute name="a">v</xsl:attribute></xsl:element></xsl:template>"#,
+        r#"<xsl:template match="item"><xsl:element name="result"><xsl:attribute name="a"><xsl:value-of select="@x"/></xsl:attribute></xsl:element></xsl:template>"#,
         r#"<xsl:template match="item"><xsl:element name="result"><xsl:value-of select="system-property('xsl:vendor')"/></xsl:element></xsl:template>"#,
         r#"<xsl:include href="urn:dependency"/>"#,
         r#"<xsl:variable name="g" select="1.5"/>"#,

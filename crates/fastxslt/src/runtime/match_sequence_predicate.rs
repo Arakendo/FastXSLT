@@ -34,7 +34,9 @@ pub(super) fn evaluate(
         } => {
             *divisor != 0
                 && attribute_value
-                    .and_then(crate::xpath::constant_boolean_experiment::parse_xpath_number_literal)
+                    .and_then(
+                        crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string,
+                    )
                     .is_some_and(|number| {
                         compare(number % f64::from(*divisor), f64::from(*value), *relation)
                     })
@@ -42,7 +44,7 @@ pub(super) fn evaluate(
         MatchSequencePredicate::AttributeNumber {
             relation, value, ..
         } => attribute_value
-            .and_then(crate::xpath::constant_boolean_experiment::parse_xpath_number_literal)
+            .and_then(crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string)
             .is_some_and(|number| compare(number, f64::from(*value), *relation)),
         MatchSequencePredicate::Last => position == size,
     }

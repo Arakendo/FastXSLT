@@ -239,3 +239,245 @@ fn chained_child_match_predicates_recompute_focus_after_each_filter() {
     let results = execute_transform_set(transforms.seal()).expect("execute");
     assert_eq!(results.by_request["chained-match"].serialized, "23|234|2");
 }
+
+#[test]
+fn named_sibling_positions_ignore_processing_instruction_targets() {
+    let source = b"<r><?a first?><a>A</a><a>B</a><?a last?></r>";
+    let stylesheet =
+        br#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:apply-templates select="r/node()"/></xsl:template>
+        <xsl:template match="a[position()=1]">first:<xsl:value-of select="."/>;</xsl:template>
+        <xsl:template match="a[position()=last()]">last:<xsl:value-of select="."/>;</xsl:template>
+    </xsl:stylesheet>"#;
+    check_element_positions(source, stylesheet, "first:A;last:B;");
+}
+
+#[test]
+fn element_patterns_require_element_candidates_and_siblings() {
+    let source = b"<r a='att'><?a first?><a k='yes'>A</a><a k='yes'>B</a><?a last?></r>";
+    for (pattern, expected) in [
+        ("a", "hit:A;hit:B;"),
+        ("a[(position() mod 2)=1][1]", "hit:A;B"),
+        ("a[position()=1][@k='yes']", "hit:A;B"),
+        ("r//a[position()!=1]", "Ahit:B;"),
+        ("r//a[position()=last()]", "Ahit:B;"),
+        ("r/a", "hit:A;hit:B;"),
+    ] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+            <xsl:output method="text"/>
+            <xsl:template match="/"><xsl:apply-templates select="r/@a"/><xsl:apply-templates select="r/node()"/></xsl:template>
+            <xsl:template match="@*"/>
+            <xsl:template match="{pattern}">hit:<xsl:value-of select="."/>;</xsl:template>
+        </xsl:stylesheet>"#
+        );
+        check_element_positions(source, sheet.as_bytes(), expected);
+        if pattern == "r//a[position()=last()]" {
+            let nested = sheet.replace("r/node()", "r//a");
+            check_element_positions(
+                b"<r><g><a>A</a><a>B</a></g><g><a>C</a></g></r>",
+                nested.as_bytes(),
+                "Ahit:B;hit:C;",
+            );
+        }
+    }
+}
+
+fn check_element_positions(source: &[u8], stylesheet: &[u8], expected: &str) {
+    let mut resources = ResourceSetBuilder::new(ResourceLimits::new(2, 8192, 16384));
+    resources.admit("urn:source", source.to_vec()).unwrap();
+    resources.admit("urn:sheet", stylesheet.to_vec()).unwrap();
+    let snapshot = resources.seal();
+    let program = compile_resource(&snapshot, "urn:sheet").unwrap();
+    let mut builder = TransformSetBuilder::new(snapshot, program, 1, policy(4096));
+    builder
+        .add(request("sibling-kind", "result", "urn:source"))
+        .unwrap();
+    let results = execute_transform_set(builder.seal()).unwrap();
+    assert_eq!(results.by_request["sibling-kind"].serialized, expected);
+}
+
+#[test]
+fn positive_number_in_conjunction_is_boolean_on_source_and_temporary_trees() {
+    let stylesheet = br#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:variable name="t"><r><a k="x" label="D"/><a>E</a><a k="x" label="F"/></r></xsl:variable>
+        <xsl:template match="/"><xsl:apply-templates select="r/a"/>/<xsl:apply-templates select="$t/r/a"/></xsl:template>
+        <xsl:template match="a[2 and @k='x']"><xsl:value-of select="@label"/></xsl:template>
+        <xsl:template match="a"/>
+    </xsl:stylesheet>"#;
+    check_element_positions(
+        br#"<r><a k="x" label="A"/><a>B</a><a k="x" label="C"/></r>"#,
+        stylesheet,
+        "AC/DF",
+    );
+}
+
+#[test]
+fn source_pattern_literal_equality_charges_borrowed_attribute_values() {
+    check_literal_reads(
+        br#"<a xmlns:p="urn:p" p:k="y" ignored="unread" k="y" b=""/>"#,
+        &[
+            ("a[@k='y'][@b='']", 2),
+            ("a[@k='y' and @k='y']", 1),
+            ("a[@k='y']", 1),
+            ("*[@k='y']", 1),
+            ("a[2 and @k='y']", 1),
+            ("a[1][@k='y']", 1),
+            ("a[@k='y'][1]", 2),
+        ],
+    );
+}
+
+#[test]
+fn source_node_string_predicates_charge_descendants_after_name_match() {
+    check_literal_reads(
+        b"<r><a>A<n>B</n><!--ignored--><?p ignored?></a><b/></r>",
+        &[
+            ("a[.='AB']", 6),
+            ("a[.!='B']", 6),
+            ("a[.='C' or .='AB']", 6),
+            ("a[contains(.,'AB')]", 6),
+        ],
+    );
+}
+
+fn check_literal_reads(xml: &[u8], cases: &[(&str, usize)]) {
+    use super::{
+        CancellationToken, Document, InvocationControl, WorkDomain, WorkLimits, parse_document,
+    };
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:source",
+            xml,
+            crate::runtime::golden_runtime_experiment::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for &(pattern, reads) in cases {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="{pattern}">hit</xsl:template></xsl:stylesheet>"#
+        );
+        let mut resources = ResourceSetBuilder::new(ResourceLimits::new(1, 8192, 8192));
+        resources.admit("urn:sheet", sheet.into_bytes()).unwrap();
+        let program = compile_resource(&resources.seal(), "urn:sheet").unwrap();
+        let run = |budget| {
+            let mut limits = WorkLimits::unbounded();
+            limits.xdm_string_value_nodes = budget;
+            let mut control = InvocationControl::new(CancellationToken::new(), limits);
+            let result = execute(&program, &source, "literal", &mut control);
+            (result, control.consumed(WorkDomain::XdmStringValueNode))
+        };
+        let (result, used) = run(reads);
+        assert_eq!(result.unwrap(), "hit", "{pattern}");
+        assert_eq!(used, reads, "{pattern}");
+        assert!(
+            run(reads - 1).0.unwrap_err().contains("FXCT0002"),
+            "{pattern}"
+        );
+        let mut cancelled = InvocationControl::unbounded()
+            .cancelling_on_charge(WorkDomain::XdmStringValueNode, reads - 1);
+        assert!(
+            execute(&program, &source, "cancel", &mut cancelled)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        assert_eq!(run(reads).0.unwrap(), "hit", "{pattern}");
+    }
+}
+
+#[test]
+fn wildcard_numeric_attribute_uses_xml_spaces_on_source_and_temporary_trees() {
+    let stylesheet=br#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:variable name="t"><r><a k="&#160;4" label="N"/><a k="004.0" label="T"/><a k="4e0" label="E"/></r></xsl:variable>
+        <xsl:template match="/"><xsl:apply-templates select="r/a"/>/<xsl:apply-templates select="$t/r/a"/></xsl:template>
+        <xsl:template match="*[@k=4]"><xsl:value-of select="@label"/></xsl:template>
+    </xsl:stylesheet>"#;
+    check_element_positions(br#"<r xmlns:p="urn:p"><a p:k="4" label="P"/><a k="4&#160;" label="N"/><a k="&#9;4 " label="S"/><a k="+4" label="X"/></r>"#,stylesheet,"S/T");
+}
+
+#[test]
+fn wildcard_numeric_attribute_charges_matched_name_only() {
+    check_literal_reads(
+        br#"<a xmlns:p="urn:p" p:k="4" other="4" k="04"/>"#,
+        &[("*[@k=4]", 1)],
+    );
+}
+
+#[test]
+fn sequential_match_numeric_attribute_charges_and_xml_whitespace() {
+    check_literal_reads(
+        br#"<a k="4"/>"#,
+        &[("a[1][@k=4]", 1), ("a[(@k mod 3)=1][last()]", 1)],
+    );
+}
+
+#[test]
+fn sequential_match_numeric_attribute_converts_xml_spaces_only() {
+    for pattern in ["a[@k=4][last()]", "a[(@k mod 3)=1][last()]"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="{pattern}"><xsl:value-of select="@label"/></xsl:template></xsl:stylesheet>"#
+        );
+        check_element_positions(
+            br#"<r><a k=" 4 " label="Y"/><a k="&#160;4" label="N"/></r>"#,
+            sheet.as_bytes(),
+            "Y",
+        );
+    }
+}
+
+#[test]
+fn relative_named_descendant_patterns_vary_depth_and_retry_ancestors() {
+    use super::{
+        CancellationToken, Document, InvocationControl, WorkDomain, WorkLimits, parse_document,
+    };
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let xml = br#"<r xmlns:p="urn:p"><a><b><c/><x><x><c/></x></x><x><b><c/></b></x></b><x><x><b><c/><x><x><c/></x></x></b></x></x><p:b><c/></p:b><b><p:c/><?c data?></b></a><p:a><b><c/></b></p:a></r>"#;
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:source",
+            xml,
+            crate::runtime::golden_runtime_experiment::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for (pattern, expected) in [
+        ("a/b//c", "YYYNNNN"),
+        ("a//b/c", "YNYYNNN"),
+        ("a//b//c", "YYYYYNN"),
+        ("a/child::b//child::c", "YYYNNNN"),
+    ] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+          <xsl:output method="text"/>
+          <xsl:template match="c">N</xsl:template>
+          <xsl:template match="{pattern}">Y</xsl:template></xsl:stylesheet>"#
+        );
+        let mut resources = ResourceSetBuilder::new(ResourceLimits::new(1, 8192, 8192));
+        resources.admit("urn:sheet", sheet.into_bytes()).unwrap();
+        let program = compile_resource(&resources.seal(), "urn:sheet").unwrap();
+        let run = |budget| {
+            let mut limits = WorkLimits::unbounded();
+            limits.xpath_node_visits = budget;
+            let mut control = InvocationControl::new(CancellationToken::new(), limits);
+            let result = execute(&program, &source, "depth", &mut control);
+            (result, control.consumed(WorkDomain::XPathNodeVisit))
+        };
+        let (result, used) = run(usize::MAX);
+        assert_eq!(result.unwrap(), expected, "{pattern}");
+        assert!(run(used - 1).0.unwrap_err().contains("FXCT0002"));
+        let mut cancelled = InvocationControl::unbounded()
+            .cancelling_on_charge(WorkDomain::XPathNodeVisit, used - 1);
+        assert!(
+            execute(&program, &source, "cancel", &mut cancelled)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        assert_eq!(run(used).0.unwrap(), expected);
+    }
+}

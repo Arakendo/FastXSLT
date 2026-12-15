@@ -74,6 +74,7 @@ pub(super) fn measured_controls(
         for limit in [used - 1, used] {
             let mut limits = WorkLimits::unbounded();
             match domain {
+                WorkDomain::XsltInstruction => limits.xslt_instructions = limit,
                 WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
                 WorkDomain::XPathOperation => limits.xpath_operations = limit,
                 WorkDomain::ResultNode => limits.result_nodes = limit,
