@@ -611,6 +611,10 @@ fn compile_serialization_version<'a>(
     Ok(version)
 }
 
+pub(super) fn selected_html_version(version: &str) -> bool {
+    matches!(version, "4" | "4.0" | "4.01")
+}
+
 /// Apply the selected legacy output ceiling to a lowered declaration or the
 /// final output settings after includes and imports have been composed.
 pub(crate) fn selected_legacy_output_limitation(settings: &OutputSettings) -> Option<&'static str> {
@@ -618,13 +622,20 @@ pub(crate) fn selected_legacy_output_limitation(settings: &OutputSettings) -> Op
         .encoding
         .as_deref()
         .is_none_or(|value| value.eq_ignore_ascii_case("UTF-8"));
-    if (settings.doctype_public.is_some() || settings.doctype_system.is_some())
-        && (settings.method.as_deref() != Some("html")
+    if settings.doctype_public.is_some() || settings.doctype_system.is_some() {
+        let xml_pair = settings.method.as_deref() == Some("xml")
+            && settings.doctype_public.is_some()
+            && settings.doctype_system.is_some()
+            && !settings.omit_xml_declaration
+            && settings.standalone.is_none()
+            && settings.cdata_section_elements.is_empty();
+        if (settings.method.as_deref() != Some("html") && !xml_pair)
             || !utf8
-            || (settings.doctype_public.is_some() && settings.doctype_system.is_some())
-            || settings.html_version.is_some())
-    {
-        return Some("composed DOCTYPE identifier exceeds the selected HTML output profile");
+            || settings.html_version.is_some()
+            || settings.version.is_some()
+        {
+            return Some("composed DOCTYPE identifier exceeds the selected output profile");
+        }
     }
     if settings.media_type.is_some() && (settings.method.as_deref() != Some("text") || !utf8) {
         return Some("composed media type exceeds the selected text output profile");
@@ -648,10 +659,16 @@ pub(crate) fn selected_legacy_output_limitation(settings: &OutputSettings) -> Op
     if !cdata_admitted {
         return Some("composed CDATA output exceeds the selected legacy output profile");
     }
-    if let Some(version) = &settings.version
-        && (version != "1.0" || !xml_utf8)
-    {
-        return Some("composed serialization version exceeds the selected legacy output profile");
+    if let Some(version) = &settings.version {
+        let html4 = settings.method.as_deref() == Some("html")
+            && utf8
+            && settings.html_version.is_none()
+            && selected_html_version(version);
+        if !(html4 || (version == "1.0" && xml_utf8)) {
+            return Some(
+                "composed serialization version exceeds the selected legacy output profile",
+            );
+        }
     }
     None
 }

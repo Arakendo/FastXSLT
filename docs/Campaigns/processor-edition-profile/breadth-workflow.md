@@ -9251,6 +9251,46 @@ Only Microsoft Number_TestFormat1 became exact. Selected legacy/strict 1,843/3,1
 
 ## Live B38 register, 2026-12-15
 
-Active at 0/30 with zero consecutive unproductive slices. [B37 review](evidence/b37-completion-review-2026-12-15.md) recorded Continue under standing maintainer authorization. Opening [selected 1,843](evidence/b37-s30-selected-report-2026-12-15.txt) and [ordinary 2,472](evidence/b37-s30-baseline-report-2026-12-15.txt) exact matches out of 3,173 from the [closing identity](evidence/b37-s30-run-identity-2026-12-15.json). Review at 30/30 or the first earlier trigger.
+Active at 4/30 with zero consecutive unproductive slices. [B37 review](evidence/b37-completion-review-2026-12-15.md) recorded Continue under standing maintainer authorization. Opening [selected 1,843](evidence/b37-s30-selected-report-2026-12-15.txt) and [ordinary 2,472](evidence/b37-s30-baseline-report-2026-12-15.txt) exact matches out of 3,173 from the [closing identity](evidence/b37-s30-run-identity-2026-12-15.json). Review at 30/30 or the first earlier trigger. Current selected 1,852 and ordinary 2,472.
 
-First candidate is Lotus copy49 (500..527). Inspect @* as the only meaningful child of an attribute-free literal result element. Verify attachment, namespace and byte controls before declaring admission. Keep copy39's shallow-copy context separate.
+The S4 FXAR0031 trace for non-error cases with uniquely located stylesheets shows 166 variable starts, 62 output declarations and 48 computed elements. Investigate Lotus boolean84–86 local child-path bindings next. Check existing node-set comparison semantics and scope before declaring any change. These counts estimate first refusals only.
+
+### B38 S1 declared, 2026-12-15
+
+Lotus copy49 (500..527) refuses copying @* to an empty literal document element. Admit the exact LegacyNormal selector only as the sole meaningful child of an attribute-free literal result element without preserved whitespace. Require the shared location-path instruction. Retain existing attribute attachment and namespace fixup, including xml:lang. No shallow or computed parents, mixed content, named attributes, unions, predicates, attachment recovery changes or additional namespace policy. Stop after byte and node controls, cancellation, reuse, focus and namespace checks, negative tests, repository, official WASM and both full replays.
+
+### B38 S1 complete, 2026-12-15
+
+Only Lotus copy49 became exact. Selected legacy/strict 1,844/3,173 (+1), 1,942 initialized, 1,927 successful and 1,060 FXAR0031 refusals. Ordinary byte-identical at 2,472. Verified xml:lang and generated namespace bindings, four result nodes and seven UTF-8 value bytes, second-charge cancellation, empty focus, reuse and exclusions. The checks cover copied values, without extending accounting to duplicate scans or namespace fixup. One direct test, 680 focused and 3,056 runnable workspace tests, repository, official WASM, 596 source hashes and both reports passed. 1/30, zero streak.
+[Selected](evidence/b38-s01-selected-report-2026-12-15.txt), [ordinary](evidence/b38-s01-baseline-report-2026-12-15.txt), [identity](evidence/b38-s01-run-identity-2026-12-15.json).
+
+### B38 S2 declared, 2026-12-15
+
+Microsoft Output__84304 (86..125), 84305 (86..128), 84312/84313 (86..137) and 84626 (84..123) refuse explicit HTML versions. Admit only LegacyNormal explicit HTML 4, 4.0 and 4.01, optional UTF-8 and yes/no indentation. Recheck effective HTML and UTF-8 after graph composition. Keep identifiers, HTML5, html-version, implicit methods, other encodings, XML version rules and serializer changes outside this slice. Verify escaping, void elements, controls, version and graph refusals, full reports, repository and WASM. Track normalized non-XML comparisons separately.
+
+### B38 S2 complete, 2026-12-15
+
+Microsoft Output__84304, 84305, 84312, 84313, 84626 and Output_AmpersandWithinHtmlAttribute became exact. The last case is also tagged as an exact normalized non-XML comparison (15 to 16), a subset of xml-comparison-pass. Selected legacy/strict 1,850/3,173 (+6), 1,948 initialized, 1,933 successful and 1,054 FXAR0031 refusals. Ordinary byte-identical at 2,472. Six HTML tests, 681 focused and 3,057 runnable workspace tests, repository, official WASM, 596 sources and both reports verified. 2/30, zero streak.
+[Selected](evidence/b38-s02-selected-report-2026-12-15.txt), [ordinary](evidence/b38-s02-baseline-report-2026-12-15.txt), [identity](evidence/b38-s02-run-identity-2026-12-15.json).
+
+### B38 S3 declared, 2026-12-15
+
+Lotus output18 (107..215) and Microsoft Output_DoctypePublicAndSystemAttribute (107..234) refuse paired HTML output identifiers. Compose the existing single-identifier rules within one explicit LegacyNormal HTML declaration or across qualified declarations, including imports and includes. Keep both independent 4,096-byte limits and the effective UTF-8 and version guards. No change to identifier syntax, serializer, XML output or resource access. Stop after exact quoting, validation timing, graph precedence, byte controls, cancellation and reuse, both reports, repository and WASM. Keep unusable references uncredited.
+
+### B38 S3 complete, 2026-12-15
+
+Lotus output18 became exact. Microsoft Output_DoctypePublicAndSystemAttribute reached an unusable-reference exclusion (24 to 25). Selected legacy/strict 1,851/3,173 (+1), 1,950 initialized, 1,935 successful and 1,052 FXAR0031 refusals. Ordinary byte-identical at 2,472. Includes compose separately specified identifiers. Imports still require complete shadowing, verified with the shared FXST1024 refusal and a successful principal override. Seven HTML tests, 682 focused and 3,058 runnable workspace tests, repository, official WASM, 596 sources and both reports passed. 3/30, zero streak.
+
+[Selected](evidence/b38-s03-selected-report-2026-12-15.txt), [ordinary](evidence/b38-s03-baseline-report-2026-12-15.txt), [identity](evidence/b38-s03-run-identity-2026-12-15.json).
+
+### B38 S4 declared, 2026-12-15
+
+Lotus output64 (106..215) and output82 (433..638) refuse explicit XML output with both public and system identifiers. Admit both together in one LegacyNormal XML declaration with the same individual bounds, optional UTF-8 and yes/no indentation. Recheck merged settings for paired identifiers and exclude version, standalone, CDATA, omitted declaration and non-UTF-8 combinations. No implicit method, single XML identifier, input DTD changes, authority or new serializer behavior. Verify document element naming, exactly one root, control limits and reuse, graph refusals, repository, official WASM and both full replays. Preserve bounded DOCTYPE comparison tags.
+
+### B38 S4 complete, 2026-12-15
+
+Lotus output64 became exact under the bounded DOCTYPE comparison (one tagged pass within the total). Lotus output82 advanced to its literal `<html>` refusal and remains uncredited. Selected legacy/strict 1,852/3,173 (+1), 1,951 initialized, 1,936 successful and 1,051 FXAR0031 refusals. Ordinary byte-identical at 2,472. The first test run caught same-module method replacement inheriting HTML identifiers into XML. The selected lowerer now guards that transition and its reverse. Include conflicts remain guarded. Nine identifier tests cover document-element naming, SEPM0004 for zero or multiple roots, exact and one-less limits, cancellation, reuse and composition. All 684 runnable focused and 3,060 runnable workspace tests passed, as did repository checks, official WASM, both replays and verification of 596 source and two report hashes.
+
+B38 S1–S4 gained nine selected matches with no ordinary movement. Selected expected-error credits (141), mismatches (18) and execution failures (15) stayed fixed. One additional unusable reference is excluded (25 total). No open blocker or unexplained regression. 4/30, zero streak.
+
+[Selected](evidence/b38-s04-selected-report-2026-12-15.txt), [ordinary](evidence/b38-s04-baseline-report-2026-12-15.txt), [identity](evidence/b38-s04-run-identity-2026-12-15.json).

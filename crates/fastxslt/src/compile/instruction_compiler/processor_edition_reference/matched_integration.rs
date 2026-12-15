@@ -355,6 +355,9 @@ fn lower_validated_module(
     }
     globals.sort();
     globals.dedup();
+    // Same-module conflict recovery can replace a method without replacing
+    // its identifiers. Keep each admitted pair tied to its declaring method.
+    let mut identifier_method_is_xml = None;
     let program = compiler::compile_stylesheet_with_declaration_lowerers(
         &view,
         root,
@@ -368,7 +371,21 @@ fn lower_validated_module(
             lower_selected_template(document, template, edition, version, &globals)
         },
         &mut |document, element, declared, superseded| {
-            lower_output_declaration(document, element, declared, superseded, version)
+            let declaration =
+                lower_output_declaration(document, element, declared, superseded, version)?;
+            let settings = &declaration.settings;
+            if matches!(edition, Edition::Legacy)
+                && let Some(method) = settings.method.as_deref()
+            {
+                let xml = method == "xml";
+                if identifier_method_is_xml.is_some_and(|previous| previous != xml) {
+                    return Err(refusal(document, element));
+                }
+                if settings.doctype_public.is_some() || settings.doctype_system.is_some() {
+                    identifier_method_is_xml = Some(xml);
+                }
+            }
+            Ok(declaration)
         },
         &mut |document, element, name| {
             compiler::compile_named_template_with_body_and_validation(
@@ -1172,17 +1189,27 @@ fn selected_cdata_targets(value: &str) -> bool {
     }
 }
 
-fn html_identifier_output(document: &Document, element: NodeId, identifier: &str) -> bool {
+fn selected_output_option(document: &Document, element: NodeId, name: &str, value: &str) -> bool {
     // The shared compiler validates the public identifier character set.
     let encoding = optional_attribute(document, element, None, "encoding");
     let indent = optional_attribute(document, element, None, "indent");
-    identifier.len() <= 4096
-        && !identifier.trim().is_empty()
-        && optional_attribute(document, element, None, "method") == Some("html")
+    let option_count = match name {
+        "version" if compiler::output_compiler::selected_html_version(value) => 1,
+        "doctype-public" | "doctype-system" if value.len() <= 4096 && !value.trim().is_empty() => {
+            // Each present identifier passes through this check independently.
+            usize::from(optional_attribute(document, element, None, "doctype-public").is_some())
+                + usize::from(
+                    optional_attribute(document, element, None, "doctype-system").is_some(),
+                )
+        }
+        _ => return false,
+    };
+    let method = optional_attribute(document, element, None, "method");
+    (method == Some("html") || (method == Some("xml") && option_count == 2))
         && encoding.is_none_or(|s| s.eq_ignore_ascii_case("UTF-8"))
         && matches!(indent, None | Some("yes" | "no"))
         && document.attributes(element).len()
-            == 2 + usize::from(encoding.is_some()) + usize::from(indent.is_some())
+            == 1 + option_count + usize::from(encoding.is_some()) + usize::from(indent.is_some())
 }
 
 fn validate_output_attributes(
@@ -1195,11 +1222,10 @@ fn validate_output_attributes(
         if name.namespace.is_some() {
             return Err(refusal(document, *attr));
         }
-        if matches!(name.local.as_str(), "doctype-public" | "doctype-system")
-            && matches!(version, LocalVersion::LegacyNormal)
+        if matches!(version, LocalVersion::LegacyNormal)
             && document
                 .value(*attr)
-                .is_some_and(|id| html_identifier_output(document, element, id))
+                .is_some_and(|value| selected_output_option(document, element, &name.local, value))
         {
             continue;
         }
@@ -1551,6 +1577,37 @@ fn qualified_child_selection(document: &Document, element: NodeId, select: &str)
         .is_some_and(|(parent, child)| is_ascii_ncname(parent) && child_name(child))
 }
 
+fn sole_literal_attribute_copy(
+    document: &Document,
+    element: NodeId,
+    version: LocalVersion,
+) -> Result<Instruction, CompileFailure> {
+    let Some(parent) = document.parent(element) else {
+        return Err(refusal(document, element));
+    };
+    if !matches!(version, LocalVersion::LegacyNormal)
+        || document.kind(parent) != NodeKind::Element
+        || document
+            .name(parent)
+            .is_none_or(|name| name.namespace.as_deref() == Some(XSLT_NAMESPACE))
+        || !document.attributes(parent).is_empty()
+        || compiler::stylesheet_preprocessing::effective_xml_space_preserved(document, parent)?
+        || meaningful_children(document, parent).as_slice() != [element]
+    {
+        return Err(refusal(document, element));
+    }
+    let mut instruction = compile_copy_of(document, element)?;
+    let Instruction::CopyOfLocationPath {
+        recover_unattached_attributes,
+        ..
+    } = &mut instruction
+    else {
+        return Err(refusal(document, element));
+    };
+    *recover_unattached_attributes = true;
+    Ok(instruction)
+}
+
 fn selected_child_copy(
     document: &Document,
     element: NodeId,
@@ -1558,6 +1615,9 @@ fn selected_child_copy(
 ) -> Result<Instruction, CompileFailure> {
     require_probe_attribute_set(document, element, "select")?;
     let raw = required_attribute(document, element, None, "select")?;
+    if raw == "@*" {
+        return sole_literal_attribute_copy(document, element, version);
+    }
     let select = raw.trim();
     let string_literal = ['\'', '"'].into_iter().any(|quote| {
         select

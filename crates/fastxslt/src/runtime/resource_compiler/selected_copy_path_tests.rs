@@ -789,3 +789,86 @@ fn selected_copy_relative_descendant_stays_within_each_focus() {
         "FXAR0031"
     );
 }
+
+#[test]
+fn sole_literal_attribute_copy_preserves_names_and_charges_each_value() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:template match="doc"><out> <xsl:copy-of select="@*"/> </out></xsl:template>
+    </xsl:stylesheet>"#;
+    let program = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    let input = |xml: &str| {
+        Document::from_parsed(
+            parse_document("urn:attr", xml.as_bytes(), super::super::super::XML_LIMITS).unwrap(),
+        )
+        .unwrap()
+    };
+    let doc =
+        input("<doc id='é' xml:lang='fr' xmlns:p='urn:p' p:x='中'><child ignored='yes'/></doc>");
+    let expected = r#"<out xmlns:ns0="urn:p" id="é" xml:lang="fr" ns0:x="中"></out>"#;
+    let mut measured = InvocationControl::unbounded();
+    assert_eq!(
+        execute(&program, &doc, "attrs", &mut measured).unwrap(),
+        expected
+    );
+    assert_eq!(measured.consumed(WorkDomain::ResultTextByte), 7);
+    assert_eq!(measured.consumed(WorkDomain::ResultNode), 4);
+    for (nodes, bytes) in [(3, 7), (4, 6), (4, 0), (4, 7)] {
+        let mut control = InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                result_nodes: nodes,
+                result_text_bytes: bytes,
+                ..WorkLimits::unbounded()
+            },
+        );
+        let result = execute(&program, &doc, "limit", &mut control);
+        if (nodes, bytes) == (4, 7) {
+            assert_eq!(result.unwrap(), expected);
+        } else {
+            assert!(result.unwrap_err().contains("FXCT0002"));
+        }
+    }
+    let mut cancel =
+        InvocationControl::unbounded().cancelling_on_charge(WorkDomain::ResultTextByte, 1);
+    assert!(
+        execute(&program, &doc, "cancel", &mut cancel)
+            .unwrap_err()
+            .contains("FXCT0001")
+    );
+    assert_eq!(
+        execute(
+            &program,
+            &input("<doc/>"),
+            "empty",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        "<out></out>"
+    );
+    assert_eq!(
+        execute(&program, &doc, "reuse", &mut InvocationControl::unbounded()).unwrap(),
+        expected
+    );
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("@*", "@id"),
+        sheet.replace("@*", "@*|*"),
+        sheet.replace("<out>", "<out a='x'>"),
+        sheet.replace("<out>", "<out>text"),
+        sheet.replace("</out>", "<n/></out>"),
+        sheet.replace("<xsl:template ", "<xsl:template xml:space='preserve' "),
+        sheet
+            .replace("<out>", "<xsl:copy>")
+            .replace("</out>", "</xsl:copy>"),
+        sheet
+            .replace("<out>", "<xsl:element name='out'>")
+            .replace("</out>", "</xsl:element>"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}

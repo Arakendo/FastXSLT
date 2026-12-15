@@ -13,7 +13,7 @@ Both profiles replayed the same 3,173 cases from the [B36 close](b36-s30-run-ide
 | XML mismatches | 16 → 18 | 27 → 48 |
 | Execution failures | 15 unchanged | 49 unchanged |
 
-The [approved empty-list correction](b37-c01-empty-list-affixes-2026-12-14.md) accounts for the two selected and 21 ordinary archival losses. All ordinary reports after C01 are byte-identical to C01. Selected FXAR0031 unsupported initializations fell from 1,222 to 1,061. Selected successes rose from 1,767 to 1,926. The change includes 149 net exact gains, two additional mismatches, one additional normalized non-XML pass, two layout exclusions and six unusable-reference exclusions. Both profiles still lack two principal sources and one supplemental stylesheet. No exclusions or expected errors contribute to the exact count.
+The [approved empty-list correction](b37-c01-empty-list-affixes-2026-12-14.md) accounts for the two selected and 21 ordinary archival losses. All ordinary reports after C01 are byte-identical to C01. Selected FXAR0031 unsupported initializations fell from 1,222 to 1,061. Selected successes rose from 1,767 to 1,926. The change includes 149 net exact gains, two additional mismatches, two layout exclusions and six unusable-reference exclusions. Within the exact total, normalized non-XML passes rose from 14 to 15. Both profiles still lack two principal sources and one supplemental stylesheet. No exclusions or expected errors contribute to the exact count.
 
 ## Selected movement
 
