@@ -34,17 +34,13 @@ pub(super) fn compile(
                 Box::new(lookup),
             ));
         }
-        if is_if
-            && !matches!(version, LocalVersion::ModernWitness(_))
-            && expression.len() <= 4096
-            && (expression
-                .strip_prefix("following-sibling::")
-                .is_some_and(super::super::is_ascii_ncname)
-                || expression
-                    .strip_suffix("[not(.='')]")
-                    .or_else(|| expression.strip_suffix(r#"[not(.="")]"#))
-                    .is_some_and(super::super::is_ascii_ncname)
-                || descendant_child_path_equality(expression))
+        if is_if && let Some(test) = translated_prefix(expression, version) {
+            return Ok(test);
+        }
+        if direct_condition(expression, version, is_if, bindings.locals)
+            || (is_if
+                && matches!(version, LocalVersion::LegacyNormal)
+                && local_integer_condition(document, element, expression, bindings)?)
         {
             return super::boolean_expression_compiler::compile(
                 document,
@@ -116,6 +112,92 @@ pub(super) fn compile(
             },
         )
     }
+}
+
+fn translated_prefix(expression: &str, version: LocalVersion) -> Option<BooleanExpression> {
+    if !matches!(version, LocalVersion::LegacyNormal)
+        || expression.len() > 4096
+        || !expression.starts_with("starts-with(")
+    {
+        return None;
+    }
+    super::boolean_expression_compiler::compile_xslt10_context_translate_starts_with(
+        expression,
+        true,
+        |s| s.len() <= 128 && !s.contains(['\'', '"']),
+    )
+}
+
+fn direct_condition(
+    expression: &str,
+    version: LocalVersion,
+    is_if: bool,
+    locals: &[String],
+) -> bool {
+    (matches!(version, LocalVersion::LegacyNormal)
+        && ((!is_if
+            && integer_test_variable(expression, false)
+                .is_some_and(|name| locals.iter().any(|local| local == name)))
+            || (expression.len() <= 4096
+                && expression.is_ascii()
+                && super::boolean_expression_compiler::is_xslt10_context_number_nan_test(
+                    expression,
+                ))))
+        || (is_if
+            && !matches!(version, LocalVersion::ModernWitness(_))
+            && expression.len() <= 4096
+            && (expression
+                .strip_prefix("following-sibling::")
+                .is_some_and(super::super::is_ascii_ncname)
+                || expression
+                    .strip_suffix("[not(.='')]")
+                    .or_else(|| expression.strip_suffix(r#"[not(.="")]"#))
+                    .is_some_and(super::super::is_ascii_ncname)
+                || descendant_child_path_equality(expression)))
+}
+
+fn local_integer_condition(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    bindings: StaticBindings<'_>,
+) -> Result<bool, CompileFailure> {
+    let Some(name) = integer_test_variable(expression, true) else {
+        return Ok(false);
+    };
+    if bindings.locals.iter().any(|local| local == name) {
+        return Ok(true);
+    }
+    super::validate_value_binding(document, element, name, &bindings.visible())?;
+    Err(refusal(document, element))
+}
+
+fn integer_test_variable(expression: &str, is_if: bool) -> Option<&str> {
+    if expression.len() > 4096 || !expression.is_ascii() {
+        return None;
+    }
+    let space = [' ', '\t', '\r', '\n'];
+    // Keep the compact when equality distinct from the two if shapes.
+    let (test, operator) = if !is_if {
+        (expression, '=')
+    } else if let Some(inner) = expression.strip_prefix("not(") {
+        (inner.strip_suffix(')')?.trim_matches(space), '=')
+    } else {
+        (expression, '<')
+    };
+    let (name, integer) = test.strip_prefix('$')?.split_once(operator)?;
+    let (name, integer) = if is_if {
+        (
+            name.trim_end_matches(space),
+            integer.trim_start_matches(space),
+        )
+    } else {
+        (name, integer)
+    };
+    (super::super::is_ascii_ncname(name)
+        && integer.bytes().all(|byte| byte.is_ascii_digit())
+        && integer.parse::<i32>().is_ok())
+    .then_some(name)
 }
 
 fn descendant_child_path_equality(expression: &str) -> bool {

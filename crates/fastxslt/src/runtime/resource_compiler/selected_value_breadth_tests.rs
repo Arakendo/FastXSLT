@@ -1359,3 +1359,107 @@ fn direct_local_alias_preserves_scope_and_controls() {
         sheet(r#"<xsl:variable name="a">t</xsl:variable><xsl:variable name="a" select="$a"/>"#);
     assert_eq!(selected(&[(PRINCIPAL, &dup)]).unwrap_err().code, "FXST0017");
 }
+
+#[test]
+fn local_first_element_binding_respects_focus_and_cardinality() {
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="text"/>
+    <xsl:template match="g"><xsl:variable name="v" select="*[1]"/>[<xsl:value-of select="$v"/>:<xsl:value-of select="$v=2"/>]</xsl:template>
+    </xsl:stylesheet>"#;
+    let input = source_numbers::input(
+        "<r xmlns:p='urn:p'><g>skip<!--skip--><p:x>A</p:x><y>2</y></g><g>empty</g><g><z>2</z><z>D</z></g></r>",
+    );
+    let program = selected(&[(PRINCIPAL, style)]).unwrap();
+    let expected = "[A:false][:false][2:true]";
+    assert_eq!(
+        execute(
+            &compiler_program(style, false),
+            &input,
+            "ordinary",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        expected
+    );
+    source_arithmetic::measured_controls(
+        &program,
+        &input,
+        expected,
+        &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+    );
+    for path in ["*[2]", "*[last()]", "x[1]", "descendant::*[1]"] {
+        let other = style.replace("*[1]", path);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn local_position_binding_keeps_outer_numeric_focus() {
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="text"/>
+    <xsl:template match="doc"><xsl:for-each select="g">
+        <xsl:variable name="outer" select="position()"/>
+        <xsl:value-of select="$outer='02'"/>[<xsl:for-each select="n">
+        <xsl:variable name="inner" select="position()"/>
+        <xsl:value-of select="$outer"/>:<xsl:value-of select="$inner"/>;</xsl:for-each>]</xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    let input = source_numbers::input("<doc><g><n/><n/></g><g><n/></g><g/></doc>");
+    let expected = "false[1:1;1:2;]true[2:1;]false[]";
+    for selected_profile in [false, true] {
+        source_arithmetic::measured_controls(
+            &compiler_program(style, selected_profile),
+            &input,
+            expected,
+            &[
+                WorkDomain::XPathOperation,
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::ResultNode,
+            ],
+        );
+    }
+    for path in ["position()+1", "last()"] {
+        let xml = style.replace("position()", path);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn selected_when_local_integer_equality_uses_shared_boolean_conversion() {
+    let input = source_numbers::input("<doc><g><x>2</x><x>1</x></g><g><x>02</x></g><g/></doc>");
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="text"/><xsl:template match="doc"><xsl:for-each select="g">
+    <xsl:variable name="v" select="position()"/>
+    <xsl:choose><xsl:when test="$v=1">A</xsl:when><xsl:when test="$v=2">B</xsl:when><xsl:otherwise>C</xsl:otherwise></xsl:choose>
+    </xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    for (binding, expected) in [
+        ("position()", "ABC"),
+        ("'02'", "BBB"),
+        ("contains('ab','a')", "AAA"),
+        ("contains('ab','c')", "CCC"),
+    ] {
+        let xml = style.replace("position()", binding);
+        for profile in [false, true] {
+            source_arithmetic::measured_controls(
+                &compiler_program(&xml, profile),
+                &input,
+                expected,
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+            );
+        }
+    }
+    for excluded in ["$v=+1", "$v=2147483648", "1=$v", "$v!=1", "$v=1 or $v=2"] {
+        let xml = style.replace("$v=1", excluded);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}

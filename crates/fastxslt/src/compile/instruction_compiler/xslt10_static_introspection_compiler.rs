@@ -169,7 +169,13 @@ fn function_available(document: &Document, element: NodeId, lexical_name: &str) 
     if namespace.is_some() {
         return Some(false);
     }
-    Some(matches!(
+    Some(is_xslt10_function(local) && local != "unparsed-entity-uri")
+}
+
+// Recognition only. XPath 1.0 §4 plus XSLT 1.0 §§12 and 15.
+// Neither policy may infer implementation support from this list alone.
+pub(super) fn is_xslt10_function(local: &str) -> bool {
+    matches!(
         local,
         "boolean"
             | "ceiling"
@@ -206,7 +212,8 @@ fn function_available(document: &Document, element: NodeId, lexical_name: &str) 
             | "system-property"
             | "translate"
             | "true"
-    ))
+            | "unparsed-entity-uri"
+    )
 }
 
 fn element_available(document: &Document, element: NodeId, lexical_name: &str) -> Option<bool> {

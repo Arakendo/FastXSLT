@@ -1,8 +1,14 @@
 //! Selected numeric sort integration and policy qualification.
 use super::*;
 
+#[path = "selected_sort_tests/child_name.rs"]
+mod child_name;
+#[path = "selected_sort_tests/controls.rs"]
+mod controls;
 #[path = "selected_sort_tests/localized.rs"]
 mod localized;
+#[path = "selected_sort_tests/position.rs"]
+mod position;
 use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
 use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
 

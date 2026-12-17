@@ -1323,3 +1323,47 @@ fn selected_b29_rooted_attribute_equality_iteration() {
         }
     }
 }
+
+#[test]
+fn selected_b40_parent_string_uses_effective_relationships() {
+    let source = super::super::super::source_numbers::input(
+        "<r> <a id='attr'>X<b>雪</b></a><!--skip--><?pi skip?><c>Y</c> </r>",
+    );
+    for (strip, whole) in [
+        ("", " X雪Y "),
+        (r#"<xsl:strip-space elements="*"/>"#, "X雪Y"),
+    ] {
+        let sheet = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+            {strip}<xsl:output method="text"/>
+            <xsl:template match="/">
+              <xsl:text>[</xsl:text><xsl:value-of select=".."/>]<xsl:for-each select="r">
+                <xsl:text>[</xsl:text><xsl:value-of select=".."/>]<xsl:for-each select="a">[<xsl:value-of select=".."/>]</xsl:for-each>
+              </xsl:for-each>
+              <xsl:for-each select="(r//@id)[1]">[<xsl:value-of select=".."/>]</xsl:for-each>
+            </xsl:template>
+        </xsl:stylesheet>"#
+        );
+        for profile in [false, true] {
+            super::super::super::source_arithmetic::measured_controls(
+                &compiler_program(&sheet, profile),
+                &source,
+                &format!("[][{whole}][{whole}][X雪]"),
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XdmStringValueNode,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+        for excluded in [
+            sheet.replace("1.0", "2.0"),
+            sheet.replace("..", "parent::node()"),
+            sheet.replace("..", "..[1]"),
+        ] {
+            let error = selected(&[(PRINCIPAL, &excluded)]).unwrap_err();
+            assert_eq!(error.category, FailureCategory::Unsupported);
+            assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+        }
+    }
+}

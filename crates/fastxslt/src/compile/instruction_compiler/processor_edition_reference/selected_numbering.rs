@@ -160,6 +160,13 @@ pub(super) fn compile(
                             && format.is_some_and(alphabetic_sequence))
                 } else {
                     format.is_none_or(selected_decimal_number_format)
+                        || (matches!(version, super::LocalVersion::LegacyNormal)
+                            && from.is_none()
+                            && count.is_some_and(is_ascii_ncname)
+                            && matches!(
+                                (level, format),
+                                (None, Some("A." | "a.")) | (Some("any"), Some("I." | "i."))
+                            ))
                 }
         }
         _ => false,

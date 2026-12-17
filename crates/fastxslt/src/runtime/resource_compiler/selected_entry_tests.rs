@@ -168,7 +168,11 @@ fn non_test_selected_entry_preserves_six_owner_introspection_boundary() {
                     body.replace("EXPR", expression)
                 );
                 let result = selected(&[(PRINCIPAL, &sheet)]);
-                if expression == control {
+                if expression == control
+                    || (version == "1.0"
+                        && body == r#"<xsl:value-of select="EXPR"/>"#
+                        && expression == "element-available('xsl:sequence')")
+                {
                     let program = result.unwrap();
                     assert_eq!(program.processor, ProcessorPolicyStamp::Xslt10Reference);
                 } else {

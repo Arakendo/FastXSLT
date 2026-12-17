@@ -732,3 +732,68 @@ fn selected_b12_normalize_space_literal_and_child_paths() {
     );
     controls("normalize-space(r/group/a)");
 }
+
+#[test]
+fn selected_local_literal_contains_is_a_boolean() {
+    let sheet = |select: &str| {
+        format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:template match="doc">
+        <xsl:variable name="x" select="{select}"/>
+        <xsl:if test="$x">yes</xsl:if>|<xsl:value-of select="$x"/>|<xsl:value-of select="$x=34"/>
+        </xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let input = source_numbers::input("<doc/>");
+    let bounded = |size: usize| {
+        format!(
+            "contains('{}','a')",
+            "a".repeat(size - "contains('','a')".len())
+        )
+    };
+    for (select, expected) in [
+        ("contains('foo','o')", "yes|true|true"),
+        ("contains('foo','O')", "|false|false"),
+        ("contains('雪,日', '雪,')", "yes|true|true"),
+        ("contains('','')", "yes|true|true"),
+        (&bounded(4096), "yes|true|true"),
+    ] {
+        let xml = sheet(select);
+        assert_eq!(
+            execute(
+                &compiler_program(&xml, false),
+                &input,
+                "ordinary",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+        source_arithmetic::measured_controls(
+            &compiler_program(&xml, true),
+            &input,
+            expected,
+            &[WorkDomain::ResultNode, WorkDomain::XsltInstruction],
+        );
+    }
+    for expr in [
+        "contains(.,'a')",
+        "contains('a')",
+        "contains('a','a','b')",
+        "contains('a',&#xA0;'a')",
+        "starts-with('aa','a')",
+        "contains('a' or 'b','a')",
+        &bounded(4097),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet(expr))]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{expr}"
+        );
+    }
+    let future = sheet("contains('foo','o')").replace("1.0", "2.0");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &future)]).unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+}

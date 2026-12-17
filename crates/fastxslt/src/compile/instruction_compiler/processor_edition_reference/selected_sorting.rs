@@ -5,10 +5,32 @@ use super::{
 };
 use crate::xslt::golden_semantics_experiment::SortKey;
 
+// The shared sort compiler already validated placement, attributes and key syntax.
+pub(super) fn local_iteration_keys(document: &Document, keys: &[NodeId], steps: usize) -> bool {
+    match keys {
+        [] => steps == 1,
+        [key] => {
+            optional_attribute(document, *key, None, "data-type") == Some("number")
+                && matches!(
+                    optional_attribute(document, *key, None, "select"),
+                    None | Some(".")
+                )
+                && matches!(
+                    optional_attribute(document, *key, None, "order"),
+                    None | Some("ascending" | "descending")
+                )
+                && optional_attribute(document, *key, None, "lang").is_none()
+                && optional_attribute(document, *key, None, "case-order").is_none()
+        }
+        _ => false,
+    }
+}
+
 pub(super) fn compile(
     document: &Document,
     parent: NodeId,
     union_iteration: bool,
+    scope: Option<super::StaticBindings<'_>>,
 ) -> Result<(Vec<SortKey>, Vec<NodeId>), CompileFailure> {
     let mut count = 0;
     let mut requires_sole_key = false;
@@ -27,21 +49,22 @@ pub(super) fn compile(
         let select = optional_attribute(document, child, None, "select").unwrap_or(".");
         let kind = optional_attribute(document, child, None, "data-type");
         let iteration = !union_iteration && is_xslt_element(document, parent, "for-each");
-        let localized = iteration
-            && count == 1
-            && select == "."
-            && matches!(kind, None | Some("text"))
-            && localized_case_order(document, child);
+        if count == 1
+            && (scoped_key(document, parent, child, scope)
+                || (iteration && english_context_variant(document, child)))
+        {
+            requires_sole_key = true;
+            continue;
+        }
+        let localized =
+            iteration && count == 1 && localized_case_order(document, child, select, kind);
         requires_sole_key |= localized;
         for attribute in document.attributes(child) {
             let name = document.name(*attribute).expect("attribute name");
-            let static_text_control = matches!(
-                (name.local.as_str(), document.value(*attribute)),
-                ("lang", Some("en" | "en-US"))
-                    | ("case-order", Some("upper-first" | "lower-first"))
-            ) && iteration
+            let static_text_control = iteration
                 && !ancestor_pair
-                && matches!(kind, None | Some("text"));
+                && matches!(kind, None | Some("text"))
+                && supported_text_control(&name.local, document.value(*attribute));
             let ignored_numeric_language = name.local == "lang"
                 && iteration
                 && kind == Some("number")
@@ -110,14 +133,116 @@ pub(super) fn compile(
     super::super::super::sort_compiler::compile_sort_keys_with_compatibility(document, parent, true)
 }
 
-fn localized_case_order(document: &Document, key: NodeId) -> bool {
+// Legacy iteration and dispatch use bounded single-key shapes with visible bindings.
+// The ordinary sort compiler still validates and lowers the actual key.
+fn scoped_key(
+    document: &Document,
+    parent: NodeId,
+    key: NodeId,
+    scope: Option<super::StaticBindings<'_>>,
+) -> bool {
+    let Some(scope) = scope else { return false };
+    let Some(path) = optional_attribute(document, parent, None, "select") else {
+        return false;
+    };
+    if document.attributes(parent).len() != 1 {
+        return false;
+    }
+    let iteration = is_xslt_element(document, parent, "for-each") && is_ascii_ncname(path);
+    let name = if let Some(select) = optional_attribute(document, key, None, "select") {
+        if select.len() > 4096
+            || document.attributes(key).len() != 2
+            || optional_attribute(document, key, None, "data-type") != Some("text")
+        {
+            return false;
+        }
+        let pair = path
+            .split_once('/')
+            .is_some_and(|(a, b)| is_ascii_ncname(a) && is_ascii_ncname(b));
+        if iteration || (pair && is_xslt_element(document, parent, "apply-templates")) {
+            select
+                .strip_prefix("*[$")
+                .and_then(|part| part.strip_suffix(']'))
+        } else if pair
+            && path.len() <= 4096
+            && is_xslt_element(document, parent, "for-each")
+            && select.is_ascii()
+        {
+            let Some(operand) = super::super::super::sort_compiler::child_name_sort_operand(select)
+            else {
+                return false;
+            };
+            if let Some(literal) = crate::xpath::static_string_experiment::quoted_literal(operand) {
+                return is_ascii_ncname(literal);
+            }
+            operand.strip_prefix('$')
+        } else {
+            None
+        }
+    } else if iteration {
+        control_variable(document, key)
+    } else {
+        None
+    };
+    name.is_some_and(|name| {
+        is_ascii_ncname(name)
+            && scope
+                .locals
+                .iter()
+                .chain(scope.globals)
+                .any(|bound| bound == name)
+    })
+}
+
+fn control_variable(document: &Document, key: NodeId) -> Option<&str> {
+    let kind = optional_attribute(document, key, None, "data-type");
+    let avt = match (document.attributes(key).len(), kind) {
+        (1, Some(value)) => value,
+        (2, Some("number")) => optional_attribute(document, key, None, "order")?,
+        (2, None) if optional_attribute(document, key, None, "lang") == Some("en-US") => {
+            optional_attribute(document, key, None, "case-order")?
+        }
+        _ => return None,
+    };
+    if avt.len() > 4096 {
+        return None;
+    }
+    avt.strip_prefix("{$")?.strip_suffix('}')
+}
+
+fn supported_text_control(name: &str, value: Option<&str>) -> bool {
     matches!(
-        optional_attribute(document, key, None, "lang"),
-        Some("es" | "fr" | "sv" | "tr")
-    ) && matches!(
-        optional_attribute(document, key, None, "case-order"),
-        Some("upper-first" | "lower-first")
+        (name, value),
+        ("lang", Some("en" | "en-US")) | ("case-order", Some("upper-first" | "lower-first"))
     )
+}
+
+// The shared language compiler folds ASCII case. Keep the extra
+// spellings confined to one implicit context key.
+fn english_context_variant(document: &Document, key: NodeId) -> bool {
+    document.attributes(key).len() == 1
+        && matches!(
+            optional_attribute(document, key, None, "lang"),
+            Some("En" | "eN" | "EN")
+        )
+}
+
+fn localized_case_order(
+    document: &Document,
+    key: NodeId,
+    select: &str,
+    kind: Option<&str>,
+) -> bool {
+    select == "."
+        && matches!(kind, None | Some("text"))
+        && matches!(
+            optional_attribute(document, key, None, "lang"),
+            Some("es" | "fr" | "sv" | "tr")
+        )
+        && matches!(
+            optional_attribute(document, key, None, "case-order"),
+            Some("upper-first" | "lower-first")
+        )
 }
 
 fn text_key(select: &str, iteration: bool, dispatch: bool) -> bool {
@@ -219,13 +344,14 @@ pub(super) fn compile_literal_key_dispatch(
             )
             .map(|lookup| ApplySelection::Xslt10KeyLookup(Box::new(lookup)))
         },
-        &mut |doc, node| compile(doc, node, false),
+        &mut |doc, node| compile(doc, node, false, None),
     )
 }
 
 pub(super) fn compile_apply(
     document: &Document,
     element: NodeId,
+    scope: Option<super::StaticBindings<'_>>,
 ) -> Result<Option<crate::xslt::golden_semantics_experiment::Instruction>, CompileFailure> {
     let children = meaningful_children(document, element);
     if !children
@@ -250,7 +376,7 @@ pub(super) fn compile_apply(
                 (key.strip_prefix('@').is_some_and(is_ascii_ncname) || child_attribute_key(key))
                     && matches!(kind, None | Some("text" | "number"))
             };
-            if !admitted {
+            if !admitted && !scoped_key(document, element, *sort, scope) {
                 return Err(refusal(document, *sort));
             }
         }
@@ -282,7 +408,7 @@ pub(super) fn compile_apply(
     super::template_invocation_compiler::compile_apply_templates_with_sorts(
         document,
         element,
-        &mut |document, element| compile(document, element, false),
+        &mut |document, element| compile(document, element, false, scope),
     )
     .map(Some)
 }

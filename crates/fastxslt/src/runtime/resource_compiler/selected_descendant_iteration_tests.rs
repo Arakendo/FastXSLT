@@ -125,17 +125,20 @@ fn selected_rooted_iteration_distinguishes_absolute_paths() {
 
 fn assert_iteration_controls(select: &str) {
     let compiled = program("2.0", select, true).unwrap();
-    let source = source();
+    assert_program_controls(&compiled, &source());
+}
+
+fn assert_program_controls(compiled: &StylesheetProgram, source: &Document) {
     let mut measured = InvocationControl::unbounded();
-    let expected = execute(&compiled, &source, "measure", &mut measured).unwrap();
+    let expected = execute(compiled, source, "measure", &mut measured).unwrap();
     let required = measured.consumed(WorkDomain::XPathNodeVisit);
     assert!(required > 1);
     for budget in [required - 1, required] {
         let mut limits = WorkLimits::unbounded();
         limits.xpath_node_visits = budget;
         let result = execute(
-            &compiled,
-            &source,
+            compiled,
+            source,
             "budget",
             &mut InvocationControl::new(CancellationToken::new(), limits),
         );
@@ -145,17 +148,17 @@ fn assert_iteration_controls(select: &str) {
             assert!(result.unwrap_err().contains("FXCT0002"));
         }
     }
-    let mut cancelled =
-        InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 3);
+    let mut cancelled = InvocationControl::unbounded()
+        .cancelling_on_charge(WorkDomain::XPathNodeVisit, (required - 1).min(3));
     assert!(
-        execute(&compiled, &source, "cancel", &mut cancelled)
+        execute(compiled, source, "cancel", &mut cancelled)
             .unwrap_err()
             .contains("FXCT0001")
     );
     assert_eq!(
         execute(
-            &compiled,
-            &source,
+            compiled,
+            source,
             "reuse",
             &mut InvocationControl::unbounded()
         )
@@ -376,5 +379,159 @@ fn explicit_wildcard_preserves_iteration_limits_and_duplicate_local_diagnostics(
         assert_eq!(error.category, FailureCategory::Invalid);
         assert_eq!(error.code, "FXST0017");
         assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+fn variable_program(
+    version: &str,
+    top: &str,
+    body: &str,
+) -> Result<StylesheetProgram, ExecutionFailure> {
+    selected(&[(
+        PRINCIPAL,
+        &format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="text"/>{top}<xsl:template match="/r">{body}</xsl:template></xsl:stylesheet>"#
+        ),
+    )])
+}
+
+#[test]
+fn local_child_iteration_keeps_lexical_selection_and_restores_focus() {
+    let compiled = variable_program("1.0", "", r#"<xsl:variable name="v" select="a"/><out>
+        <xsl:for-each select="$v"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:for-each>
+        <xsl:value-of select="name()"/>|<xsl:for-each select="$v"><xsl:value-of select="."/></xsl:for-each>
+    </out>"#).unwrap();
+    for (xml, expected) in [
+        ("<r><a>A</a><b/><a>B</a></r>", "1/2:A;2/2:B;r|AB"),
+        ("<r/>", "r|"),
+        ("<r><a>C</a></r>", "1/1:C;r|C"),
+    ] {
+        let input = Document::from_parsed(
+            parse_document("urn:local", xml.as_bytes(), super::super::super::XML_LIMITS).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            execute(
+                &compiled,
+                &input,
+                "local",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+        assert_program_controls(&compiled, &input);
+    }
+}
+
+#[test]
+fn local_child_iteration_requires_proven_source_slot() {
+    let local = r#"<xsl:variable name="v" select="a"/>"#;
+    let read = r#"<xsl:for-each select="$v"/>"#;
+    for (edition, top, prefix, iteration) in [
+        ("2.0", "", local, read),
+        ("1.0", local, "", read),
+        ("1.0", local, local, read),
+        ("1.0", "", r#"<xsl:param name="v" select="'A'"/>"#, read),
+        (
+            "1.0",
+            "",
+            r#"<xsl:variable name="v">text</xsl:variable>"#,
+            read,
+        ),
+        (
+            "1.0",
+            "",
+            r#"<xsl:variable name="n" select="a"/><xsl:variable name="v" select="$n"/>"#,
+            read,
+        ),
+        ("1.0", "", r#"<xsl:variable name="v" select="a/b"/>"#, read),
+        (
+            "1.0",
+            "",
+            r#"<out><xsl:variable name="v" select="a"/></out><xsl:variable name="v" select="'text'"/>"#,
+            read,
+        ),
+        (
+            "1.0",
+            "",
+            local,
+            r#"<xsl:for-each select="$v"><xsl:sort select="."/></xsl:for-each>"#,
+        ),
+    ] {
+        let failure = variable_program(edition, top, &format!("{prefix}{iteration}")).unwrap_err();
+        assert_eq!(failure.category, FailureCategory::Unsupported, "{prefix}");
+        assert_eq!(failure.code, "FXAR0031");
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn local_numeric_iteration_sorts_stably_and_restores_focus() {
+    let input = Document::from_parsed(
+        parse_document(
+            "urn:sort",
+            b"<r><g><a>02</a><a>bad</a></g><g><a>10</a><a>2</a></g></r>",
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for (control, expected) in [
+        (r#"order="descending""#, "1:10;2:02;3:2;4:bad;r"),
+        (r#"select=".""#, "1:bad;2:02;3:2;4:10;r"),
+    ] {
+        let program = variable_program(
+            "1.0",
+            "",
+            &format!(
+                r#"<xsl:variable name="items" select="g/a"/>
+          <out><xsl:for-each select="$items"><xsl:sort data-type="number" {control}/>
+            <xsl:value-of select="position()"/>:<xsl:value-of select="."/>;</xsl:for-each>
+          <xsl:value-of select="name()"/></out>"#
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            execute(
+                &program,
+                &input,
+                "sort",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+        assert_program_controls(&program, &input);
+    }
+}
+
+#[test]
+fn local_numeric_iteration_excludes_other_keys_and_value_kinds() {
+    let numeric = r#"<xsl:sort data-type="number"/>"#;
+    for (path, keys) in [
+        ("g/a", r#"<xsl:sort data-type="text"/>"#),
+        ("g/a", r#"<xsl:sort data-type="number" select="@k"/>"#),
+        ("g/a", r#"<xsl:sort data-type="number" lang="en"/>"#),
+        (
+            "g/a",
+            r#"<xsl:sort data-type="number" case-order="upper-first"/>"#,
+        ),
+        (
+            "g/a",
+            r#"<xsl:sort data-type="number"/><xsl:sort data-type="number"/>"#,
+        ),
+        ("g//a", numeric),
+        ("*[1]", numeric),
+        ("'string'", numeric),
+    ] {
+        let failure = variable_program("1.0", "", &format!(r#"<xsl:variable name="v" select="{path}"/><xsl:for-each select="$v">{keys}</xsl:for-each>"#)).unwrap_err();
+        assert_eq!(
+            failure.category,
+            FailureCategory::Unsupported,
+            "{path} {keys}"
+        );
+        assert_eq!(failure.code, "FXAR0031");
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
     }
 }

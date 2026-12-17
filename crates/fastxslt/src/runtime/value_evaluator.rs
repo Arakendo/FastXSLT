@@ -112,7 +112,9 @@ pub(super) fn xslt10_number_lexical(value: &str) -> String {
 }
 
 pub(super) use xslt10_compatibility::source_string_comparison;
-pub(super) use xslt10_compatibility::{EqualityOperand, completed_equality_operand};
+pub(super) use xslt10_compatibility::{
+    EqualityOperand, child_name_operand, completed_equality_operand,
+};
 pub(super) use xslt10_compatibility::{NumericPairOperand, completed_numeric_pair_operand};
 pub(super) use xslt10_compatibility::{numeric_initializer_scalar, source_value_predicate};
 
@@ -1255,7 +1257,13 @@ pub(super) fn execute_value_of(
         }
         ValueExpression::Xslt10NormalizedVariableTranslate(expression) => {
             xslt10_compatibility::append_normalized_variable_translate(
-                inputs, expression, variables, result, control,
+                inputs,
+                expression,
+                variables,
+                result,
+                control,
+                #[cfg(test)]
+                read_location,
             )?;
         }
         ValueExpression::Xslt10ComposedPathTranslate(expression) => {
@@ -1329,14 +1337,26 @@ pub(super) fn execute_value_of(
             append_boolean(inputs, matches, result, control)?;
         }
         ValueExpression::Xslt10VariableContains { haystack, needle } => {
-            let haystack =
-                xslt10_compatibility::variable_string_value(inputs, haystack, variables, control)?;
-            let needle =
-                xslt10_compatibility::variable_string_value(inputs, needle, variables, control)?;
+            let haystack = xslt10_compatibility::variable_string_value_at(
+                inputs,
+                haystack,
+                variables,
+                control,
+                #[cfg(test)]
+                read_location,
+            )?;
+            let needle = xslt10_compatibility::variable_string_value_at(
+                inputs,
+                needle,
+                variables,
+                control,
+                #[cfg(test)]
+                read_location,
+            )?;
             control
                 .charge(WorkDomain::XPathOperation, 1)
                 .map_err(|failure| control_failure(failure, inputs.request_id))?;
-            append_boolean(inputs, haystack.contains(&needle), result, control)?;
+            append_boolean(inputs, haystack.contains(needle.as_ref()), result, control)?;
         }
         ValueExpression::Xslt10ConcatContains { haystack, needle } => {
             let matches =
@@ -2960,7 +2980,7 @@ fn normalized_lexical_string(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<String, ExecutionFailure> {
-    let mut normalized = String::with_capacity(value.len());
+    let mut normalized = String::new();
     let mut pending_space = false;
     for character in value.chars() {
         control

@@ -1055,3 +1055,171 @@ fn selected_custom_separators_preserve_grouping_spaces_and_declaration_errors() 
         );
     }
 }
+
+#[test]
+fn nested_decimal_format_reaches_message_and_local_tree_value() {
+    let source = source_numbers::input("<r/>");
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:decimal-format minus-sign="_"/><xsl:output method="text"/>
+    <xsl:template match="/">
+        <xsl:variable name="v"><xsl:value-of select="format-number(-2,'0')"/></xsl:variable>
+        <xsl:message><xsl:value-of select="format-number(-3,'0')"/></xsl:message>
+        <xsl:value-of select="$v"/>
+    </xsl:template></xsl:stylesheet>"#;
+    for selected_profile in [false, true] {
+        let program = compiler_program(style, selected_profile);
+        let mut control = InvocationControl::unbounded();
+        let result = execute(&program, &source, "nested", &mut control).unwrap();
+        assert_eq!(
+            (
+                result.as_str(),
+                control.messages().first().map(String::as_str)
+            ),
+            ("_2", Some("_3"))
+        );
+        source_arithmetic::measured_controls(
+            &program,
+            &source,
+            "_2",
+            &[WorkDomain::ResultNode, WorkDomain::ResultTextByte],
+        );
+    }
+}
+
+#[test]
+fn selected_named_minus_sign_is_local_to_the_requested_format() {
+    for sign in ["_", "−"] {
+        let declaration = format!("<xsl:decimal-format name='custom' minus-sign='{sign}'/>");
+        let style = decimal_call_sheet(&declaration, "format-number(-1234.5,'#,##0.0','custom')");
+        let pair = style.replace(
+            "</xsl:template>",
+            r#"|<xsl:value-of select="format-number(-1234.5,'#,##0.0')"/></xsl:template>"#,
+        );
+        let expected = format!("{sign}1,234.5|-1,234.5");
+        check_decimal_call(&pair, &expected);
+        check_decimal_call(
+            &pair.replace(&declaration, "").replace(
+                "</xsl:stylesheet>",
+                &format!("{declaration}</xsl:stylesheet>"),
+            ),
+            &expected,
+        );
+        check_decimal_call(&style.replace("-1234.5", "1234.5"), "1,234.5");
+    }
+}
+
+#[test]
+fn selected_named_minus_sign_keeps_graph_and_literal_guards() {
+    let decl = "<xsl:decimal-format name='n' minus-sign='_'/>";
+    let sheet = decimal_call_sheet(decl, "format-number(-1,'0','n')");
+    let dep = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"/>"#;
+    for other in [
+        sheet.replace("'0','n'", "'0','wrong'"),
+        sheet.replace("'0','n'", "'0',name()"),
+        sheet.replace("'0','n'", "'0%','n'"),
+        sheet.replace("'n'", "'xsl:n'"),
+        sheet.replace("'n'", "'é'"),
+        sheet.replace(decl, &decl.repeat(2)),
+        sheet.replace("minus-sign", "percent"),
+        sheet.replace("minus-sign=", "digit='!' minus-sign="),
+        sheet.replace(decl, &format!("<xsl:include href='dep.xsl'/>{decl}")),
+        sheet.replace("1.0", "2.0"),
+    ] {
+        assert_eq!(
+            selected(&[
+                (PRINCIPAL, &other),
+                ("https://example.invalid/dep.xsl", dep)
+            ])
+            .unwrap_err()
+            .category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn selected_named_format_reaches_tree_values_and_messages() {
+    let source = source_numbers::input("<r/>");
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:decimal-format name="n" minus-sign="_"/><xsl:output method="text"/>
+    <xsl:template match="/">
+        <xsl:variable name="v"><xsl:value-of select="format-number(-2,'0','n')"/></xsl:variable>
+        <xsl:message><xsl:value-of select="format-number(-3,'0','n')"/></xsl:message>
+        <xsl:value-of select="$v"/>|<xsl:value-of select="format-number(-4,'0')"/>
+    </xsl:template></xsl:stylesheet>"#;
+    let program = compiler_program(style, true);
+    let mut control = InvocationControl::unbounded();
+    assert_eq!(
+        execute(&program, &source, "nested", &mut control).unwrap(),
+        "_2|-4"
+    );
+    assert_eq!(control.messages(), ["_3"]);
+}
+
+#[test]
+fn named_minus_sign_products_reuse_default_product_bounds() {
+    let sheet = |call| decimal_call_sheet("<xsl:decimal-format name='n' minus-sign='_'/>", call);
+    for (call, expected) in [
+        ("format-number(1.25*2,'000.00','n')", "002.50"),
+        ("format-number(-1.25*2,'0.00','n')", "_2.50"),
+        ("format-number(1.25*(-2),'0.00','n')", "_2.50"),
+        ("format-number(1250*2,'#,##0.00;###.##','n')", "2,500.00"),
+    ] {
+        check_decimal_call(&sheet(call), expected);
+    }
+    for call in [
+        "format-number(1*2*3,'0','n')",
+        "format-number(1*-2,'0','n')",
+        "format-number(1 div 2,'0','n')",
+        "format-number(1*v,'0','n')",
+        "format-number(1*2,'0;0;0','n')",
+        "format-number(1*2,'0;','n')",
+        "format-number(1*2,'0%','n')",
+        "format-number(1*2,'-0','n')",
+        "format-number(1*2,'0','other')",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet(call))]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{call}"
+        );
+    }
+}
+
+#[test]
+fn literal_minus_prefix_follows_the_implicit_sign() {
+    let declaration = "<xsl:decimal-format name='n' minus-sign='_'/>";
+    for (expression, expected) in [
+        ("format-number(-2,'-0')", "--2"),
+        ("format-number(-2,'-0','n')", "_-2"),
+        ("format-number(-2,'_0','n')", "__2"),
+        ("format-number(2,'_0','n')", "_2"),
+        ("format-number(-0,'-0','n')", "-0"),
+    ] {
+        check_decimal_call(&decimal_call_sheet(declaration, expression), expected);
+    }
+    check_decimal_call(
+        &decimal_call_sheet(
+            "<xsl:decimal-format name='n' minus-sign='−'/>",
+            "format-number(-2,'−0','n')",
+        ),
+        "−−2",
+    );
+    for expression in [
+        "format-number(-2,'--0')",
+        "format-number(-2,'--0','n')",
+        "format-number(-2,'0_','n')",
+        "format-number(-2,'!0','n')",
+        "format-number(-2,'_0%','n')",
+        "format-number(-2,'_0;0','n')",
+        "format-number(-2*1,'-0')",
+    ] {
+        let style = decimal_call_sheet(declaration, expression);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{expression}"
+        );
+    }
+}

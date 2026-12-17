@@ -124,19 +124,22 @@ pub(crate) fn fold_translate_literals(expression: &str) -> Option<String> {
 }
 
 pub(crate) fn evaluate_translate(value: &str, search: &str, replacement: &str) -> String {
+    let translate = character_translation(search, replacement);
+    let mut translated = String::with_capacity(value.len());
+    translated.extend(value.chars().filter_map(translate));
+    translated
+}
+
+pub(crate) fn character_translation(
+    search: &str,
+    replacement: &str,
+) -> impl Fn(char) -> Option<char> {
     let search = search.chars().collect::<Vec<_>>();
     let replacement = replacement.chars().collect::<Vec<_>>();
-    let mut translated = String::with_capacity(value.len());
-    for character in value.chars() {
-        let Some(index) = search.iter().position(|candidate| *candidate == character) else {
-            translated.push(character);
-            continue;
-        };
-        if let Some(replacement) = replacement.get(index) {
-            translated.push(*replacement);
-        }
+    move |character| match search.iter().position(|candidate| *candidate == character) {
+        None => Some(character),
+        Some(index) => replacement.get(index).copied(),
     }
-    translated
 }
 
 pub(crate) fn fold_substring_literals(expression: &str) -> Option<String> {

@@ -1,6 +1,9 @@
 //! Admission only. The shared formatter interprets the symbols and reports picture errors.
 use super::super::{Document, NodeId, NodeKind, is_xslt_element, optional_attribute};
-use super::{format_numeric_literal, passive_negative_prefix, xpath_string_literal};
+use super::{
+    format_literal_product, format_numeric_literal, numeric_shape, passive_negative_prefix,
+    xpath_string_literal,
+};
 
 enum Symbols {
     DigitAndPattern(char, char),
@@ -35,9 +38,58 @@ pub(in super::super) fn paired_symbols(document: &Document, element: NodeId) -> 
     symbols(document, element).is_some()
 }
 
+// The module guard permits one standalone declaration. Bound each lookup.
+fn declaration(document: &Document) -> Option<NodeId> {
+    let root = document
+        .children(document.document_node())
+        .iter()
+        .take(32)
+        .copied()
+        .find(|n| document.kind(*n) == NodeKind::Element)?;
+    document
+        .children(root)
+        .iter()
+        .take(32)
+        .copied()
+        .find(|n| is_xslt_element(document, *n, "decimal-format"))
+}
+
+fn named_minus_picture(document: &Document, expression: &str) -> Option<bool> {
+    let body = expression
+        .strip_prefix("format-number(")?
+        .strip_suffix(')')?;
+    let args = crate::xpath::static_string_experiment::split_arguments(body, 3)?;
+    let [number, picture, name] = args.as_slice() else {
+        return None;
+    };
+    let picture = xpath_string_literal(picture)?;
+    let name = xpath_string_literal(name)?;
+    let element = declaration(document)?;
+    let sign = optional_attribute(document, element, None, "minus-sign")?;
+    let product = format_literal_product(number);
+    Some(
+        (format_numeric_literal(number) || product)
+            && (1..=128).contains(&picture.len())
+            && (numeric_shape(picture)
+                || (!product
+                    && picture
+                        .strip_prefix('-')
+                        .or_else(|| picture.strip_prefix(sign))
+                        .is_some_and(numeric_shape))
+                || (product
+                    && picture.split_once(';').is_some_and(|(positive, negative)| {
+                        numeric_shape(positive) && numeric_shape(negative)
+                    })))
+            && optional_attribute(document, element, None, "name") == Some(name),
+    )
+}
+
 pub(in super::super) fn custom_decimal_picture(document: &Document, expression: &str) -> bool {
     if expression.len() > 4096 {
         return false;
+    }
+    if let Some(admitted) = named_minus_picture(document, expression) {
+        return admitted;
     }
     let Some((number, picture)) = expression
         .strip_prefix("format-number(")
@@ -52,25 +104,10 @@ pub(in super::super) fn custom_decimal_picture(document: &Document, expression: 
     if !(1..=128).contains(&picture.len()) || !format_numeric_literal(number.trim()) {
         return false;
     }
-    // Top-level validation already requires a single standalone default declaration.
-    // Bound the lookup independently for each candidate call.
-    let Some(root) = document
-        .children(document.document_node())
-        .iter()
-        .take(32)
-        .copied()
-        .find(|n| document.kind(*n) == NodeKind::Element)
-    else {
-        return false;
-    };
-    let Some(pair) = document
-        .children(root)
-        .iter()
-        .take(32)
-        .copied()
-        .find(|n| is_xslt_element(document, *n, "decimal-format"))
-        .and_then(|n| symbols(document, n))
-    else {
+    if picture.strip_prefix('-').is_some_and(numeric_shape) {
+        return true;
+    }
+    let Some(pair) = declaration(document).and_then(|n| symbols(document, n)) else {
         return false;
     };
     let (digit, separator) = match pair {

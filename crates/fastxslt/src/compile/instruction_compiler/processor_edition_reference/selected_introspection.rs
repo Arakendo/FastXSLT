@@ -1,4 +1,4 @@
-//! Private selected-1.0 numeric processor reporting; not production promotion.
+//! Private selected-1.0 processor reporting and bounded availability.
 //! `QName` parsing stays in the shared introspection owner. No availability table
 //! or declaration-derived processor identity is imported into this route.
 #[cfg(test)]
@@ -12,6 +12,51 @@ use super::{
 #[cfg(test)]
 #[path = "introspection_boundary_tests.rs"]
 mod boundary_tests;
+
+pub(super) fn availability(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    version: LocalVersion,
+) -> Option<bool> {
+    if !matches!(version, LocalVersion::LegacyNormal)
+        || !(expression.starts_with("element-available(")
+            || expression.starts_with("function-available("))
+        || expression.len() > 4096
+        || !expression.is_ascii()
+        || expression.bytes().any(|byte| byte.is_ascii_whitespace())
+    {
+        return None;
+    }
+    xslt10_static_introspection_compiler::fold_with_policy(
+        document,
+        element,
+        expression,
+        |function, namespace, local| {
+            if function == "function-available" {
+                if namespace.is_some() {
+                    return None;
+                }
+                return match local {
+                    "current" | "format-number" | "function-available" => Some(true),
+                    _ if !xslt10_static_introspection_compiler::is_xslt10_function(local) => {
+                        Some(false)
+                    }
+                    _ => None,
+                };
+            }
+            if namespace != Some(XSLT_NAMESPACE) {
+                return None;
+            }
+            // A recognized name alone cannot establish implementation support.
+            match local {
+                "text" | "value-of" | "apply-templates" => Some(true),
+                _ if !super::is_xslt10_template_element(local) => Some(false),
+                _ => None,
+            }
+        },
+    )
+}
 
 pub(super) fn version_number(
     document: &Document,

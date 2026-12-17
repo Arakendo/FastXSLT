@@ -852,7 +852,8 @@ fn sole_literal_attribute_copy_preserves_names_and_charges_each_value() {
     );
     for excluded in [
         sheet.replace("1.0", "2.0"),
-        sheet.replace("@*", "@id"),
+        sheet.replace("@*", "@p:id"),
+        sheet.replace("@*", "@id/foo"),
         sheet.replace("@*", "@*|*"),
         sheet.replace("<out>", "<out a='x'>"),
         sheet.replace("<out>", "<out>text"),
@@ -872,3 +873,177 @@ fn sole_literal_attribute_copy_preserves_names_and_charges_each_value() {
         );
     }
 }
+
+#[test]
+fn sole_literal_attribute_copy_selects_one_unqualified_name() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="xml" omit-xml-declaration="yes"/>
+    <xsl:template match="doc"><out><xsl:copy-of select="@level"/></out></xsl:template></xsl:stylesheet>"#;
+    let compiled = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    let input = |attrs: &str| {
+        Document::from_parsed(
+            parse_document(
+                "urn:named",
+                format!("<doc xmlns:p='urn:p' p:level='other' ignored='no' {attrs}/>").as_bytes(),
+                super::super::super::XML_LIMITS,
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    let doc = input("level='é'");
+    let expected = r#"<out level="é"></out>"#;
+    for bytes in [1, 2] {
+        let mut control = InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                result_text_bytes: bytes,
+                ..WorkLimits::unbounded()
+            },
+        );
+        let result = execute(&compiled, &doc, "limit", &mut control);
+        if bytes == 1 {
+            assert!(result.unwrap_err().contains("FXCT0002"));
+        } else {
+            assert_eq!(result.unwrap(), expected);
+            assert_eq!(control.consumed(WorkDomain::ResultTextByte), 2);
+        }
+    }
+    let mut cancel =
+        InvocationControl::unbounded().cancelling_on_charge(WorkDomain::ResultTextByte, 0);
+    assert!(
+        execute(&compiled, &doc, "cancel", &mut cancel)
+            .unwrap_err()
+            .contains("FXCT0001")
+    );
+    assert_eq!(
+        execute(
+            &compiled,
+            &input(""),
+            "absent",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        "<out></out>"
+    );
+    assert_eq!(
+        execute(
+            &compiled,
+            &doc,
+            "reuse",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        expected
+    );
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("<out>", "<out a='1'>"),
+        sheet.replace("</out>", "text</out>"),
+        sheet.replace("@level", &format!("@{}", "a".repeat(4096))),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn selected_local_name_copy_filters_children_and_preserves_bindings() {
+    let input = Document::from_parsed(parse_document("urn:local-copy",
+        br#"<r><group xmlns:u="urn:unused"><item>first</item><p:item xmlns:p="urn:p" p:key="v">  <p:b/>  </p:item><other><item>omit</item></other></group><group/><group><item xmlns="urn:last">last</item></group></r>"#,
+        super::super::super::XML_LIMITS).unwrap()).unwrap();
+    for strip in [false, true] {
+        let compiled = program("1.0", "*[local-name()='item']", strip).unwrap();
+        let mut measured = InvocationControl::unbounded();
+        let expected = execute(&compiled, &input, "local-copy", &mut measured).unwrap();
+        assert!(expected.contains(r#"xmlns:u="urn:unused""#));
+        assert!(expected.contains(r#"xmlns:p="urn:p""#) && expected.contains(r#"p:key="v""#));
+        assert!(expected.contains(r#"xmlns="urn:last""#));
+        assert!(!expected.contains("omit") && !expected.contains("<other"));
+        let middle = expected.find("<p:item").unwrap();
+        assert!(
+            expected.find("first").unwrap() < middle
+                && middle < expected.find("last</item>").unwrap()
+        );
+        assert_eq!(expected.contains("  "), !strip);
+        for domain in [
+            WorkDomain::XPathNodeVisit,
+            WorkDomain::XPathOperation,
+            WorkDomain::ResultNode,
+            WorkDomain::ResultTextByte,
+        ] {
+            let used = measured.consumed(domain);
+            assert!(used > 0);
+            for limit in [used - 1, used] {
+                let mut limits = WorkLimits::unbounded();
+                match domain {
+                    WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
+                    WorkDomain::XPathOperation => limits.xpath_operations = limit,
+                    WorkDomain::ResultNode => limits.result_nodes = limit,
+                    WorkDomain::ResultTextByte => limits.result_text_bytes = limit,
+                    _ => unreachable!(),
+                }
+                let outcome = execute(
+                    &compiled,
+                    &input,
+                    "limit",
+                    &mut InvocationControl::new(CancellationToken::new(), limits),
+                );
+                if limit == used {
+                    assert_eq!(outcome.unwrap(), expected);
+                } else {
+                    assert!(outcome.unwrap_err().contains("FXCT0002"));
+                }
+            }
+        }
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 1);
+        assert!(
+            execute(&compiled, &input, "cancel", &mut cancel)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        assert_eq!(
+            execute(
+                &compiled,
+                &input,
+                "reuse",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn local_name_copy_excludes_other_axes_and_predicate_forms() {
+    program("1.0", "*[local-name()=&quot;x&quot;]", false).unwrap();
+    for path in [
+        "*[local-name(.)='x']",
+        "@*[local-name()='x']",
+        "//*[local-name()='x']",
+        "*[local-name()='x'][1]",
+        "*[local-name()='x']|y",
+        "*[local-name()=$x]",
+        "*[local-name()='p:x']",
+        "*[local-name()='é']",
+    ] {
+        assert_eq!(
+            program("1.0", path, false).unwrap_err().code,
+            "FXAR0031",
+            "{path}"
+        );
+    }
+    assert_eq!(
+        program("2.0", "*[local-name()='x']", false)
+            .unwrap_err()
+            .code,
+        "FXAR0031"
+    );
+}
+
+#[path = "selected_copy_path_tests/wildcard_union.rs"]
+mod wildcard_union;

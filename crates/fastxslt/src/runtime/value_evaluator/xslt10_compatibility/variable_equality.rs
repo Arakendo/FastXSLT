@@ -25,12 +25,12 @@ impl Operand {
         }
     }
 
-    fn number(&self) -> f64 {
+    pub(super) fn number(&self) -> f64 {
         match self {
             Self::Boolean(value) => f64::from(u8::from(*value)),
             Self::Number(value) => *value,
             Self::String(value) | Self::Temporary(value) => {
-                crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(value)
+                crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(value)
                     .unwrap_or(f64::NAN)
             }
             Self::Nodes(_) => unreachable!("node-set numeric comparison is existential"),
@@ -105,7 +105,7 @@ fn compare_nodes_scalar(
             .map_err(|error| control_failure(error, inputs.request_id))?;
         let matches = if let Operand::Number(number) = scalar {
             let node_number =
-                crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(text)
+                crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(text)
                     .unwrap_or(f64::NAN);
             node_number.partial_cmp(number) == Some(std::cmp::Ordering::Equal)
         } else {
@@ -173,6 +173,32 @@ fn collect_source_strings(
         values.push(value);
     }
     Ok(values)
+}
+
+/// Preserve typed equality and all candidate names for a sort predicate.
+/// Retained selections are read through their own effective document.
+pub(in crate::runtime) fn child_name_operand(
+    inputs: &SequenceInputs<'_>,
+    name: &str,
+    variables: &RuntimeVariables,
+    control: &mut InvocationControl,
+) -> Result<Operand, ExecutionFailure> {
+    if variables.allows_global_fallback(name)
+        && let Some(owner) = inputs.initializing_globals
+    {
+        return owner.read_equality_operand(name, control);
+    }
+    if let Some(typed) = super::typed_numeric_operand(inputs, name, variables) {
+        return Ok(typed);
+    }
+    if let Some((owner, nodes)) = variables.retained_source(inputs.globals, name) {
+        return collect_source_strings(owner, nodes, inputs.request_id, control)
+            .map(Operand::Nodes);
+    }
+    if let Some(values) = source_strings(inputs, name, variables, control)? {
+        return Ok(Operand::Nodes(values));
+    }
+    super::variable_string_value(inputs, name, variables, control).map(Operand::String)
 }
 
 fn operand(

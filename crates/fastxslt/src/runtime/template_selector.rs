@@ -657,14 +657,16 @@ impl super::match_boolean_predicate::Context for SourceBooleanContext<'_> {
                 .charge(WorkDomain::XPathNodeVisit, 1)
                 .map_err(|failure| control_failure(failure, self.request_id))?;
             if self.source.name(*attribute) == Some(name) {
-                return Ok(
-                    crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(
-                        &self.source.string_value(*attribute),
+                return Ok(self
+                    .source
+                    .attribute_string_value_controlled(*attribute, self.control)
+                    .map_err(|failure| control_failure(failure, self.request_id))?
+                    .and_then(
+                        crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string,
                     )
                     .is_some_and(|actual| {
                         super::match_boolean_predicate::compare_number(actual, value, relation)
-                    }),
-                );
+                    }));
             }
         }
         Ok(false)

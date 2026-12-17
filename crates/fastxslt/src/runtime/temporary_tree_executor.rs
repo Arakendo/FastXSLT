@@ -1125,7 +1125,7 @@ impl super::match_boolean_predicate::Context for TemporaryBooleanContext<'_> {
                 && name == required
             {
                 return Ok(
-                    crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(value)
+                    crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(value)
                         .is_some_and(|actual| {
                             super::match_boolean_predicate::compare_number(
                                 actual, expected, relation,

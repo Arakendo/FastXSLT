@@ -269,7 +269,10 @@ fn apply_instructions(
 ) -> Result<(), CompileFailure> {
     for instruction in instructions {
         match instruction {
-            Instruction::ValueOf { select, .. } => apply_value(select, declarations)?,
+            Instruction::ValueOf { select, .. }
+            | Instruction::Xslt10ValueOfTreeVariable { select, .. } => {
+                apply_value(select, declarations)?;
+            }
             Instruction::LiteralElement {
                 computed_attributes,
                 body,
@@ -296,6 +299,7 @@ fn apply_instructions(
             | Instruction::ForEachNodes { body, .. }
             | Instruction::If { body, .. }
             | Instruction::SequenceTreeVariable { body, .. }
+            | Instruction::Xslt10Message { body, .. }
             | Instruction::Copy { body, .. } => apply_instructions(body, declarations)?,
             Instruction::Xslt10ProcessingInstructionNode { body, .. }
             | Instruction::Xslt10CommentNode { body, .. } => {

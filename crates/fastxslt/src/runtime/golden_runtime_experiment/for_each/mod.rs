@@ -16,6 +16,7 @@ use super::{
     select_apply_nodes, select_literal_document_nodes, select_source_variable_path,
     sort_selected_nodes, temporary_tree_executor, validate_literal_document_context,
 };
+use std::borrow::Cow;
 
 fn execute_for_each_variable<'a>(
     inputs: &SequenceInputs<'a>,
@@ -53,7 +54,7 @@ fn execute_for_each_variable<'a>(
         let external = external_document_inputs(inputs, owner);
         return execute_source_nodes(
             &external,
-            nodes.clone(),
+            Cow::Borrowed(nodes),
             sorts,
             body,
             execution,
@@ -64,7 +65,7 @@ fn execute_for_each_variable<'a>(
     if let Some(nodes) = variables.source_nodes_in_context(inputs, variable)? {
         return execute_source_nodes(
             inputs,
-            nodes.clone(),
+            Cow::Borrowed(nodes),
             sorts,
             body,
             execution,
@@ -82,17 +83,17 @@ fn execute_for_each_variable<'a>(
 
 fn execute_source_nodes<'a>(
     inputs: &SequenceInputs<'a>,
-    nodes: Vec<super::NodeId>,
+    nodes: Cow<'_, [super::NodeId]>,
     sorts: &[SortKey],
     body: &[Instruction],
     execution: SequenceContext<'a>,
     variables: &RuntimeVariables,
     control: &mut InvocationControl,
 ) -> Result<Vec<ResultNode>, ExecutionFailure> {
-    let nodes = sort_selected_nodes(inputs, nodes, sorts, variables, control)?;
+    let nodes = super::sort_keys::sort_node_selection(inputs, nodes, sorts, variables, control)?;
     let focus_size = nodes.len();
     let mut result = Vec::new();
-    for (index, node) in nodes.into_iter().enumerate() {
+    for (index, &node) in nodes.iter().enumerate() {
         result.extend(execute_sequence(
             inputs,
             body,
@@ -161,7 +162,13 @@ fn execute_for_each_source_document<'a>(
         super::evaluate_location_path_controlled(document, document.document_node(), path, control)
             .map_err(|failure| control_failure(failure, inputs.request_id))?;
     execute_source_nodes(
-        &external, nodes, sorts, body, execution, &qualified, control,
+        &external,
+        Cow::Owned(nodes),
+        sorts,
+        body,
+        execution,
+        &qualified,
+        control,
     )
 }
 

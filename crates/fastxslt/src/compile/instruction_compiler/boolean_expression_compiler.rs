@@ -339,7 +339,9 @@ fn compile_xslt10_special(
         return Some(BooleanExpression::Xslt10VariableStringLength(variable));
     }
     compile_xslt10_variable_numeric_comparison(expression, xslt10_compatibility)
-        .or_else(|| compile_xslt10_context_translate_starts_with(expression, xslt10_compatibility))
+        .or_else(|| {
+            compile_xslt10_context_translate_starts_with(expression, xslt10_compatibility, |_| true)
+        })
         .or_else(|| compile_numeric_qname_failure(expression, location, xslt10_compatibility))
 }
 
@@ -551,9 +553,10 @@ fn parse_xslt10_context_position_modulo_variable(
     is_ascii_ncname(variable).then(|| variable.to_owned())
 }
 
-fn compile_xslt10_context_translate_starts_with(
+pub(super) fn compile_xslt10_context_translate_starts_with(
     expression: &str,
     xslt10_compatibility: bool,
+    admit: impl Fn(&str) -> bool,
 ) -> Option<BooleanExpression> {
     let arguments = xslt10_compatibility.then(|| {
         expression
@@ -576,11 +579,16 @@ fn compile_xslt10_context_translate_starts_with(
     if context.trim() != "." {
         return None;
     }
+    let literal = |argument| {
+        xpath_string_literal(argument)
+            .filter(|s| admit(s))
+            .map(str::to_owned)
+    };
     Some(BooleanExpression::Xslt10ContextTranslateStartsWith(
         Xslt10ContextTranslateStartsWith {
-            search: xpath_string_literal(search)?.to_owned(),
-            replacement: xpath_string_literal(replacement)?.to_owned(),
-            prefix: xpath_string_literal(prefix)?.to_owned(),
+            search: literal(search)?,
+            replacement: literal(replacement)?,
+            prefix: literal(prefix)?,
         },
     ))
 }
@@ -1310,7 +1318,7 @@ fn parse_context_string_length_equality(expression: &str) -> Option<usize> {
         .flatten()
 }
 
-fn is_xslt10_context_number_nan_test(expression: &str) -> bool {
+pub(super) fn is_xslt10_context_number_nan_test(expression: &str) -> bool {
     if let Some(arguments) = expression
         .strip_prefix("contains(")
         .and_then(|value| value.strip_suffix(')'))

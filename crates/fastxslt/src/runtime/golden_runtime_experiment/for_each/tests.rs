@@ -406,3 +406,70 @@ fn wildcard_temporary_for_each_reports_unsupported_instead_of_panicking() {
         );
     }
 }
+
+#[test]
+fn variable_iteration_sort_preserves_original_focus_and_reuse() {
+    let program=program(br#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output omit-xml-declaration="yes"/>
+    <xsl:template match="/"><xsl:variable name="v" select="r/n"/>
+    <out><xsl:for-each select="$v"><xsl:sort select="@key" data-type="number" order="descending"/><xsl:value-of select="."/></xsl:for-each>|<xsl:for-each select="$v"><xsl:value-of select="position()"/><xsl:value-of select="."/><xsl:value-of select="last()"/></xsl:for-each></out>
+    </xsl:template></xsl:stylesheet>"#);
+    for (xml, expected) in [
+        ("<r/>", "<out>|</out>"),
+        ("<r><n key='2'>A</n></r>", "<out>A|1A1</out>"),
+        (
+            "<r><n key='1'>A</n><n key='2'>B</n><n key='2'>C</n></r>",
+            "<out>BCA|1A32B33C3</out>",
+        ),
+    ] {
+        let source = Document::from_parsed(
+            parse_document(
+                "urn:input",
+                xml.as_bytes(),
+                ParseLimits {
+                    max_events: 64,
+                    max_depth: 8,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let mut measured = InvocationControl::unbounded();
+        execute_program(&program, &source, "measure", &mut measured).unwrap();
+        let visits = measured.consumed(WorkDomain::XPathNodeVisit);
+        assert!(visits > 0);
+        let mut short = InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                xpath_node_visits: visits - 1,
+                ..WorkLimits::unbounded()
+            },
+        );
+        assert_eq!(
+            execute_program(&program, &source, "short", &mut short)
+                .unwrap_err()
+                .code,
+            "FXCT0002"
+        );
+        let mut cancel = InvocationControl::unbounded()
+            .cancelling_on_charge(WorkDomain::XPathNodeVisit, visits - 1);
+        assert_eq!(
+            execute_program(&program, &source, "cancel", &mut cancel)
+                .unwrap_err()
+                .code,
+            "FXCT0001"
+        );
+        let mut exact = InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                xpath_node_visits: visits,
+                ..WorkLimits::unbounded()
+            },
+        );
+        let result = execute_program(&program, &source, "reuse", &mut exact).unwrap();
+        assert_eq!(
+            serialize_xml(&result, &program.output, "reuse", 8192, &mut exact).unwrap(),
+            expected
+        );
+    }
+}

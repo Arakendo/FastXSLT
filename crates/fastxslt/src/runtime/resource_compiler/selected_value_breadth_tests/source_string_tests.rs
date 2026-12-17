@@ -993,3 +993,41 @@ fn translated_child_uses_bound_mapping_operands() {
         );
     }
 }
+
+#[test]
+fn selected_literal_wrapped_parameter_concat() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output method="text"/>
+      <xsl:template match="/">
+        <xsl:call-template name="emit"/>
+        <xsl:call-template name="emit"><xsl:with-param name="v" select="42"/></xsl:call-template>
+      </xsl:template>
+      <xsl:template name="emit">
+        <xsl:param name="v" select="'雪'"/>
+        <xsl:value-of select="concat('x, ', $v, &quot;, )&quot;)"/>
+      </xsl:template>
+    </xsl:stylesheet>"#;
+    for profile in [false, true] {
+        super::source_arithmetic::measured_controls(
+            &compiler_program(sheet, profile),
+            &source(),
+            "x, 雪, )x, 42, )",
+            &[WorkDomain::XsltInstruction, WorkDomain::ResultTextByte],
+        );
+    }
+    let error = selected(&[(PRINCIPAL, &sheet.replace("$v", "$missing"))]).unwrap_err();
+    assert_eq!(error.code, "XPST0008");
+    assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("&quot;, )&quot;", "name()"),
+        sheet.replace("$v,", "$v, $v,"),
+        sheet.replace("x, ", &"x".repeat(4096)),
+        sheet
+            .replace(r#"<xsl:value-of select="concat("#, r#"<out a="{concat("#)
+            .replace(r#"&quot;)"/>"#, r#"&quot;)}"/>"#),
+    ] {
+        let error = selected(&[(PRINCIPAL, &excluded)]).unwrap_err();
+        assert_eq!(error.code, "FXAR0031");
+    }
+}

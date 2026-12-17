@@ -83,10 +83,7 @@ pub(super) fn select_only(
     }
     super::super::selected_rooted_descendant_child_pattern(select)
         || path.strip_suffix("/*").is_some_and(is_ascii_ncname)
-        || path
-            .strip_suffix(']')
-            .and_then(|step| step.split_once('['))
-            .is_some_and(|(parent, child)| is_ascii_ncname(parent) && is_ascii_ncname(child))
+        || super::super::value_admission::descendant_child_presence(select)
 }
 
 fn filtered_child_union(select: &str) -> bool {
@@ -346,6 +343,62 @@ fn following_parent_child(select: &str) -> bool {
         && position.parse::<u32>().is_ok()
 }
 
+pub(super) fn rooted_first_children(select: &str) -> bool {
+    if select.len() > 4096 || !select.contains("[1]") {
+        return false;
+    }
+    let Some(path) = select.strip_prefix('/') else {
+        return false;
+    };
+    let mut steps = path.split('/');
+    steps.next().is_some_and(is_ascii_ncname)
+        && (1..=7).contains(&steps.clone().count())
+        && steps.all(|step| is_ascii_ncname(step.strip_suffix("[1]").unwrap_or(step)))
+}
+
+pub(super) fn child_pair_context_equals(select: &str) -> bool {
+    if select.len() > 4096 {
+        return false;
+    }
+    let Some((parent, tail)) = select.split_once('/') else {
+        return false;
+    };
+    let Some((child, test)) = tail.strip_suffix(']').and_then(|s| s.split_once('[')) else {
+        return false;
+    };
+    let Some((context, literal)) = test.split_once('=') else {
+        return false;
+    };
+    let space = [' ', '\t', '\r', '\n'];
+    is_ascii_ncname(parent)
+        && is_ascii_ncname(child)
+        && context.trim_matches(space) == "."
+        && super::xpath_string_literal(literal.trim_matches(space)).is_some_and(|value| {
+            value
+                .chars()
+                .all(|ch| ch.is_alphanumeric() || matches!(ch, ' ' | '-' | '_'))
+        })
+}
+
+pub(super) fn indexed_preceding_descendant_sibling(select: &str) -> bool {
+    if select.len() > 4096 {
+        return false;
+    }
+    let Some((first, rest)) = select.split_once("/../") else {
+        return false;
+    };
+    let Some((second, name)) = rest.split_once("/following-sibling::") else {
+        return false;
+    };
+    first
+        .strip_prefix("preceding::")
+        .is_some_and(super::super::positive_wildcard_position)
+        && second
+            .strip_prefix("descendant::")
+            .is_some_and(super::super::positive_wildcard_position)
+        && is_ascii_ncname(name)
+}
+
 fn preceding_parent_following(select: &str) -> bool {
     select
         .strip_suffix("/../following::*")
@@ -373,7 +426,10 @@ fn named_child_path_union(select: &str) -> bool {
     (2..=8).contains(&alternatives.clone().count())
         && alternatives.all(|path| {
             let path = path.trim();
-            let path = path.strip_prefix('/').unwrap_or(path);
+            let path = path
+                .strip_prefix('/')
+                .or_else(|| path.strip_prefix("./"))
+                .unwrap_or(path);
             let mut steps = path.split('/');
             (1..=8).contains(&steps.clone().count()) && steps.all(is_ascii_ncname)
         })
@@ -486,4 +542,14 @@ fn explicit_relative_pi_target(select: &str) -> bool {
             .and_then(|tail| tail.strip_suffix(')'))
             .and_then(super::xpath_string_literal)
             .is_some_and(|target| target == "*" || is_ascii_ncname(target))
+}
+
+pub(super) fn wildcard_axis_named_child(select: &str) -> bool {
+    select.len() <= 4096
+        && select.split_once('/').is_some_and(|(axis, name)| {
+            matches!(
+                axis,
+                "self::*" | "child::*" | "descendant::*" | "descendant-or-self::*"
+            ) && is_ascii_ncname(name)
+        })
 }

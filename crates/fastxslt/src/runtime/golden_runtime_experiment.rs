@@ -4797,12 +4797,32 @@ fn evaluate_xslt10_context_translate_starts_with(
     control
         .charge(WorkDomain::XPathOperation, 2)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    let translated = crate::xpath::static_string_experiment::evaluate_translate(
-        &value,
+    if expression.prefix.is_empty() {
+        return Ok(true);
+    }
+    let translate = crate::xpath::static_string_experiment::character_translation(
         &expression.search,
         &expression.replacement,
     );
-    Ok(translated.starts_with(&expression.prefix))
+    let mut source_chars = value.chars();
+    for expected in expression.prefix.chars() {
+        loop {
+            let Some(ch) = source_chars.next() else {
+                return Ok(false);
+            };
+            // Deletions can consume the entire source without emitting a scalar.
+            control
+                .poll_cancellation(WorkDomain::XPathOperation)
+                .map_err(|failure| control_failure(failure, inputs.request_id))?;
+            if let Some(mapped) = translate(ch) {
+                if mapped != expected {
+                    return Ok(false);
+                }
+                break;
+            }
+        }
+    }
+    Ok(true)
 }
 
 fn evaluate_xslt10_variable_string_length_comparison(
@@ -5524,7 +5544,7 @@ fn evaluate_xslt10_context_number_is_nan(
     control
         .charge(WorkDomain::XPathOperation, 1)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    Ok(crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(&lexical).is_none())
+    Ok(crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(&lexical).is_none())
 }
 
 fn evaluate_context_string_length(
@@ -6757,20 +6777,35 @@ fn append_text(
     if value.is_empty() {
         return Ok(());
     }
-    if !matches!(nodes.last(), Some(ResultNode::Text(_))) {
+    charged_text_destination(nodes, value.len(), request_id, control)?.push_str(value);
+    Ok(())
+}
+
+// A caller with an exact nonzero UTF-8 length can fill the result directly
+// after the same coalescing and byte charges as a complete text value.
+fn charged_text_destination<'a>(
+    nodes: &'a mut Vec<ResultNode>,
+    bytes: usize,
+    request_id: &str,
+    control: &mut InvocationControl,
+) -> Result<&'a mut String, ExecutionFailure> {
+    debug_assert_ne!(bytes, 0);
+    let new_node = !matches!(nodes.last(), Some(ResultNode::Text(_)));
+    if new_node {
         control
             .charge(WorkDomain::ResultNode, 1)
             .map_err(|failure| control_failure(failure, request_id))?;
     }
     control
-        .charge(WorkDomain::ResultTextByte, value.len())
+        .charge(WorkDomain::ResultTextByte, bytes)
         .map_err(|failure| control_failure(failure, request_id))?;
-    if let Some(ResultNode::Text(existing)) = nodes.last_mut() {
-        existing.push_str(value);
-    } else {
-        nodes.push(ResultNode::Text(value.to_owned()));
+    if new_node {
+        nodes.push(ResultNode::Text(String::with_capacity(bytes)));
     }
-    Ok(())
+    let Some(ResultNode::Text(text)) = nodes.last_mut() else {
+        unreachable!("charged text destination")
+    };
+    Ok(text)
 }
 
 fn append_disable_output_escaping_text(

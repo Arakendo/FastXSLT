@@ -1175,3 +1175,58 @@ fn b34_additive_chains_preserve_shared_precedence_and_focus() {
         }
     }
 }
+
+#[test]
+fn selected_local_integer_preserves_numeric_position() {
+    let source = input("<doc><item>a</item><item>b</item></doc>");
+    let sheet = |literal: &str| {
+        format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output method="text"/><xsl:template match="doc">
+    <xsl:variable name="n" select="{literal}"/><xsl:variable name="frag">2</xsl:variable>
+    <xsl:value-of select="item[$n]"/>|<xsl:value-of select="item[$frag]"/>|<xsl:value-of select="$n"/>
+    </xsl:template></xsl:stylesheet>"#
+        )
+    };
+    for (literal, expected) in [
+        ("2", "b|a|2"),
+        ("000000000000002", "b|a|2"),
+        ("999999999999999", "|a|999999999999999"),
+    ] {
+        let xml = sheet(literal);
+        assert_eq!(
+            execute(
+                &compiler_program(&xml, false),
+                &source,
+                "ordinary",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+        source_arithmetic::measured_controls(
+            &compiler_program(&xml, true),
+            &source,
+            expected,
+            &[WorkDomain::XPathOperation, WorkDomain::ResultNode],
+        );
+    }
+    for literal in ["0", "00", "2.0", "-2", "+2", "2*1", "0000000000000002"] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet(literal))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{literal}"
+        );
+    }
+    let future = sheet("2").replace("1.0", "2.0");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &future)]).unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+    let dup = sheet("2").replace("name=\"frag\"", "name=\"n\"");
+    assert_eq!(selected(&[(PRINCIPAL, &dup)]).unwrap_err().code, "FXST0017");
+    let content = sheet("2").replace("select=\"2\"/>", "select=\"2\">3</xsl:variable>");
+    assert!(selected(&[(PRINCIPAL, &content)]).is_err());
+}

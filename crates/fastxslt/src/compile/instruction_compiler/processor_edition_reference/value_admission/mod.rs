@@ -137,6 +137,22 @@ pub(super) fn normalize_space(expression: &str) -> bool {
         })
 }
 
+pub(super) fn literal_wrapped_variable(expression: &str) -> Option<&str> {
+    use crate::xpath::static_string_experiment::{quoted_literal, split_arguments};
+
+    if expression.len() > 4096 {
+        return None;
+    }
+    let arguments = split_arguments(expression.strip_prefix("concat(")?.strip_suffix(')')?, 3)?;
+    let [prefix, variable, suffix] = arguments.as_slice() else {
+        return None;
+    };
+    quoted_literal(prefix)?;
+    quoted_literal(suffix)?;
+    let name = variable.strip_prefix('$')?;
+    is_ascii_ncname(name).then_some(name)
+}
+
 pub(super) fn concatenation(expression: &str) -> bool {
     root_filtered_concat(expression)
         || quoted_arguments(expression, "concat", 2, 4096).is_some()
@@ -1922,6 +1938,25 @@ pub(super) fn literal_formatted_number_conversion(expression: &str) -> bool {
             .is_some_and(literal_default_format)
 }
 
+fn format_literal_product(number: &str) -> bool {
+    number.split_once('*').is_some_and(|(left, right)| {
+        let right = right.trim();
+        format_numeric_literal(left.trim())
+            && ((!right.starts_with('-') && format_numeric_literal(right))
+                || right
+                    .strip_prefix('(')
+                    .and_then(|value| value.strip_suffix(')'))
+                    .is_some_and(|value| format_numeric_literal(value.trim())))
+    })
+}
+
+fn numeric_shape(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .bytes()
+            .all(|b| matches!(b, b'0' | b'#' | b',' | b'.'))
+}
+
 pub(super) fn literal_default_format(expression: &str) -> bool {
     if expression.len() > 4096 {
         return false;
@@ -1939,15 +1974,7 @@ pub(super) fn literal_default_format(expression: &str) -> bool {
             .strip_prefix("round(")
             .and_then(|s| s.strip_suffix(')'))
             .is_some_and(|s| format_numeric_literal(s.trim()))
-        || number.split_once('*').is_some_and(|(left, right)| {
-            let right = right.trim();
-            format_numeric_literal(left.trim())
-                && ((!right.starts_with('-') && format_numeric_literal(right))
-                    || right
-                        .strip_prefix('(')
-                        .and_then(|value| value.strip_suffix(')'))
-                        .is_some_and(|value| format_numeric_literal(value.trim())))
-        })
+        || format_literal_product(number)
         || number.split_once(" div ").is_some_and(|(left, right)| {
             let (left, right) = (left.trim(), right.trim());
             !left.starts_with('+')
@@ -1963,12 +1990,6 @@ pub(super) fn literal_default_format(expression: &str) -> bool {
                 .or_else(|| picture.strip_suffix('\u{2030}'))
                 .unwrap_or(picture);
             let affixed = picture.trim_matches(|c: char| c.is_ascii_alphabetic() || c == ' ');
-            let numeric_shape = |value: &str| {
-                !value.is_empty()
-                    && value
-                        .bytes()
-                        .all(|b| matches!(b, b'0' | b'#' | b',' | b'.'))
-            };
             let decorated_numeric = |value: &str| {
                 let inner = value
                     .strip_prefix('(')

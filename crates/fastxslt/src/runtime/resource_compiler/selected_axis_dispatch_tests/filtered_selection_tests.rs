@@ -78,6 +78,30 @@ fn rooted_dispatch_requires_a_direct_named_element_child() {
 }
 
 #[test]
+fn rooted_presence_dispatch_selects_all_direct_element_children() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/seed">
+        <xsl:apply-templates select="//item[photo]/*"/>|<xsl:value-of select="name()"/></xsl:for-each></xsl:template>
+        <xsl:template match="*"><xsl:value-of select="@id"/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template>
+        </xsl:stylesheet>"#;
+    let program = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    let source = input(
+        "<r xmlns:p='urn:p'><seed/><item><photo id='A'/>ignore<!--skip--><p:x id='B'/><photo id='C'/></item><item><x><photo/></x></item><item><p:photo/></item><p:item><photo/></p:item><g><item><photo id='D'/></item></g></r>",
+    );
+    controls(&program, &source, "A:1/4;B:2/4;C:3/4;D:4/4;|seed");
+    controls(
+        &program,
+        &input("<r><seed/><item photo='yes'/></r>"),
+        "|seed",
+    );
+    let forward = sheet.replace("1.0", "2.0");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &forward)]).unwrap_err().code,
+        "FXAR0031"
+    );
+}
+
+#[test]
 fn rooted_child_existence_dispatch_bounds() {
     let compile = |path: &str, attrs: &str, body: &str| {
         let sheet = format!(
@@ -87,6 +111,7 @@ fn rooted_child_existence_dispatch_bounds() {
     };
     let name = "a".repeat(4096 - "//a[]".len());
     assert!(compile(&format!("//a[{name}]"), "", "").is_ok());
+    assert!(compile(&format!("//a[{}]/*", &name[2..]), "", "").is_ok());
     for (path, attrs, body) in [
         (format!("//a[{name}b]").as_str(), "", ""),
         ("//a[p:b]", "", ""),
@@ -95,7 +120,12 @@ fn rooted_child_existence_dispatch_bounds() {
         ("//a[@b]", "", ""),
         ("//a[b/c]", "", ""),
         ("//a[b][c]", "", ""),
-        ("//a[b]/*", "", ""),
+        ("//a[b]/*/*", "", ""),
+        ("//a[b]/*[1]", "", ""),
+        ("//a[b]/*", "mode='m'", ""),
+        ("//a[b]/*", "", "<xsl:sort/>"),
+        ("//a[b]/*", "", "<xsl:with-param name='p' select='1'/>"),
+        (format!("//a[{name}]/*").as_str(), "", ""),
         ("//a[b]|//c[d]", "", ""),
         ("//a[b]", "mode='m'", ""),
         ("//a[b]", "", "<xsl:sort/>"),
@@ -709,5 +739,147 @@ fn rooted_grandchild_count_dispatch_uses_only_element_steps() {
             assert_eq!(failure.category, FailureCategory::Unsupported);
             assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
         }
+    }
+}
+
+#[test]
+fn preceding_text_dispatch_uses_document_order_and_restores_focus() {
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:apply-templates select="r/f"/></xsl:template>
+        <xsl:template match="f"><xsl:apply-templates select="preceding::text()"/>|<xsl:value-of select="name(.)"/></xsl:template>
+        <xsl:template match="text()"><xsl:value-of select="."/>:<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>;</xsl:template>
+    </xsl:stylesheet>"#;
+    let source = input("<r a='skip'>A<b>B</b><!--skip--> <?skip x?>C<f>own</f>later</r>");
+    let program = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    controls(&program, &source, "A:1/4;B:2/4; :3/4;C:4/4;|f");
+    controls(&program, &input("<r><f>own</f>later</r>"), "|f");
+    let stripped = sheet.replace(
+        "<xsl:output",
+        r#"<xsl:strip-space elements="*"/><xsl:output"#,
+    );
+    controls(
+        &selected(&[(PRINCIPAL, &stripped)]).unwrap(),
+        &source,
+        "A:1/3;B:2/3;C:3/3;|f",
+    );
+    for changed in [
+        sheet.replace("preceding::text()", "preceding::text()[1]"),
+        sheet.replace("preceding::text()", r#"preceding::text()" mode="m"#),
+        sheet.replace("1.0", "2.0"),
+        sheet.replace(
+            r#"preceding::text()"/>"#,
+            r#"preceding::text()"><xsl:sort/></xsl:apply-templates>"#,
+        ),
+    ] {
+        let failure = selected(&[(PRINCIPAL, &changed)]).unwrap_err();
+        assert_eq!(failure.category, FailureCategory::Unsupported);
+        assert_eq!(failure.code, "FXAR0031");
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn two_child_context_equality_dispatch_uses_element_string_values() {
+    let source = input(
+        "<r xmlns:p='urn:p'><g><s>O<b>p</b>en</s><s>open</s><s> Open </s><p:s>Open</p:s></g><g><s>Open</s><s/><s>雪</s></g><s>Open</s></r>",
+    );
+    let path = "g/s[. = 'Open']";
+    let xml = format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/><xsl:template match="r"><xsl:apply-templates select="{path}"/>|<xsl:value-of select="name(.)"/></xsl:template>
+        <xsl:template match="s"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template>
+    </xsl:stylesheet>"#
+    );
+    for (selection, expected) in [
+        (path, "1/2:Open;2/2:Open;|r"),
+        ("g/s[.=&quot;雪&quot;]", "1/1:雪;|r"),
+        ("g/s[.=' Open ']", "1/1: Open ;|r"),
+        ("g/s[.='']", "1/1:;|r"),
+        ("g/s[.='absent']", "|r"),
+    ] {
+        controls(
+            &selected(&[(PRINCIPAL, &xml.replace(path, selection))]).unwrap(),
+            &source,
+            expected,
+        );
+    }
+    for excluded in [
+        "g/s[.!='Open']",
+        "g/s[.=$v]",
+        "g/s[.='Open'][1]",
+        "g/s[.='Open' or .='x']",
+        "g/*[.='Open']",
+        "g/s[.='Open']/b",
+        r#"g/s[.='Open']" mode="visit"#,
+    ] {
+        let failure = selected(&[(PRINCIPAL, &xml.replace(path, excluded))]).unwrap_err();
+        assert_eq!(failure.code, "FXAR0031", "{excluded}");
+    }
+    let forward = xml.replace("1.0", "2.0");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &forward)]).unwrap_err().code,
+        "FXAR0031"
+    );
+}
+
+#[test]
+fn selected_b39_named_child_descendant_dispatch() {
+    let xml = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+      <xsl:output method="text"/>
+      <xsl:template match="r"><xsl:apply-templates select="a//b"/>|<xsl:value-of select="name(.)"/></xsl:template>
+      <xsl:template match="b"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template>
+    </xsl:stylesheet>"#;
+    let program = selected(&[(PRINCIPAL, xml)]).unwrap();
+    controls(
+        &program,
+        &input(
+            "<r xmlns:p='urn:p'><b>skip</b><a><b>one</b><a><b>two</b></a><p:b>skip</p:b></a><p:a><b>skip</b></p:a><a><c><b>雪</b></c></a></r>",
+        ),
+        "1/3:one;2/3:two;3/3:雪;|r",
+    );
+    controls(&program, &input("<r><a/><c><a><b/></a></c></r>"), "|r");
+    for excluded in ["a//b[1]", "a//b//c", "a//b/@k", "a//b\" mode=\"m"] {
+        let error = selected(&[(PRINCIPAL, &xml.replace("a//b", excluded))]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported);
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+    assert!(selected(&[(PRINCIPAL, &xml.replace("1.0", "2.0"))]).is_err());
+}
+
+#[test]
+fn selected_b39_wildcard_axis_named_child_dispatch() {
+    let xml = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+      <xsl:output method="text"/>
+      <xsl:template match="r"><xsl:apply-templates select="self::*/n"/>|<xsl:value-of select="name(.)"/></xsl:template>
+      <xsl:template match="n"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template>
+    </xsl:stylesheet>"#;
+    let source = input(
+        "<r xmlns:p='urn:p'><n>A</n><p:q><n>B</n><x><n>C</n></x><p:n>skip</p:n></p:q><n>D</n><y><n>E</n></y></r>",
+    );
+    for (axis, expected) in [
+        ("self", "1/2:A;2/2:D;|r"),
+        ("child", "1/2:B;2/2:E;|r"),
+        ("descendant", "1/3:B;2/3:C;3/3:E;|r"),
+        ("descendant-or-self", "1/5:A;2/5:B;3/5:C;4/5:D;5/5:E;|r"),
+    ] {
+        let sheet = xml.replace("self::", &format!("{axis}::"));
+        for profile in [false, true] {
+            let program = compiler_program(&sheet, profile);
+            controls(&program, &source, expected);
+            controls(&program, &input("<r><x/></r>"), "|r");
+        }
+    }
+    for excluded in [
+        xml.replace("1.0", "2.0"),
+        xml.replace("self::*/n", "ancestor::*/n"),
+        xml.replace("self::*/n", "self::*/n[1]"),
+        xml.replace("self::*/n", "self::*/n/m"),
+        xml.replace("self::*/n", r#"self::*/n" mode="visit"#),
+        xml.replace("self::*/n", &format!("self::*/{}", "n".repeat(4096))),
+    ] {
+        let error = selected(&[(PRINCIPAL, &excluded)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported);
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
     }
 }

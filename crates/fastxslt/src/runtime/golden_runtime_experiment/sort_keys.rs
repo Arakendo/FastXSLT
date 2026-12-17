@@ -7,6 +7,7 @@ use super::{
     evaluate_location_path_controlled, evaluate_source_path_union, failure_at, key_lookup,
     value_evaluator,
 };
+use std::borrow::Cow;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 #[derive(Debug)]
@@ -67,6 +68,20 @@ pub(super) fn sort_selected_nodes(
     variables: &RuntimeVariables,
     control: &mut InvocationControl,
 ) -> Result<Vec<NodeId>, ExecutionFailure> {
+    sort_node_selection(inputs, Cow::Owned(selected), sorts, variables, control)
+        .map(Cow::into_owned)
+}
+
+// Borrow variable-backed selections through key evaluation. Only an actual
+// reordering needs its own output vector. Owned selections keep their buffer
+// on the unsorted and singleton paths.
+pub(super) fn sort_node_selection<'s>(
+    inputs: &SequenceInputs<'_>,
+    selected: Cow<'s, [NodeId]>,
+    sorts: &[SortKey],
+    variables: &RuntimeVariables,
+    control: &mut InvocationControl,
+) -> Result<Cow<'s, [NodeId]>, ExecutionFailure> {
     if sorts.is_empty() {
         return Ok(selected);
     }
@@ -82,7 +97,7 @@ pub(super) fn sort_selected_nodes(
         .expect("source-node sorting requires a source document");
     let mut keyed = Vec::with_capacity(selected.len());
     let focus_size = selected.len();
-    for (offset, node) in selected.into_iter().enumerate() {
+    for (offset, &node) in selected.iter().enumerate() {
         let mut values = Vec::with_capacity(sorts.len());
         for (sort, sort_control) in sorts.iter().zip(&sort_controls) {
             let value = evaluate_sort_key_value(
@@ -105,7 +120,8 @@ pub(super) fn sort_selected_nodes(
         }
         keyed.push((node, values));
     }
-    sort_keyed_items(inputs.request_id, keyed, &sort_controls, control)
+    drop(selected);
+    sort_keyed_items(inputs.request_id, keyed, &sort_controls, control).map(Cow::Owned)
 }
 
 pub(super) fn sort_keyed_items<T>(
@@ -446,7 +462,8 @@ fn evaluate_xslt10_child_name_variable_sort(
     variables: &RuntimeVariables,
     control: &mut InvocationControl,
 ) -> Result<String, ExecutionFailure> {
-    let expected = sort_variable(inputs, variable, variables, control)?;
+    use value_evaluator::EqualityOperand;
+    let expected = value_evaluator::child_name_operand(inputs, variable, variables, control)?;
     for child in source.children(node) {
         control
             .charge(WorkDomain::XPathNodeVisit, 1)
@@ -454,12 +471,32 @@ fn evaluate_xslt10_child_name_variable_sort(
         if source.kind(*child) != NodeKind::Element {
             continue;
         }
-        let matches = source.name(*child).is_some_and(|name| {
-            source.prefix(*child).map_or_else(
-                || name.local == expected,
-                |prefix| format!("{prefix}:{}", name.local) == expected,
-            )
-        });
+        let Some(name) = source.name(*child) else {
+            continue;
+        };
+        let same_name = |text: &str| match source.prefix(*child) {
+            None => text == name.local,
+            Some(prefix) => text.split_once(':') == Some((prefix, name.local.as_str())),
+        };
+        // An element QName is nonempty and cannot be an XPath number.
+        let matches = match &expected {
+            EqualityOperand::Boolean(value) => *value,
+            EqualityOperand::Number(_) => false,
+            EqualityOperand::String(value) | EqualityOperand::Temporary(value) => same_name(value),
+            EqualityOperand::Nodes(values) => {
+                let mut found = false;
+                for text in values {
+                    control
+                        .charge(WorkDomain::XPathOperation, 1)
+                        .map_err(|error| control_failure(error, inputs.request_id))?;
+                    if same_name(text) {
+                        found = true;
+                        break;
+                    }
+                }
+                found
+            }
+        };
         if matches {
             return selected_sort_string(source, Some(*child), inputs.request_id, control);
         }

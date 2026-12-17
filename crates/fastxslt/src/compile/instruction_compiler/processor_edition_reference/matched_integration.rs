@@ -169,7 +169,17 @@ fn special_decimal_format(document: &Document, element: NodeId) -> bool {
     if !meaningful_children(document, element).is_empty() {
         return false;
     }
-    if document.attributes(element).len() != 1 {
+    let count = document.attributes(element).len();
+    if let Some(name) = optional_attribute(document, element, None, "name") {
+        if count != 2
+            || name.len() > 128
+            || !name.is_ascii()
+            || !is_ascii_ncname(name)
+            || optional_attribute(document, element, None, "minus-sign").is_none()
+        {
+            return false;
+        }
+    } else if count != 1 {
         return value_admission::paired_symbols(document, element);
     }
     if let Some(marker) = optional_attribute(document, element, None, "percent")
@@ -209,6 +219,16 @@ fn validate_selected_template_pattern(
         .enumerate()
     {
         let (compiled, _) = compiler::compile_match_pattern(document, child, part)?;
+        if matches!(version, LocalVersion::LegacyNormal)
+            && pattern == Some(part)
+            && (selected_id_attribute_threshold(part, &compiled)
+                || selected_named_attribute_threshold(part, &compiled)
+                || selected_rooted_descendant(part, &compiled)
+                || selected_descendant_position(part, &compiled)
+                || selected_standalone_attribute_predicate(part, &compiled))
+        {
+            continue;
+        }
         // Compare the two already compiled arms without reparsing either.
         let arm = if pair {
             predicate_union_arm(part, &compiled)
@@ -394,7 +414,7 @@ fn lower_validated_module(
                 name,
                 &mut |document, element| {
                     validate_template_attributes(document, element, version)?;
-                    validate_literal_parameters(document, element, edition)
+                    validate_literal_parameters(document, element, edition, version)
                 },
                 &mut |document, parent, excluded, bindings| {
                     body_excluding(
@@ -404,6 +424,7 @@ fn lower_validated_module(
                         version,
                         0,
                         StaticBindings {
+                            plain_source_slots: &[],
                             locals: bindings,
                             globals: &globals,
                         },
@@ -720,6 +741,180 @@ fn selected_sequence_pattern(
     })
 }
 
+fn selected_standalone_attribute_predicate(
+    lexical: &str,
+    pattern: &crate::xslt::golden_semantics_experiment::MatchPattern,
+) -> bool {
+    use crate::xslt::golden_semantics_experiment::MatchPattern;
+    // Shared compilation validates the name literal or presence test.
+    lexical.len() <= 4096
+        && lexical.is_ascii()
+        && match pattern {
+            MatchPattern::AttributeNameEquals(_) => true,
+            MatchPattern::AnyElementWithAttribute(name) => {
+                lexical.starts_with("node()[@") && name.namespace.is_none()
+            }
+            _ => false,
+        }
+}
+
+fn selected_descendant_position(
+    lexical: &str,
+    pattern: &crate::xslt::golden_semantics_experiment::MatchPattern,
+) -> bool {
+    use crate::xslt::golden_semantics_experiment::{MatchPattern, NamedSiblingBoundary};
+    if lexical.len() > 4096 || !lexical.is_ascii() {
+        return false;
+    }
+    let Some((path, predicate)) = lexical.strip_suffix(']').and_then(|p| p.split_once('[')) else {
+        return false;
+    };
+    if !selected_named_descendant_pattern(path) {
+        return false;
+    }
+    match pattern {
+        MatchPattern::Path(_) => positive_position(predicate),
+        MatchPattern::DescendantElementAtNamedSiblingBoundary {
+            boundary: NamedSiblingBoundary::NotExact(_),
+            ..
+        } => predicate
+            .trim()
+            .strip_prefix("position()")
+            .and_then(|p| p.trim_start().strip_prefix("!="))
+            .is_some_and(|digits| positive_position(digits.trim())),
+        _ => false,
+    }
+}
+
+fn positive_wildcard_position(step: &str) -> bool {
+    step.strip_prefix("*[")
+        .and_then(|s| s.strip_suffix(']'))
+        .is_some_and(positive_position)
+}
+
+fn positive_position(digits: &str) -> bool {
+    digits.bytes().all(|byte| byte.is_ascii_digit()) && digits.parse::<u32>().is_ok_and(|n| n > 0)
+}
+
+fn selected_rooted_descendant(
+    lexical: &str,
+    pattern: &crate::xslt::golden_semantics_experiment::MatchPattern,
+) -> bool {
+    use crate::xpath::path_experiment::PathStep;
+    use crate::xslt::golden_semantics_experiment::MatchPattern;
+
+    let MatchPattern::Path(path) = pattern else {
+        return false;
+    };
+    if lexical.len() > 4096 || !lexical.is_ascii() || !path.is_bounded_descendant_named_match_path()
+    {
+        return false;
+    }
+    let Some(tail) = lexical.strip_prefix("//") else {
+        return false;
+    };
+    if !path.has_no_predicates() {
+        // Shared bounded-path validation permits a single position or an
+        // attribute test here. Admit only a literal position on the named step.
+        let [PathStep::ChildNamed(name)] = path.steps.as_slice() else {
+            return false;
+        };
+        return tail
+            .strip_prefix(name.as_str())
+            .and_then(|suffix| suffix.strip_prefix('['))
+            .and_then(|digits| digits.strip_suffix(']'))
+            .is_some_and(positive_position);
+    }
+    match path.steps.as_slice() {
+        // Shared lowering has already removed the static true predicate.
+        [PathStep::ChildNamed(name)] => tail.strip_suffix("[true()]") == Some(name.as_str()),
+        [
+            PathStep::ChildNamed(ancestor),
+            PathStep::DescendantOrSelfAnyNode,
+            PathStep::ChildNamed(leaf),
+        ] => tail.split_once("//") == Some((ancestor.as_str(), leaf.as_str())),
+        _ => false,
+    }
+}
+
+fn selected_named_attribute_threshold(
+    lexical: &str,
+    pattern: &crate::xslt::golden_semantics_experiment::MatchPattern,
+) -> bool {
+    use crate::xslt::golden_semantics_experiment::{
+        MatchBooleanPredicate, MatchNumericRelation, MatchPattern,
+    };
+    let MatchPattern::ElementBooleanPredicate {
+        element,
+        predicate:
+            MatchBooleanPredicate::AttributeNumber {
+                attribute,
+                relation: MatchNumericRelation::Greater,
+                ..
+            },
+    } = pattern
+    else {
+        return false;
+    };
+    lexical.len() <= 4096
+        && lexical.is_ascii()
+        && element.namespace.is_none()
+        && attribute.namespace.is_none()
+        && lexical
+            .strip_suffix(']')
+            .and_then(|s| s.split_once("[@"))
+            .is_some_and(|(name, test)| {
+                name == element.local && selected_attribute_threshold_test(test)
+            })
+}
+
+fn selected_id_attribute_threshold(
+    lexical: &str,
+    pattern: &crate::xslt::golden_semantics_experiment::MatchPattern,
+) -> bool {
+    use crate::xpath::path_experiment::PathStep;
+    use crate::xslt::golden_semantics_experiment::{MatchPattern, Xslt10IdArgument};
+    let MatchPattern::Xslt10IdLookup(lookup) = pattern else {
+        return false;
+    };
+    if lexical.len() > 4096 || !lexical.is_ascii() {
+        return false;
+    }
+    let (Xslt10IdArgument::Literal(ids), Some(path)) = (&lookup.argument, &lookup.relative_path)
+    else {
+        return false;
+    };
+    let Some((call, step)) = lexical.strip_prefix("id(").and_then(|s| s.split_once(")/")) else {
+        return false;
+    };
+    if crate::xpath::static_string_experiment::quoted_literal(call) != Some(ids.as_str())
+        || ids.trim().is_empty()
+        || !ids.split_ascii_whitespace().all(is_ascii_ncname)
+        || path.has_no_predicates()
+    {
+        return false;
+    }
+    let Some((child, test)) = step.strip_suffix(']').and_then(|s| s.split_once("[@")) else {
+        return false;
+    };
+    let child_matches = match path.steps.as_slice() {
+        [PathStep::ChildAnyElement] => child == "*",
+        [PathStep::ChildNamed(name)] => child == name && is_ascii_ncname(child),
+        _ => false,
+    };
+    child_matches && selected_attribute_threshold_test(test)
+}
+
+fn selected_attribute_threshold_test(test: &str) -> bool {
+    let Some((attribute, threshold)) = test.split_once('>') else {
+        return false;
+    };
+    let threshold = threshold.trim();
+    is_ascii_ncname(attribute.trim_end())
+        && threshold.bytes().all(|b| b.is_ascii_digit())
+        && threshold.parse::<i32>().is_ok()
+}
+
 fn selected_id_pattern(
     lexical: &str,
     pattern: &crate::xslt::golden_semantics_experiment::MatchPattern,
@@ -974,7 +1169,7 @@ fn lower_selected_template(
     version: LocalVersion,
     globals: &[String],
 ) -> Result<crate::xslt::golden_semantics_experiment::Template, CompileFailure> {
-    validate_literal_parameters(document, template, edition)?;
+    validate_literal_parameters(document, template, edition, version)?;
     compiler::compile_template_with_body_and_validation(
         document,
         template,
@@ -987,6 +1182,7 @@ fn lower_selected_template(
                 version,
                 0,
                 StaticBindings {
+                    plain_source_slots: &[],
                     locals: bindings,
                     globals,
                 },
@@ -1000,9 +1196,9 @@ fn validate_literal_parameters(
     document: &Document,
     element: NodeId,
     edition: Edition,
+    version: LocalVersion,
 ) -> Result<(), CompileFailure> {
-    // Named and matched declarations retain their respective shared validation
-    // owners. This guard only establishes policy-independent default eligibility.
+    // The shared parameter compiler owns the default value and its type.
     for child in meaningful_children(document, element) {
         if !is_xslt_element(document, child, "param") {
             continue;
@@ -1017,7 +1213,12 @@ fn validate_literal_parameters(
             }
         }
         if let Some(select) = optional_attribute(document, child, None, "select") {
-            if xpath_string_literal(select).is_none() {
+            let named_integer = matches!(version, LocalVersion::LegacyNormal)
+                && selected_positive_integer_literal(select)
+                && document.children(child).is_empty()
+                && optional_attribute(document, element, None, "name").is_some()
+                && optional_attribute(document, element, None, "match").is_none();
+            if !named_integer && xpath_string_literal(select).is_none() {
                 return Err(refusal(document, child));
             }
             ensure_no_meaningful_children(document, child, "xsl:param")?;
@@ -1306,12 +1507,39 @@ fn validate_output_attributes(
 }
 
 #[derive(Clone, Copy)]
+struct PlainSourceSlot {
+    index: usize,
+    steps: usize,
+}
+
+#[derive(Clone, Copy)]
 struct StaticBindings<'a> {
+    // Positions in locals, preserved as the sequence compiler copies a lexical
+    // prefix into child bodies. Never infer value kind from a name alone.
+    plain_source_slots: &'a [PlainSourceSlot],
     locals: &'a [String],
     globals: &'a [String],
 }
 
 impl StaticBindings<'_> {
+    fn iteration_variable(self, select: &str, version: LocalVersion) -> Option<(&str, usize)> {
+        let name = select.strip_prefix('$')?;
+        if !matches!(version, LocalVersion::LegacyNormal)
+            || select.len() > 4096
+            || !is_ascii_ncname(name)
+        {
+            return None;
+        }
+        self.plain_source_slots
+            .iter()
+            .find(|slot| {
+                self.locals
+                    .get(slot.index)
+                    .is_some_and(|local| local == name)
+            })
+            .map(|slot| (name, slot.steps))
+    }
+
     fn visible(self) -> Vec<String> {
         self.locals.iter().chain(self.globals).cloned().collect()
     }
@@ -1341,6 +1569,7 @@ fn body_excluding(
         return Err(refusal(document, parent));
     }
     let version = scoped_version(document, parent, edition, version)?;
+    let mut plain_source_slots = inherited.plain_source_slots.to_vec();
     compile_sequence_with_element_lowerer(
         document,
         parent,
@@ -1355,6 +1584,7 @@ fn body_excluding(
                 depth,
                 bindings,
                 inherited.globals,
+                &mut plain_source_slots,
                 out,
             )
         },
@@ -1373,13 +1603,14 @@ fn lower_sequence_element(
     depth: usize,
     bindings: &mut Vec<String>,
     globals: &[String],
+    plain_source_slots: &mut Vec<PlainSourceSlot>,
     out: &mut Vec<Instruction>,
 ) -> Result<(), CompileFailure> {
     let scope = StaticBindings {
+        plain_source_slots,
         locals: bindings,
         globals,
     };
-    let visible = scope.visible();
     let child_version = scoped_version(document, child, edition, version)?;
     let name = document.name(child).expect("sequence element");
     if name.namespace.as_deref() != Some(XSLT_NAMESPACE) {
@@ -1401,7 +1632,6 @@ fn lower_sequence_element(
                     depth,
                     scope,
                 )?);
-                return Ok(());
             }
             "fallback" if matches!(edition, Edition::Legacy) => {
                 // Section 15: ordinary instantiation is a no-op. Only
@@ -1409,11 +1639,9 @@ fn lower_sequence_element(
                 // Use shared fallback attribute validation; local-version
                 // declarations still pass through the guarded scope owner.
                 ensure_fallback_attributes(document, child)?;
-                return Ok(());
             }
             "text" => {
                 out.push(selected_text(document, child, child_version)?);
-                return Ok(());
             }
             "message" | "comment" | "processing-instruction"
                 if matches!(edition, Edition::Legacy) =>
@@ -1424,7 +1652,6 @@ fn lower_sequence_element(
                     _ => selected_message,
                 };
                 out.push(lower(document, child, child_version, depth, scope)?);
-                return Ok(());
             }
             "apply-templates" | "call-template" | "apply-imports"
                 if matches!(edition, Edition::Legacy) =>
@@ -1436,46 +1663,39 @@ fn lower_sequence_element(
                     bindings,
                     globals,
                 )?);
-                return Ok(());
             }
             "number" if matches!(edition, Edition::Legacy) => {
                 out.push(selected_number(document, child, child_version, bindings)?);
-                return Ok(());
             }
             "copy" if matches!(edition, Edition::Legacy) => {
                 out.push(selected_copy(document, child, child_version, depth, scope)?);
-                return Ok(());
             }
             "copy-of" if matches!(edition, Edition::Legacy) => {
                 out.push(selected_child_copy(document, child, child_version)?);
-                return Ok(());
             }
             "for-each" if matches!(edition, Edition::Legacy) => {
                 out.push(selected_child_iteration(
                     document, child, version, depth, scope,
                 )?);
-                return Ok(());
             }
-            "value-of" => {}
+            "value-of" => out.push(value_of(document, child, child_version, &scope.visible())?),
             "element" => {
                 out.push(computed_element(
                     document, child, edition, version, depth, scope,
                 )?);
-                return Ok(());
             }
             "variable" if matches!(edition, Edition::Legacy) => {
-                out.push(local_variable(
+                out.push(local_variable_with_proof(
                     document,
                     child,
                     child_version,
                     bindings,
                     globals,
+                    plain_source_slots,
                 )?);
-                return Ok(());
             }
             _ => return Err(refusal(document, child)),
         }
-        out.push(value_of(document, child, child_version, &visible)?);
     }
     Ok(())
 }
@@ -1608,6 +1828,39 @@ fn sole_literal_attribute_copy(
     Ok(instruction)
 }
 
+fn matched_wildcard_union(
+    document: &Document,
+    element: NodeId,
+    version: LocalVersion,
+) -> Result<Instruction, CompileFailure> {
+    let Some(parent) = document.parent(element) else {
+        return Err(refusal(document, element));
+    };
+    if !matches!(version, LocalVersion::LegacyNormal)
+        || !is_xslt_element(document, parent, "template")
+        || optional_attribute(document, parent, None, "match").is_none()
+        || optional_attribute(document, parent, None, "name").is_some()
+        || compiler::stylesheet_preprocessing::effective_xml_space_preserved(document, parent)?
+        || meaningful_children(document, parent).as_slice() != [element]
+    {
+        return Err(refusal(document, element));
+    }
+    let mut instruction = compile_copy_of(document, element)?;
+    let Instruction::CopyOfPathUnion {
+        alternatives,
+        recover_unattached_attributes,
+        ..
+    } = &mut instruction
+    else {
+        return Err(refusal(document, element));
+    };
+    if alternatives.len() != 2 {
+        return Err(refusal(document, element));
+    }
+    *recover_unattached_attributes = true;
+    Ok(instruction)
+}
+
 fn selected_child_copy(
     document: &Document,
     element: NodeId,
@@ -1615,7 +1868,18 @@ fn selected_child_copy(
 ) -> Result<Instruction, CompileFailure> {
     require_probe_attribute_set(document, element, "select")?;
     let raw = required_attribute(document, element, None, "select")?;
-    if raw == "@*" {
+    if raw.len() <= 4096
+        && raw.split_once('|').is_some_and(|(a, b)| {
+            let space = [' ', '\t', '\r', '\n'];
+            matches!(
+                (a.trim_matches(space), b.trim_matches(space)),
+                ("*", "@*") | ("@*", "*")
+            )
+        })
+    {
+        return matched_wildcard_union(document, element, version);
+    }
+    if raw == "@*" || (raw.len() <= 4096 && raw.strip_prefix('@').is_some_and(is_ascii_ncname)) {
         return sole_literal_attribute_copy(document, element, version);
     }
     let select = raw.trim();
@@ -1636,6 +1900,48 @@ fn selected_child_copy(
             Err(refusal(document, element))
         };
     }
+    if matches!(version, LocalVersion::LegacyNormal) && selected_keys::literal_lookup(raw, version)
+    {
+        let instruction = compile_copy_of(document, element)?;
+        return match &instruction {
+            Instruction::CopyOfXslt10KeyLookup {
+                select,
+                recover_unattached_attributes: true,
+                ..
+            } if select.predicate.is_none() && select.tail.is_none() => Ok(instruction),
+            _ => Err(refusal(document, element)),
+        };
+    }
+    if matches!(version, LocalVersion::LegacyNormal)
+        && raw.len() <= 4096
+        && raw.is_ascii()
+        && select
+            .strip_prefix("*[local-name()=")
+            .and_then(|tail| tail.strip_suffix(']'))
+            .and_then(xpath_string_literal)
+            .is_some_and(is_ascii_ncname)
+    {
+        let mut instruction = compile_copy_of(document, element)?;
+        let Instruction::CopyOfLocationPath {
+            recover_unattached_attributes,
+            ..
+        } = &mut instruction
+        else {
+            return Err(refusal(document, element));
+        };
+        *recover_unattached_attributes = true;
+        return Ok(instruction);
+    }
+    selected_element_path_copy(document, element, version, raw)
+}
+
+fn selected_element_path_copy(
+    document: &Document,
+    element: NodeId,
+    version: LocalVersion,
+    raw: &str,
+) -> Result<Instruction, CompileFailure> {
+    let select = raw.trim();
     let relative_descendant = matches!(version, LocalVersion::LegacyNormal)
         && raw.len() <= 4096
         && raw.is_ascii()
@@ -1760,6 +2066,7 @@ fn selected_child_iteration(
 ) -> Result<Instruction, CompileFailure> {
     require_probe_attribute_set(document, element, "select")?;
     let select = required_attribute(document, element, None, "select")?;
+    let variable = scope.iteration_variable(select, version);
     let literal_key_selection =
         selected_keys::literal_iteration(document, element, select, version)?;
     let descendant_pi = select.len() <= 4096
@@ -1786,7 +2093,8 @@ fn selected_child_iteration(
     // secondary-document/namespace selection or sorting is implied.
     let union_iteration = selected_sorting::child_sort_union(select);
     let namespace_iteration = select == "namespace::*" && namespace_focus_reads(document, element);
-    if !namespace_iteration
+    if variable.is_none()
+        && !namespace_iteration
         && !mixed_child_iteration(document, element, select)
         && !union_iteration
         && !rooted_element_children(select, version)
@@ -1889,7 +2197,12 @@ fn selected_child_iteration(
     {
         return Err(refusal(document, element));
     }
-    let (sorts, sort_nodes) = selected_sorting::compile(document, element, union_iteration)?;
+    let (sorts, sort_nodes) = selected_sorting::compile(
+        document,
+        element,
+        union_iteration,
+        matches!(version, LocalVersion::LegacyNormal).then_some(scope),
+    )?;
     let compile_body = || {
         body_excluding(
             document,
@@ -1901,6 +2214,17 @@ fn selected_child_iteration(
             &sort_nodes,
         )
     };
+    if let Some((variable, steps)) = variable {
+        if !selected_sorting::local_iteration_keys(document, &sort_nodes, steps) {
+            return Err(refusal(document, element));
+        }
+        return Ok(Instruction::ForEachVariable {
+            variable: variable.to_owned(),
+            sorts,
+            body: compile_body()?,
+            location: document.location(element).clone(),
+        });
+    }
     if namespace_iteration {
         return super::super::namespace_focus_compiler::compile_with_body(
             document,
@@ -2429,6 +2753,73 @@ fn computed_element(
     }
 }
 
+fn local_static_variable(
+    document: &Document,
+    element: NodeId,
+    version: LocalVersion,
+    name: &str,
+    select: &str,
+) -> Result<Instruction, CompileFailure> {
+    let legacy_literal = matches!(version, LocalVersion::LegacyNormal)
+        && (selected_positive_integer_literal(select)
+            || (select.starts_with("contains(")
+                && select.len() <= 4096
+                && !select
+                    .chars()
+                    .any(|c| c.is_whitespace() && !matches!(c, ' ' | '\t' | '\r' | '\n'))
+                && value_admission::literal_string_boolean_value(select)));
+    if !legacy_literal && xpath_string_literal(select.trim()).is_none() {
+        return Err(refusal(document, element));
+    }
+    ensure_no_meaningful_children(document, element, "xsl:variable")?;
+    compile_static_atomic_variable(
+        name,
+        select,
+        document.location(element),
+        !matches!(version, LocalVersion::ModernWitness(_)),
+    )
+    .ok_or_else(|| refusal(document, element))
+}
+
+fn local_named_selection(select: &str) -> bool {
+    select.len() <= 4096
+        && select.is_ascii()
+        && (is_ascii_ncname(select)
+            || select.split_once("//").is_some_and(|(parent, descendant)| {
+                is_ascii_ncname(parent) && (descendant == "*" || is_ascii_ncname(descendant))
+            }))
+}
+
+fn local_variable_with_proof(
+    document: &Document,
+    child: NodeId,
+    child_version: LocalVersion,
+    bindings: &mut Vec<String>,
+    globals: &[String],
+    plain_source_slots: &mut Vec<PlainSourceSlot>,
+) -> Result<Instruction, CompileFailure> {
+    use crate::xpath::path_experiment::PathStep;
+    let slot = bindings.len();
+    let variable = local_variable(document, child, child_version, bindings, globals)?;
+    if matches!(child_version, LocalVersion::LegacyNormal)
+        && let Instruction::SourceNodeVariable { name, select, .. } = &variable
+        && bindings.get(slot) == Some(name)
+        && !globals.contains(name)
+        && select.is_plain_relative_child_path()
+        && (1..=2).contains(&select.steps.len())
+        && select
+            .steps
+            .iter()
+            .all(|step| matches!(step, PathStep::ChildNamed(name) if is_ascii_ncname(name)))
+    {
+        plain_source_slots.push(PlainSourceSlot {
+            index: slot,
+            steps: select.steps.len(),
+        });
+    }
+    Ok(variable)
+}
+
 fn local_variable(
     document: &Document,
     element: NodeId,
@@ -2460,7 +2851,18 @@ fn local_variable(
                 .is_some_and(|source| {
                     is_ascii_ncname(source) && bindings.iter().any(|bound| bound == source)
                 });
-        if local_alias
+        let child_path = matches!(version, LocalVersion::LegacyNormal)
+            && select.len() <= 4096
+            && select
+                .strip_suffix("/*")
+                .unwrap_or(select)
+                .split_once('/')
+                .is_some_and(|(parent, child)| is_ascii_ncname(parent) && is_ascii_ncname(child));
+        if child_path
+            || (matches!(version, LocalVersion::LegacyNormal)
+                && (matches!(select, "*[1]" | "position()" | "count(preceding::text())")
+                    || local_named_selection(select)))
+            || local_alias
             || matches!(select.trim(), "name()" | "name(.)")
             || select.strip_prefix('@').is_some_and(is_ascii_ncname)
         {
@@ -2475,17 +2877,7 @@ fn local_variable(
             bindings.push(name);
             return Ok(instruction);
         }
-        if xpath_string_literal(select.trim()).is_none() {
-            return Err(refusal(document, element));
-        }
-        ensure_no_meaningful_children(document, element, "xsl:variable")?;
-        let instruction = compile_static_atomic_variable(
-            &name,
-            select,
-            document.location(element),
-            !matches!(version, LocalVersion::ModernWitness(_)),
-        )
-        .expect("string literal passed shared eligibility");
+        let instruction = local_static_variable(document, element, version, &name, select)?;
         bindings.push(name);
         return Ok(instruction);
     }
@@ -2503,6 +2895,7 @@ fn local_variable(
             *child,
             child_version,
             &StaticBindings {
+                plain_source_slots: &[],
                 locals: bindings,
                 globals,
             }
@@ -2578,6 +2971,14 @@ fn selected_literal_variable_concat(
     else {
         return Ok(false);
     };
+    selected_concat_binding(name, bindings, location)
+}
+
+fn selected_concat_binding(
+    name: &str,
+    bindings: &[String],
+    location: &SourceLocation,
+) -> Result<bool, CompileFailure> {
     if !bindings.iter().any(|binding| binding == name) {
         return Err(invalid(
             "XPST0008",
@@ -2627,7 +3028,7 @@ fn selected_variable_concat(
     Ok(true)
 }
 
-fn selected_bound_child_predicate(
+fn selected_bound_step_predicate(
     document: &Document,
     element: NodeId,
     expression: &str,
@@ -2653,10 +3054,13 @@ fn selected_bound_child_predicate(
     if let Some((child, predicate)) = expression
         .strip_suffix(']')
         .and_then(|s| s.split_once('['))
-        && is_ascii_ncname(child)
         && predicate.is_ascii()
         && let Some((name, explicit)) =
             value_expression_compiler::parse_variable_position_predicate(predicate)
+        && (is_ascii_ncname(child)
+            || (matches!(version, LocalVersion::LegacyNormal)
+                && child == "preceding::text()"
+                && !explicit))
         // Keep the original bare [$name] spelling restriction.
         && (explicit || predicate.strip_prefix('$') == Some(name))
     {
@@ -2683,7 +3087,57 @@ fn selected_bound_child_value(
         validate_value_binding(document, element, name, bindings)?;
         return Ok(true);
     }
-    selected_bound_child_predicate(document, element, expression, version, bindings)
+    selected_bound_step_predicate(document, element, expression, version, bindings)
+}
+
+fn selected_bound_variable_value(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    bindings: &[String],
+    version: LocalVersion,
+    escaping: bool,
+) -> Result<Option<Instruction>, CompileFailure> {
+    if !matches!(version, LocalVersion::LegacyNormal)
+        || expression.len() > 4096
+        || !expression.is_ascii()
+    {
+        return Ok(None);
+    }
+    if let Some((name, _, _)) =
+        value_expression_compiler::parse_xslt10_variable_boolean_comparison(expression)
+        && bindings.iter().any(|binding| binding == name)
+    {
+        return lower_selected_value_of(document, element, version, escaping).map(Some);
+    }
+    let Some(value) =
+        value_expression_compiler::selected_variable_atomic_comparison(expression, bindings)
+            .or_else(|| {
+                value_expression_compiler::compile_xslt10_normalized_variable_translate(
+                    expression,
+                    |name, search, replacement| {
+                        search.len() == 1
+                            && replacement.len() == 1
+                            && bindings.iter().any(|binding| binding == name)
+                    },
+                )
+                .map(|translate| {
+                    ValueExpression::Xslt10NormalizedVariableTranslate(Box::new(translate))
+                })
+            })
+            .or_else(|| {
+                value_expression_compiler::compile_variable_contains(expression, |name| {
+                    bindings.iter().any(|binding| binding == name)
+                })
+            })
+    else {
+        return Ok(None);
+    };
+    let mut value = Some(value);
+    compile_value_of_with_validated_options(document, element, escaping, &mut |_, _, _, _| {
+        Ok(value.take().expect("one value-of expression"))
+    })
+    .map(Some)
 }
 
 fn value_of_with_options(
@@ -2744,6 +3198,12 @@ fn value_of_with_options(
     {
         return lower_selected_value_of(document, element, version, escaping);
     }
+    if matches!(version, LocalVersion::LegacyNormal)
+        && let Some(name) = value_admission::literal_wrapped_variable(expression)
+    {
+        selected_concat_binding(name, bindings, document.location(element))?;
+        return lower_selected_value_of(document, element, version, escaping);
+    }
     let concat = value_admission::translate_mapping_concat(expression).unwrap_or(expression);
     if selected_variable_concat(concat, version, bindings, document.location(element))?
         || selected_literal_variable_concat(
@@ -2757,7 +3217,7 @@ fn value_of_with_options(
     }
     if let Some(mut literal) = selected_constant_value(document, element, expression, version) {
         // Preserve the canonical value once; shared construction calls its lowerer once.
-        // Neither literals nor numeric introspection gain variable-initializer admission.
+        // This value-of admission does not extend to variable initializers.
         return compile_value_of_with_validated_options(
             document,
             element,
@@ -2773,6 +3233,11 @@ fn value_of_with_options(
             || value_admission::additive_chain(expression, bindings))
     {
         return lower_selected_value_of(document, element, version, escaping);
+    }
+    if let Some(instruction) =
+        selected_bound_variable_value(document, element, expression, bindings, version, escaping)?
+    {
+        return Ok(instruction);
     }
     let numeric_variable = selected_numeric_variable(expression, version);
     if !admitted_value(expression, version) && numeric_variable.is_none() {
@@ -2894,6 +3359,10 @@ fn selected_constant_value(
     selected_introspection::version_number(document, element, expression, version)
         .map(|number| number.to_string())
         .or_else(|| {
+            selected_introspection::availability(document, element, expression, version)
+                .map(|available| available.to_string())
+        })
+        .or_else(|| {
             (!matches!(version, LocalVersion::ModernWitness(_)) && expression.len() <= 4096)
                 .then(|| {
                     crate::xpath::constant_numeric_experiment::fold_finite_xpath_literal(expression)
@@ -2960,8 +3429,19 @@ fn rooted_named_child_path(select: &str) -> bool {
         && path.split('/').all(is_ascii_ncname)
 }
 
+fn indexed_sibling_value(path: &str, version: LocalVersion) -> bool {
+    matches!(version, LocalVersion::LegacyNormal)
+        && path.len() <= 4096
+        && path
+            .strip_prefix("preceding-sibling::")
+            .or_else(|| path.strip_prefix("following-sibling::"))
+            .is_some_and(positive_wildcard_position)
+}
+
 fn admitted_value(path: &str, version: LocalVersion) -> bool {
     xpath_string_literal(path).is_some()
+        || (matches!(version, LocalVersion::LegacyNormal) && path == "..")
+        || indexed_sibling_value(path, version)
         || !matches!(version, LocalVersion::ModernWitness(_))
             && value_admission::numeric_operation(path)
         || !matches!(version, LocalVersion::ModernWitness(_))

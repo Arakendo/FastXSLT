@@ -78,6 +78,7 @@ pub(super) fn measured_controls(
                 WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
                 WorkDomain::XPathOperation => limits.xpath_operations = limit,
                 WorkDomain::ResultNode => limits.result_nodes = limit,
+                WorkDomain::ResultTextByte => limits.result_text_bytes = limit,
                 WorkDomain::XdmStringValueNode => limits.xdm_string_value_nodes = limit,
                 _ => unreachable!(),
             }
@@ -665,3 +666,9 @@ mod literal_operands;
 
 #[path = "source_arithmetic_tests/axis_text_count_tests.rs"]
 mod axis_text_counts;
+
+#[path = "source_arithmetic_tests/named_increment_tests.rs"]
+mod named_increment;
+
+#[path = "source_arithmetic_tests/named_countdown_tests.rs"]
+mod named_countdown;

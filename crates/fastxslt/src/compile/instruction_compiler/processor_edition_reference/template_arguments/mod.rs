@@ -61,16 +61,27 @@ pub(super) fn compile(
             return Ok(instruction);
         }
     }
-    if !named && let Some(instruction) = super::selected_sorting::compile_apply(document, element)?
+    if !named
+        && let Some(instruction) = super::selected_sorting::compile_apply(
+            document,
+            element,
+            matches!(version, LocalVersion::LegacyNormal).then_some(super::StaticBindings {
+                plain_source_slots: &[],
+                locals: bindings,
+                globals,
+            }),
+        )?
     {
         return Ok(instruction);
     }
-    validate_arguments(document, element, named, bindings, globals)?;
+    validate_arguments(document, element, named, version, bindings, globals)?;
     if named {
         template_invocation_compiler::compile_call_template_with_content(
             document,
             element,
-            &mut |document, argument| compile_content(document, argument, version, bindings),
+            &mut |document, argument| {
+                compile_content(document, argument, version, bindings, globals)
+            },
         )
     } else {
         compile_apply_templates(document, element)
@@ -161,9 +172,25 @@ fn compile_dispatch_selection(
         )
         .map(Some);
     }
+    let legacy_selection = matches!(version, LocalVersion::LegacyNormal)
+        && (select == "preceding::text()"
+            || selection_admission::indexed_preceding_descendant_sibling(select)
+            || selection_admission::child_pair_context_equals(select)
+            || selection_admission::wildcard_axis_named_child(select)
+            || super::value_admission::named_child_descendants(select)
+            || (select.len() <= 4096
+                && select
+                    .strip_suffix("/*")
+                    .is_some_and(super::value_admission::descendant_child_presence)))
+        && document.attributes(element).len() == 1;
+    let indexed_children = matches!(version, LocalVersion::LegacyNormal)
+        && selection_admission::rooted_first_children(select)
+        && optional_attribute(document, element, None, "mode").is_none_or(is_ascii_ncname);
     let upward_node = matches!(select, "parent::node()" | "ancestor::node()");
     let named_root = select == "/" && optional_attribute(document, element, None, "mode").is_some();
     if (upward_node
+        || legacy_selection
+        || indexed_children
         || named_root
         || (selection_admission::select_only(document, element, select)
             && document.attributes(element).len() == 1))
@@ -222,10 +249,30 @@ fn validate_dispatch_attributes(
     Ok(())
 }
 
+// Admission only. The shared argument compiler owns numeric IR and conversion.
+fn local_increment<'a>(
+    document: &Document,
+    element: NodeId,
+    select: &'a str,
+    version: LocalVersion,
+) -> Option<&'a str> {
+    if !matches!(version, LocalVersion::LegacyNormal) || select.len() > 4096 {
+        return None;
+    }
+    let (left, right) = select.split_once('+')?;
+    let space = [' ', '\t', '\r', '\n'];
+    let name = left.trim_matches(space).strip_prefix('$')?;
+    (right.trim_matches(space) == "1"
+        && is_ascii_ncname(name)
+        && super::super::super::uses_xslt10_compatibility(document, element))
+    .then_some(name)
+}
+
 fn validate_arguments(
     document: &Document,
     element: NodeId,
     named: bool,
+    version: LocalVersion,
     bindings: &[String],
     globals: &[String],
 ) -> Result<(), CompileFailure> {
@@ -252,13 +299,19 @@ fn validate_arguments(
                 .iter()
                 .any(|node| document.kind(*node) != NodeKind::Text)
                 && !selected_argument_string_iteration(document, &content)?
-                && !(named && selected_argument_value_node(document, &content).is_some())
+                && !(named && selected_argument_value_node(document, &content, version).is_some())
             {
                 return Err(refusal(document, child));
             }
             continue;
         };
-        if let Some(variable) = select.strip_prefix('$').filter(|v| is_ascii_ncname(v)) {
+        let direct = select.strip_prefix('$').filter(|v| is_ascii_ncname(v));
+        let variable = if named {
+            direct.or_else(|| local_increment(document, child, select, version))
+        } else {
+            direct
+        };
+        if let Some(variable) = variable {
             if !bindings.iter().any(|binding| binding == variable) {
                 if globals.iter().any(|binding| binding == variable) {
                     return Err(refusal(document, child));
@@ -286,13 +339,26 @@ fn compile_content(
     argument: NodeId,
     version: LocalVersion,
     bindings: &[String],
+    globals: &[String],
 ) -> Result<crate::xslt::golden_semantics_experiment::TemplateArgumentValue, CompileFailure> {
     let content = compiler::stylesheet_preprocessing::constructor_children(document, argument)?;
-    if let Some(node) = selected_argument_value_node(document, &content) {
+    if let Some(node) = selected_argument_value_node(document, &content, version) {
         require_probe_attribute_set(document, node, "select")?;
         ensure_no_meaningful_children(document, node, "xsl:value-of")?;
         let expression = required_attribute(document, node, None, "select")?;
-        let lowered = if let Some((left, right)) = variable_sum(expression) {
+        let lowered = if let Some(name) = local_decrement(expression, version) {
+            if !bindings.iter().any(|binding| binding == name) {
+                if globals.iter().any(|binding| binding == name) {
+                    return Err(refusal(document, node));
+                }
+                return Err(invalid(
+                    "XPST0008",
+                    format!("unbound argument variable: ${name}"),
+                    document.location(node),
+                ));
+            }
+            lower_selected_value_of(document, node, version, false)?
+        } else if let Some((left, right)) = variable_sum(expression) {
             for name in [left, right] {
                 if !bindings.iter().any(|binding| binding == name) {
                     return Err(invalid(
@@ -323,7 +389,23 @@ fn compile_content(
     template_invocation_compiler::compile_content_argument_value(document, argument)
 }
 
-fn selected_argument_value_node(document: &Document, content: &[NodeId]) -> Option<NodeId> {
+// Whitespace distinguishes subtraction from a hyphen in a variable name.
+fn local_decrement(select: &str, version: LocalVersion) -> Option<&str> {
+    if !matches!(version, LocalVersion::LegacyNormal) || select.len() > 4096 {
+        return None;
+    }
+    let mut tokens = select
+        .split([' ', '\t', '\r', '\n'])
+        .filter(|s| !s.is_empty());
+    let name = tokens.next()?.strip_prefix('$')?;
+    (is_ascii_ncname(name) && tokens.eq(["-", "1"])).then_some(name)
+}
+
+fn selected_argument_value_node(
+    document: &Document,
+    content: &[NodeId],
+    version: LocalVersion,
+) -> Option<NodeId> {
     let [node] = content else {
         return None;
     };
@@ -335,7 +417,8 @@ fn selected_argument_value_node(document: &Document, content: &[NodeId]) -> Opti
         .strip_prefix('@')
         .or_else(|| select.strip_prefix('$'))
         .is_some_and(is_ascii_ncname)
-        || variable_sum(select).is_some())
+        || variable_sum(select).is_some()
+        || local_decrement(select, version).is_some())
     .then_some(*node)
 }
 

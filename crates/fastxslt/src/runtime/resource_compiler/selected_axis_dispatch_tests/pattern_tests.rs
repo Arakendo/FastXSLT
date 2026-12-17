@@ -82,7 +82,20 @@ fn selected_b32_named_descendant_pattern() {
             &source,
             "desc:A;desc:B;plain:C;plain:D;",
         );
-        for excluded in ["/a//b", "a//b/c/d", "a//b[1]", "a//*", "a//b|c"] {
+        let positional = style.replace("a//b", "a//b[1]");
+        if version == "1.0" {
+            controls(
+                &selected(&[(PRINCIPAL, &positional)]).unwrap(),
+                &source,
+                "child:A;desc:B;plain:C;plain:D;",
+            );
+        } else {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &positional)]).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+        for excluded in ["/a//b", "a//b/c/d", "a//b[1][2]", "a//*", "a//b|c"] {
             assert_eq!(
                 selected(&[(PRINCIPAL, &style.replace("a//b", excluded))])
                     .unwrap_err()
@@ -414,7 +427,34 @@ fn selected_b32_rooted_descendant_child_pattern() {
             &source,
             "rooted:A;plain:B;plain:C;plain:C;rooted:D;rooted:A;plain:E;",
         );
-        for excluded in ["//a/b/c", "//a/*", "//a//b", "//a/b[1]", "//a/b|c"] {
+        let descendant = style.replace("//a/b", "//a//b");
+        if version == "1.0" {
+            controls(
+                &selected(&[(PRINCIPAL, &descendant)]).unwrap(),
+                &source,
+                "relative:A;plain:B;plain:C;rooted:C;relative:D;relative:A;plain:E;",
+            );
+            let higher = priority.replace("//a/b", "//a//b");
+            controls(
+                &selected(&[(PRINCIPAL, &higher)]).unwrap(),
+                &source,
+                "rooted:A;plain:B;plain:C;rooted:C;rooted:D;rooted:A;plain:E;",
+            );
+        } else {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &descendant)]).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+        for excluded in [
+            "//a/b/c",
+            "//a/*",
+            "//a//b[1]",
+            "//a//*",
+            "//a//b|c",
+            "//a/b[1]",
+            "//a/b|c",
+        ] {
             assert_eq!(
                 selected(&[(PRINCIPAL, &style.replace("//a/b", excluded))])
                     .unwrap_err()
@@ -666,8 +706,23 @@ fn selected_b32_wildcard_attribute_presence() {
             &source,
             "flag:A;flag:B;named:C;flag:D;named:E;flag:F;",
         );
+        let node_test = style.replace("*[@flag]", "node()[@flag]");
+        if version == "1.0" {
+            controls(
+                &selected(&[(PRINCIPAL, &node_test)]).unwrap(),
+                &source,
+                "flag:A;flag:B;named:C;flag:D;named:E;other:F;",
+            );
+        } else {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &node_test)]).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
         for excluded in [
-            "node()[@flag]",
+            "node()[@flag]|n",
+            "node()[@p:flag]",
+            "node()[@flag][1]",
             "*[@p:flag]",
             "*[@flag=+0]",
             "*[@flag][1]",
@@ -1100,5 +1155,168 @@ fn selected_b35_wildcard_attribute_numeric_equality() {
                 "{pattern}"
             );
         }
+    }
+}
+
+#[test]
+fn selected_static_true_descendant_preserves_pattern_priority() {
+    let source = input("<r xmlns:p='urn:p'><v>A</v><x><v>B</v></x><p:v>C</p:v></r>");
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="//v[true()]">T<xsl:value-of select="."/></xsl:template>
+    <xsl:template match="v">N</xsl:template>
+    </xsl:stylesheet>"#;
+    let program = selected(&[(PRINCIPAL, style)]).unwrap();
+    controls(&program, &source, "TATBC");
+    controls(&program, &input("<v>root</v>"), "Troot");
+    let priority = style.replace(r#"match="v""#, r#"match="v" priority="1""#);
+    controls(
+        &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+        &source,
+        "NNC",
+    );
+    for excluded in [
+        "//v[false()]",
+        "//v[true()]|x",
+        "//*[true()]",
+        "//v/x[true()]",
+        "//v[true()][1]",
+    ] {
+        let other = style.replace("//v[true()]", excluded);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn selected_attribute_name_predicate_wins_over_bare_attribute() {
+    let source = input("<r xmlns:p='urn:p'><n x='A'/><n p:x='B'/><n y='C'/></r>");
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="n"><xsl:apply-templates select="@*" mode="v"/></xsl:template>
+    <xsl:template match="@*[name()='x']" mode="v">P</xsl:template>
+    <xsl:template match="@x" mode="v">N</xsl:template>
+    <xsl:template match="@*" mode="v">A</xsl:template>
+    <xsl:template match="@*">wrong</xsl:template></xsl:stylesheet>"#;
+    for predicate in ["name()='x'", "name(.) = &quot;x&quot;"] {
+        let style = sheet.replace("name()='x'", predicate);
+        controls(&selected(&[(PRINCIPAL, &style)]).unwrap(), &source, "PAA");
+        let priority = style.replace(r#"match="@x""#, r#"match="@x" priority="1""#);
+        controls(
+            &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+            &source,
+            "NAA",
+        );
+    }
+    let variable = sheet.replace("@*[name()='x']", "@*[name()=$x]");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &variable)]).unwrap_err().category,
+        FailureCategory::Invalid
+    );
+    for excluded in ["@*[name()='p:x']", "@*[name()='x']|@y", "@*[name()='x'][1]"] {
+        let style = sheet.replace("@*[name()='x']", excluded);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn selected_node_attribute_presence_excludes_non_elements() {
+    let source = input("<r>text<!--comment--><?pi value?><n flag=''/><n/></r>");
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="r"><xsl:apply-templates/></xsl:template>
+    <xsl:template match="node()[@flag]">P</xsl:template>
+    <xsl:template match="n">N</xsl:template>
+    <xsl:template match="node()">A</xsl:template></xsl:stylesheet>"#;
+    controls(&selected(&[(PRINCIPAL, style)]).unwrap(), &source, "AAAPN");
+    let priority = style.replace(r#"match="n""#, r#"match="n" priority="1""#);
+    controls(
+        &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+        &source,
+        "AAANN",
+    );
+}
+
+#[test]
+fn selected_rooted_position_counts_named_children_per_parent() {
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="//v[2]">T<xsl:value-of select="."/></xsl:template>
+    <xsl:template match="v">N</xsl:template>
+    </xsl:stylesheet>"#;
+    let source = input(
+        "<r xmlns:p='urn:p'><v>A</v><p:v>P</p:v><v>B</v><x><v>C</v><y/><v>D</v></x><v>E</v></r>",
+    );
+    let program = selected(&[(PRINCIPAL, style)]).unwrap();
+    controls(&program, &source, "NPTBNTDN");
+    controls(&program, &input("<v>root</v>"), "N");
+    let first = style.replace("[2]", "[1]");
+    controls(
+        &selected(&[(PRINCIPAL, &first)]).unwrap(),
+        &source,
+        "TAPNTCNN",
+    );
+    let priority = style.replace(r#"match="v""#, r#"match="v" priority="1""#);
+    controls(
+        &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+        &source,
+        "NPNNNN",
+    );
+    for excluded in [
+        "//v[2]|x",
+        "//v[2][1]",
+        "//v/x[2]",
+        "//v[@id]",
+        "//*[2]",
+        "//v[4294967296]",
+    ] {
+        let other = style.replace("//v[2]", excluded);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn selected_descendant_positions_count_each_parents_named_children() {
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="a//b[2]">T<xsl:value-of select="."/></xsl:template>
+    <xsl:template match="a//b[position() != 2]">O<xsl:value-of select="."/></xsl:template>
+    <xsl:template match="b">N</xsl:template>
+    </xsl:stylesheet>"#;
+    let source = input(
+        "<r xmlns:p='urn:p'><a><b>A</b><p:b>P</p:b><b>B</b><x><b>C</b><y/><b>D</b></x><b>E</b></a><b>F</b><p:a><b>G</b></p:a></r>",
+    );
+    controls(
+        &selected(&[(PRINCIPAL, style)]).unwrap(),
+        &source,
+        "OAPTBOCTDOENN",
+    );
+    let priority = style.replace(r#"match="b""#, r#"match="b" priority="1""#);
+    controls(
+        &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+        &source,
+        "NPNNNNNN",
+    );
+    for pattern in [
+        "a//b[+2]",
+        "a//b[position() != +2]",
+        "a//b[2]|x",
+        "a//b[4294967296]",
+        "//a//b[position()!=2]",
+        "a//b[position()!=2]|q",
+    ] {
+        let other = style.replace("a//b[2]", pattern);
+        assert!(selected(&[(PRINCIPAL, &other)]).is_err(), "{pattern}");
     }
 }

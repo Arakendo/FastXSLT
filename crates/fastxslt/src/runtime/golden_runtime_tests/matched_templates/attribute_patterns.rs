@@ -130,3 +130,31 @@ fn namespace_aware_attribute_patterns_dispatch_expanded_names() {
         "<out><book></book><attributes><namespaced></namespaced></attributes></out>"
     );
 }
+
+#[test]
+fn attribute_threshold_patterns_use_xpath_string_conversion_on_both_trees() {
+    const SOURCE: &str = "urn:fastxslt:threshold:source";
+    const SHEET: &str = "urn:fastxslt:threshold:sheet";
+    let items =
+        r#"<v n="&#x9;17.5&#xD;"/><v n="&#xA0;18"/><v n="18&#xA0;"/><v n="17"/><v n="+19"/><v/>"#;
+    let stylesheet = format!(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:variable name="temporary">{items}</xsl:variable>
+        <xsl:template match="/"><xsl:apply-templates select="doc/v"/>|<xsl:apply-templates select="$temporary/v"/></xsl:template>
+        <xsl:template match="v[@n &gt; 17]">Y</xsl:template>
+        <xsl:template match="v">N</xsl:template>
+    </xsl:stylesheet>"#
+    );
+    let mut resources = ResourceSetBuilder::new(ResourceLimits::new(2, 8192, 16384));
+    resources
+        .admit(SOURCE, format!("<doc>{items}</doc>").into_bytes())
+        .unwrap();
+    resources.admit(SHEET, stylesheet.into_bytes()).unwrap();
+    let snapshot = resources.seal();
+    let program = compile_resource(&snapshot, SHEET).unwrap();
+    let mut builder = TransformSetBuilder::new(snapshot, program, 1, policy(4096));
+    builder.add(request("threshold", "result", SOURCE)).unwrap();
+    let results = execute_transform_set(builder.seal()).unwrap();
+    assert_eq!(results.by_request["threshold"].serialized, "YNNNNN|YNNNNN");
+}

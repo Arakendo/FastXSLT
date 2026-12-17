@@ -80,6 +80,18 @@ fn selected_introspection_refusals_do_not_turn_into_availability_answers() {
                     &top.replace("EXPR", expression),
                     &body.replace("EXPR", expression),
                 );
+                if owner == "value"
+                    && version == "1.0"
+                    && expression == "element-available('xsl:sequence')"
+                {
+                    compile(
+                        &document,
+                        Edition::Legacy,
+                        &mut InvocationControl::unbounded(),
+                    )
+                    .unwrap();
+                    continue;
+                }
                 let Err(StrictPreprocessingFailure::Compile(error)) = compile(
                     &document,
                     Edition::Legacy,

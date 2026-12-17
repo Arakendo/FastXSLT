@@ -1931,3 +1931,76 @@ fn number_list_affixes_survive_empty_selection_and_dynamic_formats() {
         );
     }
 }
+
+#[test]
+fn named_single_alphabetic_count_keeps_suffix_and_rollover() {
+    let source = input(&format!(
+        "<r xmlns:p='urn:p'><p:n/>{}</r>",
+        "<n/>".repeat(27)
+    ));
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:number count="n" format="A."/></xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    let upper = ".A.B.C.D.E.F.G.H.I.J.K.L.M.N.O.P.Q.R.S.T.U.V.W.X.Y.Z.AA.";
+    for (token, expected) in [("A.", upper.to_owned()), ("a.", upper.to_ascii_lowercase())] {
+        let xml = style.replace("A.", token);
+        let program = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            &expected,
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+    }
+    for attrs in [
+        r#"count="n|m""#,
+        r#"count="n" from="r""#,
+        r#"count="n" level="single""#,
+    ] {
+        let xml = style.replace(r#"count="n""#, attrs);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{attrs}"
+        );
+    }
+}
+
+#[test]
+fn named_any_roman_count_keeps_prior_matches_and_decimal_fallback() {
+    let source = input("<r><other/><n/><other/><n/><n/><n/><n/><n/><n/><n/><n/></r>");
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:number count="n" level="any" format="i."/></xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    let lower = ".i.i.ii.iii.iv.v.vi.vii.viii.ix.";
+    for (token, expected) in [("i.", lower.to_owned()), ("I.", lower.to_ascii_uppercase())] {
+        let xml = style.replace("i.", token);
+        let program = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            &expected,
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+    }
+    let end = selected(&[(PRINCIPAL, &style.replace("r/*", "r/end"))]).unwrap();
+    for (count, expected) in [(3999, "mmmcmxcix."), (4000, "4000.")] {
+        let xml = format!("<r>{}<end/></r>", "<n/>".repeat(count));
+        let mut limits = super::super::super::super::XML_LIMITS;
+        limits.max_events = 2 * count + 8;
+        let many = Document::from_parsed(
+            parse_document("urn:roman-range", xml.as_bytes(), limits).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            execute(&end, &many, "range", &mut InvocationControl::unbounded()).unwrap(),
+            expected
+        );
+    }
+    for attrs in [r#"count="n|m""#, r#"count="n" from="r""#, r#"count="*""#] {
+        let xml = style.replace(r#"count="n""#, attrs);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{attrs}"
+        );
+    }
+}

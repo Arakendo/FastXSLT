@@ -552,3 +552,255 @@ fn selected_descendant_element_first_child_text_value() {
         }
     }
 }
+
+#[test]
+fn variable_contains_converts_only_first_nodes_in_order() {
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="text"/><xsl:variable name="find" select="'CY'"/>
+    <xsl:template match="r"><xsl:variable name="node" select="a"/>
+    <xsl:variable name="empty" select="missing"/>
+    <xsl:value-of select="contains($node,$find)"/>|<xsl:value-of select="contains($find,$node)"/>|<xsl:value-of select="contains($node,$empty)"/>
+    </xsl:template></xsl:stylesheet>"#;
+    for is_selected in [false, true] {
+        let program = compiler_program(style, is_selected);
+        for (xml, expected) in [
+            ("<r><a>XC<b>Y</b></a></r>", "true|false|true"),
+            ("<r><a>C</a><a>CY</a></r>", "false|true|true"),
+            ("<r/>", "false|true|true"),
+        ] {
+            let input = super::super::source_numbers::input(xml);
+            super::super::source_arithmetic::measured_controls(
+                &program,
+                &input,
+                expected,
+                &[
+                    WorkDomain::XPathOperation,
+                    WorkDomain::XsltInstruction,
+                    WorkDomain::ResultNode,
+                ],
+            );
+        }
+    }
+
+    for excluded in [
+        "contains($unknown,$find)",
+        "contains($node,$unknown)",
+        "contains($node,'Y')",
+        "contains('Y',$node)",
+        "contains($node/a,$find)",
+        "contains($node,$find,$node)",
+        "contains(string($node),$find)",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style.replace("contains($node,$find)", excluded))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn selected_instruction_availability_uses_legacy_names_and_proven_capabilities() {
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="http://www.w3.org/1999/XSL/Transform" xmlns:q="urn:other" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="/"><xsl:text>!</xsl:text><xsl:value-of select="element-available('p:text')"/></xsl:template>
+    </xsl:stylesheet>"#;
+    let source = super::super::source_numbers::input("<r/>");
+    for (name, expected) in [
+        ("p:text", "!true"),
+        ("xsl:value-of", "!true"),
+        ("p:stylesheet", "!false"),
+        ("p:transform", "!false"),
+        ("p:sequence", "!false"),
+        ("p:future", "!false"),
+    ] {
+        let sheet = style.replace("p:text", name);
+        let program = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        super::super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            expected,
+            &[WorkDomain::XsltInstruction, WorkDomain::ResultNode],
+        );
+    }
+    for excluded in [
+        "'p:copy'",
+        "'p:sort'",
+        "'q:text'",
+        "'missing:text'",
+        "'p:text:bad'",
+        "' p:text'",
+        "name()",
+        "'p:text','p:copy'",
+    ] {
+        let sheet = style.replace("'p:text'", excluded);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn normalized_translation_converts_variable_values_before_mapping() {
+    let source = super::super::source_numbers::input(
+        "<r><a>  one&#x9;<b>two</b>   三 </a><a>unused</a></r>",
+    );
+    for (binding, expected) in [
+        (
+            r#"<xsl:variable name="s" select="'  one   two 三  '"/>"#,
+            "one🌐two 三",
+        ),
+        (r#"<xsl:variable name="s" select="a"/>"#, "one🌐two🌐三"),
+        (r#"<xsl:variable name="s" select="42"/>"#, "42"),
+        (
+            r#"<xsl:variable name="s" select="contains('a','a')"/>"#,
+            "true",
+        ),
+        (
+            r#"<xsl:variable name="s"><b>  one   two </b></xsl:variable>"#,
+            "one🌐two",
+        ),
+    ] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/><xsl:template match="r">{binding}<xsl:value-of select="translate(normalize-space($s), ' ', '🌐')"/></xsl:template></xsl:stylesheet>"#
+        );
+        let program = compiler_program(&style, false);
+        super::super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            expected,
+            &[
+                WorkDomain::XPathOperation,
+                WorkDomain::ResultTextByte,
+                WorkDomain::ResultNode,
+            ],
+        );
+    }
+}
+
+#[test]
+fn normalized_translation_maps_once_and_coalesces_after_deletion() {
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/><xsl:template match="r"><xsl:variable name="s" select="a"/>[<xsl:value-of select="translate(normalize-space($s), 'aacb ', 'bx')"/>|<xsl:value-of select="translate(normalize-space($s), ' abc', '')"/>]</xsl:template></xsl:stylesheet>"#;
+    let source = super::super::source_numbers::input("<r><a> a  b <b>c</b> a </a></r>");
+    super::super::source_arithmetic::measured_controls(
+        &compiler_program(style, false),
+        &source,
+        "[bb|]",
+        &[
+            WorkDomain::XPathOperation,
+            WorkDomain::XdmStringValueNode,
+            WorkDomain::ResultTextByte,
+            WorkDomain::ResultNode,
+        ],
+    );
+}
+
+#[test]
+fn selected_normalized_variable_translation_requires_visible_binding_and_literal_pair() {
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"><xsl:output method="text"/><xsl:template match="r"><xsl:variable name="s" select="a"/>[<xsl:value-of select="translate(normalize-space($s), ' ', '_')"/>]</xsl:template></xsl:stylesheet>"#;
+    let program = compiler_program(style, true);
+    let input = super::super::source_numbers::input;
+    super::super::source_arithmetic::measured_controls(
+        &program,
+        &input("<r><a> α <b> β </b> 三 </a><a>unused</a></r>"),
+        "[α_β_三]",
+        &[
+            WorkDomain::XPathOperation,
+            WorkDomain::XdmStringValueNode,
+            WorkDomain::ResultTextByte,
+            WorkDomain::ResultNode,
+        ],
+    );
+    super::super::source_arithmetic::measured_controls(
+        &program,
+        &input("<r/>"),
+        "[]",
+        &[WorkDomain::XPathOperation, WorkDomain::ResultTextByte],
+    );
+    for excluded in [
+        "$missing), ' ', '_'",
+        "$s), ' ', $s",
+        "$s), 'ab', 'cd'",
+        "$s), ' ', ''",
+        "$s), ' ', '_', 'x'",
+        "$s/a), ' ', '_'",
+        "$ s), ' ', '_'",
+    ] {
+        let other = style.replace("$s), ' ', '_'", excluded);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn selected_apply_templates_availability_tracks_call_site_namespaces() {
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="/">
+        <xsl:value-of xmlns="http://www.w3.org/1999/XSL/Transform" select="element-available('apply-templates')"/>|<xsl:value-of select="element-available('p:apply-templates')"/>|<xsl:apply-templates select="r"/>
+    </xsl:template>
+    <xsl:template match="r">ran</xsl:template>
+    </xsl:stylesheet>"#;
+    let program = compiler_program(style, true);
+    let input = super::super::source_numbers::input("<r/>");
+    super::super::source_arithmetic::measured_controls(
+        &program,
+        &input,
+        "true|true|ran",
+        &[WorkDomain::XsltInstruction, WorkDomain::ResultTextByte],
+    );
+    for replacement in ["", r#"xmlns="urn:other""#] {
+        let other = style.replace(
+            r#"xmlns="http://www.w3.org/1999/XSL/Transform""#,
+            replacement,
+        );
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn selected_function_reporting_separates_recognition_from_capability() {
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="/">
+        <xsl:value-of xmlns="urn:other" select="function-available('current')"/>:<xsl:value-of select="current()"/>|<xsl:value-of select="function-available('format-number')"/>:<xsl:value-of select="format-number(12345, '#,##0')"/>|<xsl:value-of select="function-available('function-available')"/>|<xsl:value-of select="function-available('future')"/>
+    </xsl:template>
+    </xsl:stylesheet>"#;
+    let program = compiler_program(style, true);
+    super::super::source_arithmetic::measured_controls(
+        &program,
+        &super::super::source_numbers::input("<r>ok</r>"),
+        "true:ok|true:12,345|true|false",
+        &[WorkDomain::XsltInstruction, WorkDomain::ResultTextByte],
+    );
+    for excluded in [
+        "'unparsed-entity-uri'",
+        "'document'",
+        "'key'",
+        "'id'",
+        "'substring-before'",
+        "'system-property'",
+        "'p:current'",
+        "'missing:future'",
+        "'bad:name:test'",
+        "'current',0",
+        "name()",
+    ] {
+        let other = style.replace("'future'", excluded);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}

@@ -715,3 +715,119 @@ fn selected_b29_last_child_name_count() {
         }
     }
 }
+
+fn local_count_sheet(version: &str, strip: &str, path: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">{strip}
+      <xsl:output method="text"/>
+      <xsl:template match="/"><xsl:apply-templates select="r/e"/></xsl:template>
+      <xsl:template match="e"><xsl:variable name="before" select="count({path})"/><xsl:value-of select="$before"/>;</xsl:template>
+    </xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn local_preceding_count_uses_visible_text_before_each_focus() {
+    for (strip, expected) in [("", "0;3;"), (r#"<xsl:strip-space elements="*"/>"#, "0;2;")] {
+        let xml = local_count_sheet("1.0", strip, "preceding::text()");
+        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        let source = super::super::source_numbers::input(
+            "<r a='x'><e>A</e> <b>B</b><!--x--><?p x?><e>own</e>later</r>",
+        );
+        let domains = [
+            WorkDomain::XPathNodeVisit,
+            WorkDomain::XPathOperation,
+            WorkDomain::ResultNode,
+        ];
+        measured_controls(&compiled, &source, expected, &domains);
+        assert!(
+            execute(
+                &compiled,
+                &source,
+                "cancel",
+                &mut InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, 2)
+            )
+            .unwrap_err()
+            .contains("FXCT0001")
+        );
+        assert_eq!(
+            execute(
+                &compiled,
+                &source,
+                "reuse",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn local_preceding_count_keeps_other_axes_and_filters_guarded() {
+    for (version, path) in [
+        ("2.0", "preceding::text()"),
+        ("1.0", "preceding::node()"),
+        ("1.0", "preceding::text()[1]"),
+        ("1.0", "following::text()"),
+    ] {
+        let xml = local_count_sheet(version, "", path);
+        let failure = selected(&[(PRINCIPAL, &xml)]).unwrap_err();
+        assert_eq!(failure.category, FailureCategory::Unsupported);
+        assert_eq!(failure.code, "FXAR0031");
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+fn reverse_value_sheet(version: &str, initial: &str, expr: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}">
+    <xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r/e"/></xsl:template>
+    <xsl:template match="e"><xsl:variable name="n" select="{initial}"/>[<xsl:value-of select="{expr}"/>]</xsl:template>
+    </xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn local_preceding_variable_distinguishes_numeric_and_string_predicates() {
+    let source =
+        super::super::source_numbers::input("<r><e/>A<b>B</b><!--ignored-->C<e>own</e></r>");
+    for (initial, expected) in [
+        ("1", "[][C]"),
+        ("2", "[][B]"),
+        ("4", "[][]"),
+        ("count(preceding::text())", "[][A]"),
+        ("'1'", "[][A]"),
+        ("''", "[][]"),
+    ] {
+        let xml = reverse_value_sheet("1.0", initial, "preceding::text()[$n]");
+        let compiled = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        measured_controls(
+            &compiled,
+            &source,
+            expected,
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XPathOperation,
+                WorkDomain::ResultNode,
+            ],
+        );
+    }
+}
+
+#[test]
+fn local_preceding_variable_checks_visibility_and_refuses_adjacent_forms() {
+    for (version, expr, code) in [
+        ("1.0", "preceding::text()[$unknown]", "XPST0008"),
+        ("2.0", "preceding::text()[$n]", "FXAR0031"),
+        ("1.0", "preceding::text()[position() = $n]", "FXAR0031"),
+        ("1.0", "preceding::text()[$n + 1]", "FXAR0031"),
+        ("1.0", "following::text()[$n]", "FXAR0031"),
+    ] {
+        let xml = reverse_value_sheet(version, "'1'", expr);
+        let failure = selected(&[(PRINCIPAL, &xml)]).unwrap_err();
+        assert_eq!(failure.code, code, "{expr}");
+        assert_eq!(failure.location.unwrap().resource, PRINCIPAL);
+    }
+}

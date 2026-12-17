@@ -728,3 +728,93 @@ fn selected_b36_literal_id_dispatch_union() {
         }
     }
 }
+
+#[test]
+fn selected_id_child_attribute_threshold_is_typed_and_relative() {
+    let source = typed_id_document(
+        br#"<!DOCTYPE r [<!ATTLIST g id ID #IMPLIED>]><r xmlns:p="urn:p">
+        <g id="a"><v id="eq" size="17"/><v id="one" size="&#x9;17.5 "/>
+        <p:v id="ns" size="21"/><v id="wrong" p:size="22"/>
+        <x><v id="nested" size="40"/></x><v id="bad" size="&#xA0;18"/>
+        <v id="empty"/><v id="nan" size="none"/></g>
+        <g id="b"><v id="two" size="19"/></g></r>"#,
+    );
+    let untyped = super::source_numbers::input("<r><g id='a'><v id='wrong' size='20'/></g></r>");
+    for (pattern, expected) in [
+        ("id('b a a')/v[@size &gt; 17]", "[one][two]"),
+        ("id('a')/*[@size&gt;17]", "[one][ns]"),
+    ] {
+        let program = id_match_sheet(pattern).unwrap();
+        measured_controls(
+            &program,
+            &source,
+            expected,
+            &[
+                WorkDomain::XPathOperation,
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::ResultNode,
+            ],
+        );
+        assert_eq!(
+            execute(
+                &program,
+                &untyped,
+                "untyped",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            ""
+        );
+    }
+    for pattern in [
+        "id('a')//v[@size > 17]",
+        "id('a')/v[@size >= 17]",
+        "id('a')/v[@size > +17]",
+        "id('a')/v[@size > 17][1]",
+        "id('a')/v[@size > 17]|x",
+        "id('a')/x/v[@size > 17]",
+    ] {
+        assert_eq!(
+            id_match_sheet(pattern).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{pattern}"
+        );
+    }
+}
+
+#[test]
+fn selected_named_attribute_threshold_preserves_id_and_name_priority() {
+    let source=typed_id_document(br#"<!DOCTYPE r [<!ATTLIST g id ID #IMPLIED>]><r xmlns:p="urn:p"><g id="a"><v n="19"/></g><g><v n="&#x9;17.5"/><v n="17"/><v n="&#xA0;18"/><v p:n="19"/><v/><p:v n="22"/></g></r>"#);
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="id('a')/*[@n > 17]" priority="2">I</xsl:template>
+    <xsl:template match="v[@n > 17]">T</xsl:template>
+    <xsl:template match="v">N</xsl:template>
+    </xsl:stylesheet>"#;
+    let program = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    measured_controls(
+        &program,
+        &source,
+        "ITNNNN",
+        &[
+            WorkDomain::XPathNodeVisit,
+            WorkDomain::XdmStringValueNode,
+            WorkDomain::ResultNode,
+        ],
+    );
+    for pattern in [
+        "v[@n > +17]",
+        "v[@n > -1]",
+        "v[@n &lt; 17]",
+        "v[17 &lt; @n]",
+        "v[@n > 17]|x",
+        "*[@n > 17]",
+        "v[@n > 17][1]",
+    ] {
+        assert_eq!(
+            id_match_sheet(pattern).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{pattern}"
+        );
+    }
+}

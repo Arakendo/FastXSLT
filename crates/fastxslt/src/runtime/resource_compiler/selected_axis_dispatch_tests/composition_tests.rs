@@ -1332,10 +1332,17 @@ fn selected_b31_rooted_child_dispatch() {
             &source,
             "1/1:AwrongBwrong;|focus",
         );
+        let indexed = style.replace("/r/n", "/r/n[1]");
+        let result = selected(&[(PRINCIPAL, &indexed)]);
+        if version == "1.0" {
+            controls(&result.unwrap(), &source, "1/1:A;|focus");
+        } else {
+            assert_eq!(result.unwrap_err().code, "FXAR0031");
+        }
         for excluded in [
             "/r/*",
             "/r/p:n",
-            "/r/n[1]",
+            "/r/n[2]",
             "/r/@n",
             "/r/n|/r/@a",
             "/r/a/b/c/d/e/f/g/h",

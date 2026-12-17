@@ -130,3 +130,25 @@ fn each_implemented_layer_charges_its_own_work_domain() {
         assert_eq!(failure.work_domain, Some(domain));
     }
 }
+
+#[test]
+fn result_text_reserves_new_destination_only_after_both_charges() {
+    use super::super::{InvocationControl, charged_text_destination};
+    for (node_limit, byte_limit) in [(0, 4096), (1, 4095), (1, 4096)] {
+        let mut nodes = Vec::new();
+        let mut limits = WorkLimits::unbounded();
+        limits.result_nodes = node_limit;
+        limits.result_text_bytes = byte_limit;
+        let mut control = InvocationControl::new(CancellationToken::new(), limits);
+        let result = charged_text_destination(&mut nodes, 4096, "reserve", &mut control);
+        if node_limit == 1 && byte_limit == 4096 {
+            let text = result.unwrap();
+            assert!(text.is_empty());
+            assert!(text.capacity() >= 4096);
+            assert_eq!(control.consumed(WorkDomain::ResultTextByte), 4096);
+        } else {
+            assert_eq!(result.unwrap_err().code, "FXCT0002");
+            assert!(nodes.is_empty());
+        }
+    }
+}

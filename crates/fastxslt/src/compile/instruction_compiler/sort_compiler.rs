@@ -176,7 +176,9 @@ fn compile_sort_select(
         });
     }
     if xslt10_compatibility && let Some(variable) = parse_xslt10_child_name_variable_sort(select) {
-        return Ok(SortSelect::Xslt10ChildNameEqualsVariable { variable });
+        return Ok(SortSelect::Xslt10ChildNameEqualsVariable {
+            variable: variable.to_owned(),
+        });
     }
     if xslt10_compatibility
         && let Some((path, literal, equal)) =
@@ -251,7 +253,12 @@ fn compile_xslt10_path_substring_after(
     )))
 }
 
-fn parse_xslt10_child_name_variable_sort(expression: &str) -> Option<String> {
+fn parse_xslt10_child_name_variable_sort(expression: &str) -> Option<&str> {
+    let variable = child_name_sort_operand(expression)?.strip_prefix('$')?;
+    is_ascii_ncname(variable).then_some(variable)
+}
+
+pub(super) fn child_name_sort_operand(expression: &str) -> Option<&str> {
     let (path, predicate) = expression.trim().split_once('[')?;
     if !matches!(path.trim(), "./*" | "*") {
         return None;
@@ -262,14 +269,10 @@ fn parse_xslt10_child_name_variable_sort(expression: &str) -> Option<String> {
         return None;
     }
     let (left, right) = (left.trim(), right.trim());
-    let variable = if left == "name(.)" {
-        right.strip_prefix('$')?
-    } else if right == "name(.)" {
-        left.strip_prefix('$')?
-    } else {
-        return None;
-    };
-    is_ascii_ncname(variable).then(|| variable.to_owned())
+    match (left, right) {
+        ("name(.)", operand) | (operand, "name(.)") => Some(operand),
+        _ => None,
+    }
 }
 
 fn compile_sort_data_type(

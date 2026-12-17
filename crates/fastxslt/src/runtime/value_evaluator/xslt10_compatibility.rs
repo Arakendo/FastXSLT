@@ -14,7 +14,7 @@ pub(in crate::runtime) use numeric_pairs::{
 mod variable_equality;
 pub(super) use variable_equality::compare as variable_scalar_equality;
 pub(in crate::runtime) use variable_equality::{
-    Operand as EqualityOperand, completed_operand as completed_equality_operand,
+    Operand as EqualityOperand, child_name_operand, completed_operand as completed_equality_operand,
 };
 
 use std::borrow::Cow;
@@ -182,6 +182,21 @@ pub(in crate::runtime) fn xslt10_number_operand(
     variables: &RuntimeVariables,
     control: &mut InvocationControl,
 ) -> Result<f64, ExecutionFailure> {
+    if let Some(value) = typed_numeric_operand(inputs, name, variables) {
+        return Ok(value.number());
+    }
+    let text = variable_string_value(inputs, name, variables, control)?;
+    Ok(
+        crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(&text)
+            .unwrap_or(f64::NAN),
+    )
+}
+
+fn typed_numeric_operand(
+    inputs: &SequenceInputs<'_>,
+    name: &str,
+    variables: &RuntimeVariables,
+) -> Option<variable_equality::Operand> {
     let atomic = variables
         .atomics
         .get(name)
@@ -197,17 +212,7 @@ pub(in crate::runtime) fn xslt10_number_operand(
                 .then(|| inputs.globals.atomics.get(name))
                 .flatten()
         });
-    match atomic.and_then(variable_equality::boolean_or_number) {
-        Some(variable_equality::Operand::Number(value)) => Ok(value),
-        Some(variable_equality::Operand::Boolean(value)) => Ok(f64::from(u8::from(value))),
-        _ => {
-            let text = variable_string_value(inputs, name, variables, control)?;
-            Ok(
-                crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(&text)
-                    .unwrap_or(f64::NAN),
-            )
-        }
-    }
+    atomic.and_then(variable_equality::boolean_or_number)
 }
 
 pub(super) fn variable_numeric_lexical_value(
@@ -441,6 +446,17 @@ pub(super) fn variable_string_comparison_at(
             control,
         );
     }
+    // XPath 1.0 section 3.4 converts the literal to the scalar's type.
+    // Global construction keeps its separate admission and timing rules.
+    if inputs.initializing_globals.is_none()
+        && let Some(actual) = typed_numeric_operand(inputs, name, variables)
+    {
+        let matches = match actual {
+            variable_equality::Operand::Boolean(value) => value != expected.is_empty(),
+            _ => number_equals(expected, actual.number()),
+        };
+        return Ok(matches == equal);
+    }
     let actual = variable_string_value_for(
         inputs,
         name,
@@ -496,6 +512,19 @@ pub(super) fn variable_number_comparison(
     variables: &RuntimeVariables,
     control: &mut InvocationControl,
 ) -> Result<bool, ExecutionFailure> {
+    // XPath 1.0 §3.4 gives Boolean scalars precedence for equality.
+    // Initializer reads retain the demand resolver's narrower type checks.
+    if inputs.initializing_globals.is_none()
+        && let Some(actual) = typed_numeric_operand(inputs, name, variables)
+    {
+        let matches = match actual {
+            variable_equality::Operand::Boolean(value) => {
+                value == variable_equality::Operand::Number(expected).boolean()
+            }
+            _ => actual.number().partial_cmp(&expected) == Some(std::cmp::Ordering::Equal),
+        };
+        return Ok(matches == equal);
+    }
     variable_numeric_predicate(inputs, name, variables, control, &|actual| {
         number_equals(actual, expected) == equal
     })
@@ -509,9 +538,19 @@ pub(super) fn variable_number_relation(
     variables: &RuntimeVariables,
     control: &mut InvocationControl,
 ) -> Result<bool, ExecutionFailure> {
+    if inputs.initializing_globals.is_none()
+        && let Some(actual) = typed_numeric_operand(inputs, name, variables)
+    {
+        return Ok(super::super::compare_xpath_numbers(
+            actual.number(),
+            operator,
+            expected,
+        ));
+    }
     variable_numeric_predicate(inputs, name, variables, control, &|actual| {
-        let actual = crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(actual)
-            .unwrap_or(f64::NAN);
+        let actual =
+            crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(actual)
+                .unwrap_or(f64::NAN);
         super::super::compare_xpath_numbers(actual, operator, expected)
     })
 }
@@ -592,7 +631,7 @@ fn required_comparison_source<'a>(
 }
 
 fn number_equals(actual: &str, expected: f64) -> bool {
-    crate::xpath::constant_boolean_experiment::parse_xpath_number_literal(actual)
+    crate::xpath::constant_boolean_experiment::parse_xpath10_numeric_string(actual)
         .and_then(|actual| actual.partial_cmp(&expected))
         == Some(std::cmp::Ordering::Equal)
 }
@@ -1161,41 +1200,81 @@ pub(super) fn append_normalized_variable_translate(
     variables: &RuntimeVariables,
     result: &mut Vec<ResultNode>,
     control: &mut InvocationControl,
+    #[cfg(test)] location: Option<&crate::xdm::owned_tree_experiment::SourceLocation>,
 ) -> Result<(), ExecutionFailure> {
-    let source = inputs.source.ok_or_else(|| {
-        failure(
-            "XPDY0002",
-            FailureCategory::Invalid,
-            Some(inputs.request_id),
-            "source-node variable translation requires a source document",
-        )
-    })?;
-    let nodes = variables
-        .source_nodes_in_context(inputs, &expression.variable)?
-        .ok_or_else(|| {
-            failure(
-                "XPTY0004",
-                FailureCategory::Invalid,
-                Some(inputs.request_id),
-                format!(
-                    "normalize-space requires a source-node sequence: ${}",
-                    expression.variable
-                ),
-            )
-        })?;
-    let value = match nodes.first().copied() {
-        Some(node) => normalized_node_string(source, node, inputs.request_id, control)?,
-        None => String::new(),
+    let name = &expression.variable;
+    // A demand read must still go through the initializing global owner.
+    let resolving = variables.allows_global_fallback(name) && inputs.initializing_globals.is_some();
+    let value = if !resolving
+        && let Some((owner, nodes)) = variables.retained_source(inputs.globals, name)
+    {
+        match nodes.first() {
+            Some(node) => normalized_node_string(owner, *node, inputs.request_id, control)?,
+            None => String::new(),
+        }
+    } else if !resolving && let Some(nodes) = variables.source_nodes_in_context(inputs, name)? {
+        match nodes.first() {
+            Some(node) => {
+                let source = inputs.source.ok_or_else(|| {
+                    failure(
+                        "XPDY0002",
+                        FailureCategory::Invalid,
+                        Some(inputs.request_id),
+                        "source-node variable translation requires a source document",
+                    )
+                })?;
+                normalized_node_string(source, *node, inputs.request_id, control)?
+            }
+            None => String::new(),
+        }
+    } else {
+        let lexical = variable_string_value_at(
+            inputs,
+            name,
+            variables,
+            control,
+            #[cfg(test)]
+            location,
+        )?;
+        super::normalized_lexical_string(&lexical, inputs.request_id, control)?
     };
     control
         .charge(WorkDomain::XPathOperation, 1)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    let value = crate::xpath::static_string_experiment::evaluate_translate(
-        &value,
+    let translate = crate::xpath::static_string_experiment::character_translation(
         &expression.search,
         &expression.replacement,
     );
-    append_text(result, &value, inputs.request_id, control)
+    // Measure before retaining expanded output. Poll deleted characters too.
+    let mut bytes = 0usize;
+    for ch in value.chars() {
+        control
+            .poll_cancellation(WorkDomain::XPathOperation)
+            .map_err(|failure| control_failure(failure, inputs.request_id))?;
+        if let Some(mapped) = translate(ch) {
+            bytes = bytes.checked_add(mapped.len_utf8()).ok_or_else(|| {
+                failure(
+                    "FOAR0002",
+                    FailureCategory::Invalid,
+                    Some(inputs.request_id),
+                    "translated string length exceeds the supported integer range",
+                )
+            })?;
+        }
+    }
+    if bytes != 0 {
+        let destination =
+            super::super::charged_text_destination(result, bytes, inputs.request_id, control)?;
+        for ch in value.chars() {
+            control
+                .poll_cancellation(WorkDomain::XPathOperation)
+                .map_err(|failure| control_failure(failure, inputs.request_id))?;
+            if let Some(mapped) = translate(ch) {
+                destination.push(mapped);
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn append_composed_path_translate(

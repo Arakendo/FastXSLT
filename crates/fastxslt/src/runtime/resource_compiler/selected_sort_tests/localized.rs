@@ -78,3 +78,34 @@ fn localized_keys_require_one_static_context_sort_with_case_order() {
         );
     }
 }
+
+#[test]
+fn english_language_case_variants_share_stable_context_order() {
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:sort:english",
+            br#"<r><n id="B">banana</n><n id="A">apple</n><n id="C">apple</n></r>"#,
+            crate::runtime::golden_runtime_experiment::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for lang in ["en", "En", "eN", "EN"] {
+        let style = sheet(&format!("<xsl:sort lang='{lang}'/>"));
+        sort_controls(&selected(&[(PRINCIPAL, &style)]).unwrap(), &source, "ACB");
+    }
+    for key in [
+        "<xsl:sort lang='EN-us'/>",
+        "<xsl:sort lang='EN' select='.'/>",
+        "<xsl:sort lang='eN' case-order='upper-first'/>",
+        "<xsl:sort lang='En'/><xsl:sort/>",
+        "<xsl:sort/><xsl:sort lang='En'/>",
+        "<xsl:sort lang='{$language}'/>",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet(key))]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{key}"
+        );
+    }
+}

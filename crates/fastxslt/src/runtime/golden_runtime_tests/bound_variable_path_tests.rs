@@ -1334,3 +1334,28 @@ fn bare_variable_predicates_preserve_types_in_values_and_sort_keys() {
         }
     }
 }
+
+#[test]
+fn normalized_translation_respects_the_retained_document() {
+    let fixture = selected_document_fixture_with_lookup(
+        "",
+        r#"<xsl:variable name="v" select="document('a.xml')/r/n"/><xsl:variable name="empty" select="document('a.xml')/missing"/><xsl:value-of select="translate(normalize-space($v), ' ', '_')"/>|<xsl:value-of select="translate(normalize-space($empty), ' ', '_')"/>"#,
+        b"<r><n>wrong</n></r>",
+        b"<r><n> left <b> right </b></n><n>ignored</n></r>",
+    );
+    for representation in [
+        WhitespaceRepresentation::VisibilityView,
+        WhitespaceRepresentation::CompleteReference,
+    ] {
+        assert_eq!(
+            run(
+                &fixture,
+                representation,
+                None,
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            "left_right|"
+        );
+    }
+}

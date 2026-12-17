@@ -225,3 +225,76 @@ fn selected_b13_context_iteration_and_whitespace() {
         }
     }
 }
+
+#[test]
+fn translated_context_prefix_matches_complete_translation() {
+    for (search, replacement, prefix) in [
+        ("0123456789", "9999999999", "9"),
+        ("aba", "XYQ", "XY"),
+        ("az", "a", "aa"),
+        ("az", "", ""),
+        ("ab", "", "x"),
+        ("😀x", "雪😀", "雪😀"),
+        ("", "", "ab"),
+    ] {
+        let style = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="r">!<xsl:if test="starts-with(translate(., '{search}', '{replacement}'), '{prefix}')">Y</xsl:if></xsl:template></xsl:stylesheet>"#
+        );
+        for selected_profile in [false, true] {
+            let program = compiler_program(&style, selected_profile);
+            for value in ["", "5", "a", "ab", "ababx", "zzaaz", "😀x", "abc"] {
+                let input = source_numbers::input(&format!("<r><n>{value}</n></r>"));
+                let full = crate::xpath::static_string_experiment::evaluate_translate(
+                    value,
+                    search,
+                    replacement,
+                );
+                let expected = if full.starts_with(prefix) { "!Y" } else { "!" };
+                source_arithmetic::measured_controls(
+                    &program,
+                    &input,
+                    expected,
+                    &[
+                        WorkDomain::XPathOperation,
+                        WorkDomain::XdmStringValueNode,
+                        WorkDomain::ResultNode,
+                    ],
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn translated_prefix_keeps_literal_and_condition_boundaries() {
+    let sheet = |expr: &str| {
+        format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><xsl:if test="{expr}">ok</xsl:if></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let limited = |n| {
+        sheet(&format!(
+            "starts-with(translate(.,'a','b'),'{}')",
+            "é".repeat(n)
+        ))
+    };
+    selected(&[(PRINCIPAL, &limited(64))]).unwrap();
+    let expr = "starts-with(translate(.,'a','b'),'b')";
+    for other in [
+        limited(65),
+        sheet(expr).replace("1.0", "2.0"),
+        sheet(&expr.replace(".,", "r,")),
+        sheet(&expr.replace("'a'", "$map")),
+        sheet(&expr.replace("'b'", "'b' + 'c'")),
+        sheet(&format!("not({expr})")),
+        sheet(expr)
+            .replace("<xsl:if", "<xsl:choose><xsl:when")
+            .replace("</xsl:if>", "</xsl:when></xsl:choose>"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}

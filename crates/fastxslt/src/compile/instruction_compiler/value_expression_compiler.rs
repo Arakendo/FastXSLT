@@ -535,12 +535,9 @@ pub(super) fn compile_value_expression_with_processor(
         });
     }
     if static_context.compatibility == ValueCompatibilityMode::Xslt10
-        && let Some((haystack, needle)) = parse_xslt10_variable_contains(expression)
+        && let Some(value) = compile_variable_contains(expression, |_| true)
     {
-        return Ok(ValueExpression::Xslt10VariableContains {
-            haystack: haystack.to_owned(),
-            needle: needle.to_owned(),
-        });
+        return Ok(value);
     }
     if static_context.compatibility == ValueCompatibilityMode::Xslt10
         && let Some(function) = compile_xslt10_variable_string_function(expression)
@@ -597,7 +594,8 @@ pub(super) fn compile_value_expression_with_processor(
         return Ok(ValueExpression::Xslt10PathSubstring(Box::new(substring)));
     }
     if static_context.compatibility == ValueCompatibilityMode::Xslt10
-        && let Some(translate) = compile_xslt10_normalized_variable_translate(expression)
+        && let Some(translate) =
+            compile_xslt10_normalized_variable_translate(expression, |_, _, _| true)
     {
         return Ok(ValueExpression::Xslt10NormalizedVariableTranslate(
             Box::new(translate),
@@ -2038,8 +2036,9 @@ fn compile_xslt10_path_translate(
     }))
 }
 
-fn compile_xslt10_normalized_variable_translate(
+pub(super) fn compile_xslt10_normalized_variable_translate(
     expression: &str,
+    admit: impl FnOnce(&str, &str, &str) -> bool,
 ) -> Option<Xslt10NormalizedVariableTranslate> {
     let arguments = expression
         .trim()
@@ -2052,15 +2051,16 @@ fn compile_xslt10_normalized_variable_translate(
     let variable = value
         .trim()
         .strip_prefix("normalize-space($")?
-        .strip_suffix(')')?
-        .trim();
-    if !is_ascii_ncname(variable) {
+        .strip_suffix(')')?;
+    let search = xpath_string_literal(search)?;
+    let replacement = xpath_string_literal(replacement)?;
+    if !is_ascii_ncname(variable.trim()) || !admit(variable, search, replacement) {
         return None;
     }
     Some(Xslt10NormalizedVariableTranslate {
-        variable: variable.to_owned(),
-        search: xpath_string_literal(search)?.to_owned(),
-        replacement: xpath_string_literal(replacement)?.to_owned(),
+        variable: variable.trim().to_owned(),
+        search: search.to_owned(),
+        replacement: replacement.to_owned(),
     })
 }
 
@@ -2176,7 +2176,9 @@ fn parse_xslt10_variable_boolean_and(expression: &str) -> Option<(&str, &str)> {
     (is_ascii_ncname(left) && is_ascii_ncname(right)).then_some((left, right))
 }
 
-fn parse_xslt10_variable_boolean_comparison(expression: &str) -> Option<(&str, bool, bool)> {
+pub(super) fn parse_xslt10_variable_boolean_comparison(
+    expression: &str,
+) -> Option<(&str, bool, bool)> {
     let mut expression = expression.trim();
     let mut invert = false;
     if let Some(inner) = expression
@@ -2229,19 +2231,24 @@ fn parse_xslt10_variable_string_variables_comparison(
     ))
 }
 
-fn parse_xslt10_variable_contains(expression: &str) -> Option<(&str, &str)> {
+pub(super) fn compile_variable_contains(
+    expression: &str,
+    visible: impl Fn(&str) -> bool,
+) -> Option<ValueExpression> {
     let arguments = expression
         .trim()
         .strip_prefix("contains(")?
         .strip_suffix(')')?;
     let (haystack, needle) = arguments.split_once(',')?;
-    (!needle.contains(',')).then_some((
-        parse_boolean_comparison_variable(haystack.trim())?,
-        parse_boolean_comparison_variable(needle.trim())?,
-    ))
+    let haystack = parse_boolean_comparison_variable(haystack.trim())?;
+    let needle = parse_boolean_comparison_variable(needle.trim())?;
+    (visible(haystack) && visible(needle)).then(|| ValueExpression::Xslt10VariableContains {
+        haystack: haystack.to_owned(),
+        needle: needle.to_owned(),
+    })
 }
 
-fn parse_xslt10_variable_atomic_comparison(expression: &str) -> Option<ValueExpression> {
+fn variable_atomic_parts(expression: &str) -> Option<(&str, &str, bool, bool)> {
     let mut expression = expression.trim();
     let mut negate = false;
     if let Some(inner) = expression
@@ -2260,13 +2267,45 @@ fn parse_xslt10_variable_atomic_comparison(expression: &str) -> Option<ValueExpr
     let (variable, atomic) = parse_boolean_comparison_variable(left)
         .map(|variable| (variable, right))
         .or_else(|| parse_boolean_comparison_variable(right).map(|variable| (variable, left)))?;
+    Some((variable, atomic, equal, negate))
+}
+
+pub(super) fn selected_variable_atomic_comparison(
+    expression: &str,
+    bindings: &[String],
+) -> Option<ValueExpression> {
+    let (variable, atomic, equal, negate) = variable_atomic_parts(expression)?;
+    if !bindings.iter().any(|name| name == variable) {
+        return None;
+    }
+    lower_variable_atomic_comparison(variable, atomic, equal, negate, true)
+}
+
+fn parse_xslt10_variable_atomic_comparison(expression: &str) -> Option<ValueExpression> {
+    let (variable, atomic, equal, negate) = variable_atomic_parts(expression)?;
+    lower_variable_atomic_comparison(variable, atomic, equal, negate, false)
+}
+
+fn lower_variable_atomic_comparison(
+    variable: &str,
+    atomic: &str,
+    equal: bool,
+    negate: bool,
+    bounded: bool,
+) -> Option<ValueExpression> {
     if let Some(value) = xpath_string_literal(atomic) {
+        if bounded && !value.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return None;
+        }
         return Some(ValueExpression::Xslt10VariableStringComparison {
             variable: variable.to_owned(),
             value: value.to_owned(),
             equal,
             negate,
         });
+    }
+    if bounded && !atomic.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
     }
     atomic
         .parse::<i32>()

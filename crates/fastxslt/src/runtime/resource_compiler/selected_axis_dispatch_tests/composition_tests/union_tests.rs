@@ -86,6 +86,9 @@ fn selected_b27_relative_child_path_union_dispatch() {
                 ("left/a|/r/right/c", "1/2:B;2/2:A;|r"),
                 ("/r/right/c | left/a", "1/2:B;2/2:A;|r"),
                 ("left/a|right/c", "1/2:B;2/2:A;|r"),
+                ("./left/a|right/c", "1/2:B;2/2:A;|r"),
+                ("left/a|./right/c|./left/a|right/c", "1/2:B;2/2:A;|r"),
+                ("./left/a|/r/left/a", "1/1:A;|r"),
                 ("left/a|/r/left/a", "1/1:A;|r"),
                 ("missing|/absent", "|r"),
             ] {
@@ -115,7 +118,9 @@ fn selected_b27_relative_child_path_union_dispatch() {
             }
             for excluded in [
                 "../a|/r/right/c",
-                "./left/a|right/c",
+                "././left/a|right/c",
+                "/./left/a|right/c",
+                "./left/a[1]|right/c",
                 "left/*|right/c",
                 "left/a[1]|right/c",
                 "left/@a|right/c",

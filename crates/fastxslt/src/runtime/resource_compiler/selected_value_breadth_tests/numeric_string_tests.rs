@@ -413,3 +413,62 @@ fn consolidation_c2_finite_literal_values_and_controls() {
     controls("9007199254740993");
     controls("-.5");
 }
+
+#[test]
+fn context_nan_conversion_preserves_non_xml_spaces() {
+    for expression in [
+        "contains(number(.),'NaN')",
+        "string(number(.))='NaN'",
+        "'NaN' = string(number(.))",
+    ] {
+        let style = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:template match="r"><xsl:choose><xsl:when test="{expression}">N</xsl:when><xsl:otherwise>Y</xsl:otherwise></xsl:choose>|<xsl:if test="{expression}">bad</xsl:if></xsl:template>
+        </xsl:stylesheet>"#
+        );
+        for selected_profile in [false, true] {
+            let program = compiler_program(&style, selected_profile);
+            for (value, expected) in [
+                ("&#xA0;42&#xA0;", "N|bad"),
+                ("&#x2003;42", "N|bad"),
+                (" &#x9;-4<b>2</b>.5&#xA;&#xD;", "Y|"),
+                (".5", "Y|"),
+                ("+1", "N|bad"),
+                ("1e2", "N|bad"),
+                ("", "N|bad"),
+                ("42.", "Y|"),
+            ] {
+                let source = source_numbers::input(&format!("<r>{value}</r>"));
+                source_arithmetic::measured_controls(
+                    &program,
+                    &source,
+                    expected,
+                    &[
+                        WorkDomain::XPathOperation,
+                        WorkDomain::XdmStringValueNode,
+                        WorkDomain::ResultNode,
+                    ],
+                );
+            }
+        }
+
+        let forward = style.replace("version=\"1.0\"", "version=\"2.0\"");
+        assert_eq!(
+            selected(&[(PRINCIPAL, &forward)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+        for excluded in [
+            "contains(number(a),'NaN')",
+            "contains(number(.),'nan')",
+            "string(number(.))='0'",
+            "not(contains(number(.),'NaN'))",
+        ] {
+            let other = style.replace(expression, excluded);
+            assert_eq!(
+                selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}

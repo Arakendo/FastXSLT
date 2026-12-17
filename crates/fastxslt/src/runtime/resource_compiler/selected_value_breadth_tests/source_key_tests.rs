@@ -1237,3 +1237,63 @@ fn selected_scalar_keys_convert_first_child_and_fold_numeric_lookups() {
         );
     }
 }
+
+#[test]
+fn selected_literal_key_copy_preserves_subtrees_and_document_order() {
+    let source = super::source_numbers::input(
+        "<r><a k='x'><p:n xmlns:p='urn:p'>first</p:n></a><a k='y'>skip</a><g><a k='x'>second</a></g></r>",
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="xml" omit-xml-declaration="yes"/>
+    <xsl:key name="k" match="a" use="@k"/>
+    <xsl:template match="/"><out><xsl:copy-of select="key('k','x')"/></out></xsl:template>
+    </xsl:stylesheet>"#;
+    let expected = r#"<out><a k="x"><p:n xmlns:p="urn:p">first</p:n></a><a k="x">second</a></out>"#;
+    for profile in [false, true] {
+        let program = compiler_program(sheet, profile);
+        measured_controls(
+            &program,
+            &source,
+            expected,
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+        let missing = compiler_program(&sheet.replace("'x'", "'absent'"), profile);
+        assert_eq!(
+            execute(
+                &missing,
+                &source,
+                "empty",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            "<out></out>"
+        );
+        let unknown = compiler_program(&sheet.replace("'k'", "'missing'"), profile);
+        let error = execute(
+            &unknown,
+            &source,
+            "missing-key",
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("XTDE1260")
+                && error.contains("missing-key")
+                && error.contains(PRINCIPAL),
+            "{error}"
+        );
+    }
+    for lookup in [
+        "key('k',$value)",
+        "key('k',@k)",
+        "key('k','x')/a",
+        "key('k','x')[1]",
+    ] {
+        let other = sheet.replace("key('k','x')", lookup);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{lookup}"
+        );
+    }
+}
