@@ -261,7 +261,7 @@ pub(in crate::runtime) fn serialize_xml_complete_namespace_reference(
 fn is_significant_result_node(node: &ResultNode) -> bool {
     match node {
         ResultNode::Text(value) | ResultNode::Xslt10DisableOutputEscapingText(value) => {
-            !value.chars().all(char::is_whitespace)
+            !crate::xdm::owned_tree_experiment::is_xml_whitespace_only(value)
         }
         ResultNode::Element { .. } => true,
         ResultNode::PendingNamespace { .. }

@@ -1047,3 +1047,120 @@ fn local_name_copy_excludes_other_axes_and_predicate_forms() {
 
 #[path = "selected_copy_path_tests/wildcard_union.rs"]
 mod wildcard_union;
+
+#[test]
+fn negated_child_union_copies_the_first_numeric_value_in_document_order() {
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:union",
+            b"<r><group><b>2.5</b><a>9</a><a>3</a><zero>0</zero><bad>x</bad></group></r>",
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for (selector, text) in [
+        ("-(a|b)", "-2.5"),
+        ("-(b|a)", "-2.5"),
+        ("-(a|a)", "-9"),
+        ("-(unknown|missing)", "NaN"),
+        ("-(bad|missing)", "NaN"),
+        ("-(zero|bad)", "0"),
+    ] {
+        let compiled = program("1.0", selector, false).unwrap();
+        let expected = format!("<out>{text}</out>");
+        assert_eq!(
+            execute(
+                &compiled,
+                &source,
+                "union",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+    assert_copy_controls("-(a|b)");
+    for selector in [
+        "-(a|b|c)",
+        "-(p:a|b)",
+        "-(a/text()|b)",
+        "-($x|b)",
+        "-(a|b[1])",
+        "+(a|b)",
+    ] {
+        assert_eq!(
+            program("1.0", selector, false).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+    assert_eq!(
+        program("2.0", "-(a|b)", false).unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn computed_parent_attribute_union_copies_in_source_order_once() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="doc"><xsl:element name="item"><xsl:copy-of select="@x|@z"/></xsl:element></xsl:template>
+        </xsl:stylesheet>"#;
+    let doc = Document::from_parsed(
+        parse_document(
+            "urn:attrs",
+            "<doc z='水' y='omit' x='é'/>".as_bytes(),
+            super::super::super::XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for (expr, expected, bytes) in [
+        ("@x|@z", r#"<item z="水" x="é"></item>"#, 5usize),
+        ("@x|@x", r#"<item x="é"></item>"#, 2),
+        ("@a|@b", "<item></item>", 0),
+    ] {
+        let xml = sheet.replace("@x|@z", expr);
+        let program = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        for limit in [bytes.saturating_sub(1), bytes] {
+            let mut limits = WorkLimits::unbounded();
+            limits.result_text_bytes = limit;
+            let result = execute(
+                &program,
+                &doc,
+                "limit",
+                &mut InvocationControl::new(CancellationToken::new(), limits),
+            );
+            if limit == bytes {
+                assert_eq!(result.unwrap(), expected);
+            } else {
+                assert!(result.unwrap_err().contains("FXCT0002"));
+            }
+        }
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 0);
+        assert!(
+            execute(&program, &doc, "cancel", &mut cancel)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        assert_eq!(
+            execute(&program, &doc, "reuse", &mut InvocationControl::unbounded()).unwrap(),
+            expected
+        );
+    }
+    for (old, new) in [
+        ("1.0", "2.0"),
+        ("@x|@z", "@x|@*"),
+        ("@x|@z", "@x|@y|@z"),
+        ("@x|@z", "@x|@p:z"),
+        ("<xsl:copy-of ", "x<xsl:copy-of "),
+        ("<xsl:element ", "<xsl:element namespace='urn:x' "),
+    ] {
+        let xml = sheet.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

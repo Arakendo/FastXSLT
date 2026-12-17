@@ -104,6 +104,8 @@ impl ValueStaticContext {
     }
 }
 
+pub(super) const ROOTED_CURRENT_NAME_COUNT: &str = "count(/descendant::*[name()=name(current())])";
+
 pub(in crate::compile::golden_stylesheet_experiment) fn compile_value_expression(
     document: &Document,
     element: NodeId,
@@ -677,8 +679,7 @@ pub(super) fn compile_value_expression_with_processor(
         });
     }
     if static_context.compatibility == ValueCompatibilityMode::Xslt10
-        && expression.split_whitespace().collect::<String>()
-            == "count(/descendant::*[name()=name(current())])"
+        && expression.split_whitespace().collect::<String>() == ROOTED_CURRENT_NAME_COUNT
     {
         return Ok(ValueExpression::Xslt10CountDescendantsSameNameAsCurrent);
     }

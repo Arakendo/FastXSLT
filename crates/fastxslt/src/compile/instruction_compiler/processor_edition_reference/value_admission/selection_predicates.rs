@@ -109,6 +109,27 @@ pub(in super::super) fn root_descendant_indexed_value(expression: &str) -> bool 
             })
 }
 
+pub(in super::super) fn grouped_descendant_child(expression: &str) -> bool {
+    if expression.len() > 4096 || !expression.is_ascii() {
+        return false;
+    }
+    let Some((parent, step)) = expression
+        .strip_prefix("(child::")
+        .and_then(|s| s.split_once("/descendant-or-self::node())/"))
+    else {
+        return false;
+    };
+    is_ascii_ncname(parent)
+        && step
+            .strip_suffix(']')
+            .and_then(|s| s.split_once('['))
+            .is_some_and(|(name, index)| is_ascii_ncname(name) && bounded_child_index(index))
+}
+
+fn bounded_child_index(index: &str) -> bool {
+    index.bytes().all(|b| b.is_ascii_digit()) && index.parse::<u8>().is_ok_and(|v| v <= 128)
+}
+
 pub(in super::super) fn child_descendant_indexed_iteration(expression: &str) -> bool {
     if expression.len() > 4096 {
         return false;
@@ -132,9 +153,7 @@ pub(in super::super) fn child_descendant_indexed_iteration(expression: &str) -> 
                     || expression.starts_with('(')
                         && name.strip_prefix('@').is_some_and(is_ascii_ncname))
         })
-        && !index.is_empty()
-        && index.bytes().all(|b| b.is_ascii_digit())
-        && index.parse::<u8>().is_ok_and(|v| v <= 128)
+        && bounded_child_index(index)
 }
 
 pub(in super::super) fn named_descendant_union(expression: &str) -> bool {
@@ -252,6 +271,19 @@ pub(super) fn named_ancestor_union_count(expression: &str) -> bool {
     else {
         return false;
     };
+    named_ancestor_union(body)
+}
+
+pub(in super::super) fn grouped_ancestor_last(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression.is_ascii()
+        && expression
+            .strip_prefix('(')
+            .and_then(|s| s.strip_suffix(")[last()]"))
+            .is_some_and(named_ancestor_union)
+}
+
+fn named_ancestor_union(body: &str) -> bool {
     let mut branches = body.split('|');
     (2..=8).contains(&branches.clone().count())
         && branches.all(|s| {
@@ -297,6 +329,15 @@ pub(super) fn last_child_name_count(expression: &str) -> bool {
                 is_ascii_ncname(parent)
                     && xpath_string_literal(literal.trim()).is_some_and(|s| s.len() <= 128)
             })
+}
+
+pub(in super::super) fn direct_node_string(path: &str) -> bool {
+    matches!(path, "/" | ".." | "comment()" | "processing-instruction()")
+        || path.len() <= 4096
+            && path
+                .strip_suffix("/@xml:space")
+                .and_then(|s| s.split_once('/'))
+                .is_some_and(|(first, second)| is_ascii_ncname(first) && is_ascii_ncname(second))
 }
 
 pub(in super::super) fn named_child_attribute_path(expression: &str) -> bool {

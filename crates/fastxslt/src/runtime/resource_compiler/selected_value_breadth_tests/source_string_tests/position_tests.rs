@@ -1025,3 +1025,138 @@ fn selected_first_child_kind_per_named_descendant() {
         }
     }
 }
+
+#[test]
+fn selected_b40_reverse_axis_last_reaches_the_root_from_each_focus() {
+    let source = super::super::source_numbers::input("<r> <a><a/></a><middle> <a/></middle></r>");
+    let outer = "generate-id(ancestor-or-self::node()[last()])";
+    let root = "generate-id(/)";
+    for strip in ["", r#"<xsl:strip-space elements="*"/>"#] {
+        let sheet = |test: &str| {
+            format!(
+                r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+            {strip}<xsl:output method="text"/>
+            <xsl:template match="/"><xsl:for-each select="//a"><xsl:if test="{test}">hit</xsl:if><xsl:text>|</xsl:text></xsl:for-each></xsl:template>
+        </xsl:stylesheet>"#
+            )
+        };
+        for test in [format!("{outer}={root}"), format!("{root} = {outer}")] {
+            let xml = sheet(&test);
+            for profile in [true, false] {
+                super::super::source_arithmetic::measured_controls(
+                    &compiler_program(&xml, profile),
+                    &source,
+                    "hit|hit|hit|",
+                    &[WorkDomain::XPathNodeVisit, WorkDomain::ResultTextByte],
+                );
+            }
+        }
+        let nearest = sheet(&format!("{outer}={root}")).replace("[last()]", "[1]");
+        assert_eq!(
+            execute(
+                &compiler_program(&nearest, false),
+                &source,
+                "nearest",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            "|||"
+        );
+        let xml = sheet(&format!("{outer}={root}"));
+        for excluded in [
+            nearest,
+            xml.replace("1.0", "2.0"),
+            xml.replace("ancestor-or-self", "ancestor"),
+            xml.replace(root, "generate-id(.)"),
+            xml.replace("])=", "])!="),
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{excluded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b40_grouped_descendants_restart_child_positions_per_parent() {
+    let source = super::super::source_numbers::input(
+        "<r xmlns:q='urn:other'><n>out</n><n>skip</n><book><n>A</n><s><n>B</n><n>C</n></s><q:n>skip</q:n><n>D</n></book><book><n>E</n><n>F</n></book></r>",
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r">
+        <xsl:for-each select="(child::book/descendant-or-self::node())/n[2]"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:for-each>
+        </xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    for profile in [false, true] {
+        for (index, expected) in [
+            ("2", "1/3:C;2/3:D;3/3:F;"),
+            ("1", "1/3:A;2/3:B;3/3:E;"),
+            ("0", ""),
+            ("128", ""),
+        ] {
+            let program = compiler_program(&sheet.replace("[2]", &format!("[{index}]")), profile);
+            super::super::source_arithmetic::measured_controls(
+                &program,
+                &source,
+                expected,
+                &[WorkDomain::XPathNodeVisit],
+            );
+        }
+    }
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("[2]", "[129]"),
+        sheet.replace("[2]", "[last()]"),
+        sheet.replace("book", "*"),
+        sheet.replace("/n[", "/q:n["),
+        sheet.replace(r#"[2]">"#, r#"[2]"><xsl:sort select="."/>"#),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn selected_b40_ancestor_union_last_filters_combined_document_order() {
+    let source = super::super::source_numbers::input(
+        "<r><a><b><a id='inner'><hit/></a></b></a><b id='second'><hit/></b><hit/></r>",
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="//hit">
+        <xsl:for-each select="(ancestor::a|ancestor::b)[last()]"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="@id"/></xsl:for-each>|<xsl:value-of select="name()"/>;</xsl:for-each>
+        </xsl:template></xsl:stylesheet>"#;
+    let pair = "ancestor::a|ancestor::b";
+    for arms in [
+        pair,
+        "ancestor::b | ancestor::a",
+        "ancestor::a|ancestor::b|ancestor::a",
+    ] {
+        for profile in [false, true] {
+            let program = compiler_program(&sheet.replace(pair, arms), profile);
+            super::super::source_arithmetic::measured_controls(
+                &program,
+                &source,
+                "1/1:inner|hit;1/1:second|hit;|hit;",
+                &[WorkDomain::XPathNodeVisit, WorkDomain::ResultTextByte],
+            );
+        }
+    }
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace(pair, &["ancestor::a"; 9].join("|")),
+        sheet.replace(pair, "ancestor::a[last()]|ancestor::b"),
+        sheet.replace(pair, "ancestor::*|ancestor::b"),
+        sheet.replace("[last()]", "[2]"),
+        sheet.replace(r#"[last()]">"#, r#"[last()]"><xsl:sort select="."/>"#),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}

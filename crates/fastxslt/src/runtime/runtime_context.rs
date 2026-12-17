@@ -10,6 +10,10 @@ mod retained_source_values;
 use retained_source_values::RetainedSourceSelection;
 
 #[cfg(test)]
+#[path = "runtime_context/temporary_text_tests.rs"]
+mod temporary_text_tests;
+
+#[cfg(test)]
 #[path = "runtime_context/retained_node_frames_reference.rs"]
 mod retained_node_frames_reference;
 
@@ -867,6 +871,16 @@ fn source_path_string_value(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<String, ExecutionFailure> {
+    let (source, first) = first_source_node(path, source, request_id, control)?;
+    source_node_text(source, first, request_id, control)
+}
+
+fn first_source_node<'a>(
+    path: &crate::xpath::path_experiment::LocationPath,
+    source: Option<&'a Document>,
+    request_id: &str,
+    control: &mut InvocationControl,
+) -> Result<(&'a Document, Option<NodeId>), ExecutionFailure> {
     let source = source.ok_or_else(|| {
         failure(
             "FXRT1004",
@@ -877,11 +891,20 @@ fn source_path_string_value(
     })?;
     let selected = evaluate_location_path_controlled(source, source.document_node(), path, control)
         .map_err(|failure| control_failure(failure, request_id))?;
-    selected.first().map_or_else(
+    Ok((source, selected.first().copied()))
+}
+
+fn source_node_text(
+    source: &Document,
+    first: Option<NodeId>,
+    request_id: &str,
+    control: &mut InvocationControl,
+) -> Result<String, ExecutionFailure> {
+    first.map_or_else(
         || Ok(String::new()),
         |node| {
             source
-                .string_value_controlled(*node, control)
+                .string_value_controlled(node, control)
                 .map_err(|failure| control_failure(failure, request_id))
         },
     )
@@ -896,14 +919,20 @@ pub(super) fn materialize_xslt10_for_each_text_tree(
 ) -> Result<TemporaryTree, ExecutionFailure> {
     let selected = evaluate_location_path_controlled(source, context, path, control)
         .map_err(|failure| control_failure(failure, request_id))?;
-    let mut value = String::new();
-    for node in selected {
-        let part = source
-            .string_value_controlled(node, control)
-            .map_err(|failure| control_failure(failure, request_id))?;
-        value.push_str(&part);
-    }
-    materialize_parentless_temporary_node(TemporaryNodeKind::Text(value), request_id, control)
+    try_materialize_parentless_with(
+        |control| {
+            let mut value = String::new();
+            for node in selected {
+                let part = source
+                    .string_value_controlled(node, control)
+                    .map_err(|failure| control_failure(failure, request_id))?;
+                value.push_str(&part);
+            }
+            Ok(TemporaryNodeKind::Text(value))
+        },
+        request_id,
+        control,
+    )
 }
 
 pub(super) fn source_node_identity(node: NodeId) -> String {
@@ -1142,8 +1171,16 @@ pub(super) fn materialize_parentless_temporary_node(
 }
 
 // Defer copying borrowed payloads until node admission and identity allocation succeed.
-fn materialize_parentless_with(
+pub(super) fn materialize_parentless_with(
     make_kind: impl FnOnce() -> TemporaryNodeKind,
+    request_id: &str,
+    control: &mut InvocationControl,
+) -> Result<TemporaryTree, ExecutionFailure> {
+    try_materialize_parentless_with(|_| Ok(make_kind()), request_id, control)
+}
+
+fn try_materialize_parentless_with(
+    make_kind: impl FnOnce(&mut InvocationControl) -> Result<TemporaryNodeKind, ExecutionFailure>,
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<TemporaryTree, ExecutionFailure> {
@@ -1151,11 +1188,12 @@ fn materialize_parentless_with(
         .charge(WorkDomain::XdmNode, 1)
         .map_err(|failure| control_failure(failure, request_id))?;
     let identity = allocate_temporary_tree_identity(control, request_id)?;
+    let kind = make_kind(control)?;
     Ok(TemporaryTree {
         identity,
         roots: vec![0],
         nodes: vec![TemporaryNode {
-            kind: make_kind(),
+            kind,
             parent: None,
             children: Vec::new(),
         }],
@@ -1425,10 +1463,11 @@ fn materialize_temporary_node(
             Ok(node)
         }
         ConstructedNode::Xslt10SourcePathString(path) => {
-            let value = source_path_string_value(path, source, request_id, control)?;
+            let (source, first) = first_source_node(path, source, request_id, control)?;
             control
                 .charge(WorkDomain::XdmNode, 1)
                 .map_err(|failure| control_failure(failure, request_id))?;
+            let value = source_node_text(source, first, request_id, control)?;
             let node = tree.nodes.len();
             tree.nodes.push(TemporaryNode {
                 kind: TemporaryNodeKind::Text(value),
@@ -1449,10 +1488,10 @@ fn materialize_temporary_node(
             let selected =
                 evaluate_location_path_controlled(source, source.document_node(), select, control)
                     .map_err(|failure| control_failure(failure, request_id))?;
-            let repeated = value.repeat(selected.len());
             control
                 .charge(WorkDomain::XdmNode, 1)
                 .map_err(|failure| control_failure(failure, request_id))?;
+            let repeated = value.repeat(selected.len());
             let node = tree.nodes.len();
             tree.nodes.push(TemporaryNode {
                 kind: TemporaryNodeKind::Text(repeated),

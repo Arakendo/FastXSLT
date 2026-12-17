@@ -280,3 +280,89 @@ fn selected_copy_sets_distinguish_missing_from_unsupported() {
         );
     }
 }
+
+#[test]
+fn selected_b40_subtree_attribute_iteration_keeps_self_and_descendant_attributes() {
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="/"><out><xsl:for-each select="r/item/descendant-or-self::*/@*"><xsl:copy/></xsl:for-each></out></xsl:template>
+    </xsl:stylesheet>"#;
+    let source = input(
+        "<r skip='root'><item a='A'><n><deep b='B'/></n></item><other skip='sibling'/><item c='C'/></r>",
+    );
+    let program = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    controls(&program, &source, r#"<out a="A" b="B" c="C"></out>"#);
+    controls(&program, &input("<r><item>text</item></r>"), "<out></out>");
+    let focus = sheet.replace(
+        "<xsl:copy/>",
+        r#"<xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;"#,
+    );
+    controls(
+        &selected(&[(PRINCIPAL, &focus)]).unwrap(),
+        &source,
+        "<out>1/3:A;2/3:B;3/3:C;</out>",
+    );
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("r/item", "r/*"),
+        sheet.replace("r/item", "r/sub/item"),
+        sheet.replace("r/item", "r/ítém"),
+        sheet.replace("descendant-or-self", "descendant"),
+        sheet.replace("@*", "@a"),
+        sheet.replace("<xsl:copy/>", "<xsl:sort/><xsl:copy/>"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn identity_copy_attaches_attributes_before_child_dispatch() {
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output omit-xml-declaration="yes"/>
+    <xsl:template match="/"><out><xsl:apply-templates/></out></xsl:template>
+    <xsl:template match="node()"><xsl:copy><xsl:copy-of select="@*"/><xsl:apply-templates select="node()"/></xsl:copy></xsl:template>
+    </xsl:stylesheet>"#;
+    let source =
+        input("<r a='é'><n xmlns:p='urn:p' p:b='水'>text<!--c--><?pi data?></n><empty/></r>");
+    let expected = r#"<out><r a="é"><n xmlns:p="urn:p" p:b="水">text<!--c--><?pi data?></n><empty></empty></r></out>"#;
+    let program = selected(&[(PRINCIPAL, style)]).unwrap();
+    let ordinary = compiler_program(style, false);
+    assert_eq!(
+        execute(
+            &ordinary,
+            &source,
+            "ordinary",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        expected
+    );
+    let mut cancel =
+        InvocationControl::unbounded().cancelling_on_charge(WorkDomain::ResultTextByte, 1);
+    assert!(
+        execute(&program, &source, "cancel", &mut cancel)
+            .unwrap_err()
+            .contains("FXCT0001")
+    );
+    controls(&program, &source, expected);
+    for (old, new) in [
+        ("1.0", "2.0"),
+        ("@*", "@a"),
+        ("<xsl:copy-of", "text<xsl:copy-of"),
+        ("<xsl:copy>", "<xsl:copy xml:space='preserve'>"),
+        (r#"match="node()""#, r#"match="node()" name="n""#),
+        (r#"select="node()""#, r#"select="node()" mode="m""#),
+        (r#"select="node()""#, r#"select="*""#),
+    ] {
+        let xml = style.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{new}"
+        );
+    }
+}

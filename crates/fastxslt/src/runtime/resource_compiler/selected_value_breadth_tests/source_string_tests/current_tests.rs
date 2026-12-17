@@ -553,3 +553,383 @@ fn selected_current_compares_all_siblings_against_each_outer_node() {
         }
     }
 }
+
+#[test]
+fn selected_b40_current_name_last_occurrence() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output method="text"/>
+      <xsl:template match="/"><xsl:apply-templates select="//*"/></xsl:template>
+      <xsl:template match="*">
+        <xsl:if test="not(descendant::*[name()=name(current())] | following::*[name()=name(current())])"><xsl:value-of select="name()"/>:<xsl:value-of select="position()"/>;</xsl:if>
+      </xsl:template>
+    </xsl:stylesheet>"#;
+    for sep in [" | ", "|", "&#x9;|&#xA;"] {
+        let xml = sheet.replace(" | ", sep);
+        for profile in [true, false] {
+            let program = compiler_program(&xml, profile);
+            for (source, expected) in [
+                ("<r><a><a/></a><b/><x><b/></x></r>", "r:1;a:3;x:5;b:6;"),
+                (
+                    "<r xmlns:p='urn:x' xmlns:q='urn:x'><p:n/><q:n/><p:n xmlns:p='urn:y'/></r>",
+                    "r:1;q:n:3;p:n:4;",
+                ),
+                ("<a><b a='x'/><!--a--><?a text?></a>", "a:1;b:2;"),
+            ] {
+                super::super::source_arithmetic::measured_controls(
+                    &program,
+                    &super::super::source_numbers::input(source),
+                    expected,
+                    &[
+                        WorkDomain::XPathNodeVisit,
+                        WorkDomain::XsltInstruction,
+                        WorkDomain::ResultTextByte,
+                    ],
+                );
+            }
+        }
+    }
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("following::", "following-sibling::"),
+        sheet.replace("current()", "cur rent()"),
+        sheet.replace(" | ", "&#xA0;|"),
+        sheet.replace("name(current())", "local-name(current())"),
+        sheet
+            .replace("not(descendant", "descendant")
+            .replace("])\"", "]\""),
+    ] {
+        let error = selected(&[(PRINCIPAL, &excluded)]).unwrap_err();
+        assert_eq!(error.code, "FXAR0031");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+#[test]
+fn selected_b40_rooted_count_uses_current_lexical_name() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output method="text"/>
+      <xsl:template match="/">
+        <xsl:value-of select="count(/descendant::*[name()=name(current())])"/>|<xsl:apply-templates select="//*"/>
+      </xsl:template>
+      <xsl:template match="*">
+        <xsl:value-of select="name()"/>:<xsl:value-of select="count(/descendant::*[name()=name(current())])"/><xsl:text>;</xsl:text>
+      </xsl:template>
+    </xsl:stylesheet>"#;
+    for profile in [true, false] {
+        let program = compiler_program(sheet, profile);
+        for (xml, expected) in [
+            ("<r><n><n/></n><b><n/></b></r>", "0|r:1;n:3;n:3;b:1;n:3;"),
+            (
+                "<r xmlns:p='urn:x' xmlns:q='urn:x'><p:n/><q:n/><p:n xmlns:p='urn:y'/></r>",
+                "0|r:1;p:n:2;q:n:1;p:n:2;",
+            ),
+            ("<n n='n'>n<!--n--><?n n?></n>", "0|n:1;"),
+        ] {
+            super::super::source_arithmetic::measured_controls(
+                &program,
+                &super::super::source_numbers::input(xml),
+                expected,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XPathOperation,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+    }
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("/descendant::", "descendant::"),
+        sheet.replace("name(current())", "name(.)"),
+        sheet.replace("current()", "cur rent()"),
+        sheet.replace("name()=", "local-name()="),
+    ] {
+        let error = selected(&[(PRINCIPAL, &excluded)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported);
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+fn named_children_sheet(operand: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="r"><xsl:for-each select="a">
+          <xsl:variable name="wanted" select="'a'"/>
+          <xsl:for-each select="//*[name()={operand}]/*">
+            <xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name()"/><xsl:text>;</xsl:text>
+          </xsl:for-each>
+          <xsl:value-of select="name()"/>
+        </xsl:for-each></xsl:template>
+    </xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn nested_named_children_follow_document_order() {
+    let source = super::super::source_numbers::input("<r><a><a>t<x/><!--c--></a><y/></a></r>");
+    let mut measured = InvocationControl::unbounded();
+    let children = crate::runtime::golden_runtime_experiment::xslt10_current_name::select_children_of_named_elements(
+        &source, "a", "measure", &mut measured,
+    ).unwrap();
+    assert_eq!(children.len(), 3);
+    // Seven descendant visits plus five children of matching parents.
+    assert_eq!(measured.consumed(WorkDomain::XPathNodeVisit), 12);
+    for operand in ["name(current())", "$wanted"] {
+        let program = compiler_program(&named_children_sheet(operand), false);
+        super::super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            "1/3:a;2/3:x;3/3:y;a",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultTextByte],
+        );
+        let mut cancelled =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 6);
+        assert!(
+            execute(&program, &source, "cancel", &mut cancelled)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+        assert_eq!(
+            execute(
+                &program,
+                &source,
+                "reuse",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            "1/3:a;2/3:x;3/3:y;a"
+        );
+    }
+}
+
+#[test]
+fn selected_current_name_child_iteration() {
+    let sheet = named_children_sheet("name(current())");
+    let program = compiler_program(&sheet, true);
+    for (xml, expected) in [
+        (
+            "<r><a><a>t<x/><!--c--></a><y/></a></r>",
+            "1/3:a;2/3:x;3/3:y;a",
+        ),
+        (
+            "<r xmlns:p='urn:p'><a/><z><p:a><skip/></p:a><a><b/></a></z></r>",
+            "1/1:b;a",
+        ),
+        ("<r><a>text</a></r>", "a"),
+    ] {
+        super::super::source_arithmetic::measured_controls(
+            &program,
+            &super::super::source_numbers::input(xml),
+            expected,
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultTextByte],
+        );
+    }
+    for excluded in [
+        named_children_sheet("$wanted"),
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("name(current())", "name(.)"),
+        sheet.replace("current()", "cur rent()"),
+        sheet.replace(r#"]/*">"#, r#"]/*"><xsl:sort select="."/>"#),
+        sheet.replace("]/*", "]/*[1]"),
+    ] {
+        let error = selected(&[(PRINCIPAL, &excluded)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported);
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+}
+
+const PRIOR_CURRENT: &str = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/"><xsl:for-each select="/descendant::*">
+    <xsl:variable name="candidate" select="position()"/>
+    <xsl:if test="not(/descendant::*[position() &lt; $candidate and name()=name(current())])">
+      <xsl:value-of select="name()"/>:<xsl:value-of select="position()"/><xsl:text>;</xsl:text>
+    </xsl:if>
+  </xsl:for-each></xsl:template>
+</xsl:stylesheet>"#;
+
+#[test]
+fn selected_b40_prior_current_name_respects_position_and_lexical_name() {
+    let source = super::super::source_numbers::input(
+        "<r xmlns:p='urn:x' xmlns:q='urn:x'><p:a/><b><q:a/><p:a xmlns:p='urn:y'/></b><b/><c/></r>",
+    );
+    for sheet in [
+        PRIOR_CURRENT.to_owned(),
+        PRIOR_CURRENT
+            .replace("candidate", "and")
+            .replace(" and ", "&#x9;and&#xA;"),
+    ] {
+        for profile in [true, false] {
+            let program = compiler_program(&sheet, profile);
+            super::super::source_arithmetic::measured_controls(
+                &program,
+                &source,
+                "r:1;p:a:2;b:3;q:a:4;c:7;",
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XPathOperation,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b40_prior_current_name_requires_position_proof() {
+    for sheet in [
+        PRIOR_CURRENT.replace("1.0", "2.0"),
+        PRIOR_CURRENT.replace("not(/descendant", "not(descendant"),
+        PRIOR_CURRENT.replace(" and ", "and "),
+        PRIOR_CURRENT.replace(r#"select="position()"/>"#, r#"select="'2'"/>"#),
+        PRIOR_CURRENT.replace(r#"select="position()"/>"#, r#"select="x"/>"#),
+        PRIOR_CURRENT.replace("<xsl:if", "<xsl:text>!</xsl:text><xsl:if"),
+        PRIOR_CURRENT.replace("name(current())", "$candidate"),
+    ] {
+        let error = selected(&[(PRINCIPAL, &sheet)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported, "{sheet}");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+    let missing = PRIOR_CURRENT.replace("$candidate", "$missing");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &missing)]).unwrap_err().code,
+        "XPST0008"
+    );
+}
+
+#[test]
+fn selected_b40_prior_name_requires_adjacent_numeric_and_name_slots() {
+    let name = r#"<xsl:variable name="brand" select="name()"/>"#;
+    let sheet = PRIOR_CURRENT
+        .replace("<xsl:if", &format!("{name}<xsl:if"))
+        .replace("name(current())", " $brand");
+    let input = super::super::source_numbers::input(
+        "<r xmlns:p='urn:x' xmlns:q='urn:x'><p:a/><b><q:a/><p:a xmlns:p='urn:y'/></b><b/><c/></r>",
+    );
+    for profile in [true, false] {
+        let program = compiler_program(&sheet, profile);
+        super::super::source_arithmetic::measured_controls(
+            &program,
+            &input,
+            "r:1;p:a:2;b:3;q:a:4;c:7;",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XPathOperation,
+                WorkDomain::ResultTextByte,
+            ],
+        );
+    }
+    let position = r#"<xsl:variable name="candidate" select="position()"/>"#;
+    for other in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace(name, &name.replace("name()", "'a'")),
+        sheet.replace(name, &name.replace("name()", "x")),
+        sheet.replace(position, &position.replace("position()", "x")),
+        sheet.replace(name, position).replacen(position, name, 1),
+        sheet.replace("not(/descendant", "not(descendant"),
+        sheet.replace("<xsl:if", "<xsl:text>!</xsl:text><xsl:if"),
+    ] {
+        let error = selected(&[(PRINCIPAL, &other)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported, "{other}");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+    for missing in ["$candidate", "$brand"] {
+        let invalid = sheet.replace(missing, "$missing");
+        assert_eq!(
+            selected(&[(PRINCIPAL, &invalid)]).unwrap_err().code,
+            "XPST0008"
+        );
+    }
+}
+
+#[test]
+fn selected_b40_name_variable_survives_nested_focus() {
+    let sheet = named_children_sheet("$wanted")
+        .replace("select=\"'a'\"", "select=\"name()\"")
+        .replace(
+            r#"<xsl:for-each select="//*"#,
+            r#"<xsl:for-each select="b"><xsl:for-each select="//*"#,
+        )
+        .replace(
+            r#"<xsl:value-of select="name()"/>
+        </xsl:for-each>"#,
+            r#"</xsl:for-each><xsl:value-of select="name()"/>
+        </xsl:for-each>"#,
+        );
+    let source = super::super::source_numbers::input(
+        "<r><a><a><x/></a><b><wrong/></b></a><z><a><y/></a></z></r>",
+    );
+    for profile in [true, false] {
+        let program = compiler_program(&sheet, profile);
+        super::super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            "1/4:a;2/4:x;3/4:b;4/4:y;a",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultTextByte],
+        );
+    }
+    let decl = r#"<xsl:variable name="wanted" select="name()"/>"#;
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace(decl, &decl.replace("name()", "x")),
+        sheet.replace(decl, &format!("<xsl:if test=\"true()\">{decl}</xsl:if>")),
+        sheet.replace(decl, "").replace(
+            "<xsl:output",
+            r#"<xsl:variable name="wanted" select="'a'"/><xsl:output"#,
+        ),
+        sheet.replace("//*[name()=$wanted]/*", "$wanted"),
+        sheet.replace(r#"]/*">"#, r#"]/*"><xsl:sort select="."/>"#),
+    ] {
+        let error = selected(&[(PRINCIPAL, &excluded)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported, "{excluded}");
+    }
+}
+
+#[test]
+fn selected_b40_prior_child_positions_restart_for_each_parent() {
+    let predicate =
+        "not(//*[name()=$wanted]/*[position() &lt; $candidate and name()=name(current())])";
+    let sheet = named_children_sheet("$wanted")
+        .replace("select=\"'a'\"", "select=\"name()\"")
+        .replace(r#"<xsl:value-of select="position()"/>"#, &format!(r#"<xsl:variable name="candidate" select="position()"/><xsl:if test="{predicate}"><xsl:value-of select="position()"/>"#))
+        .replace("<xsl:text>;</xsl:text>", "<xsl:text>;</xsl:text></xsl:if>");
+    // The second parent's first child suppresses even the first y at outer position 3.
+    let source =
+        super::super::source_numbers::input("<r><a><x/>text<x/><y/></a><z><a><y/><z/></a></z></r>");
+    for profile in [true, false] {
+        let program = compiler_program(&sheet, profile);
+        super::super::source_arithmetic::measured_controls(
+            &program,
+            &source,
+            "1/5:x;a",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XPathOperation,
+                WorkDomain::ResultTextByte,
+            ],
+        );
+    }
+    for missing in ["$wanted", "$candidate"] {
+        let invalid = sheet.replace(predicate, &predicate.replace(missing, "$missing"));
+        assert_eq!(
+            selected(&[(PRINCIPAL, &invalid)]).unwrap_err().code,
+            "XPST0008"
+        );
+    }
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace(
+            r#"name="candidate" select="position()""#,
+            r#"name="candidate" select="x""#,
+        ),
+        sheet.replace(predicate, &predicate.replace("$wanted", "$candidate")),
+        sheet.replace("name(current())", "$wanted"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}

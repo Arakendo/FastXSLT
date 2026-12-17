@@ -2412,3 +2412,120 @@ fn named_mode_root_dispatch_restores_nested_caller_focus() {
         }
     }
 }
+
+#[test]
+fn selected_b41_qualified_descendant_dispatch_uses_expanded_names() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:target">
+        <xsl:output method="text"/><xsl:template match="/">
+        <xsl:for-each select="r/group"><xsl:apply-templates select=".//p:sub"/>|<xsl:value-of select="name()"/></xsl:for-each>
+        </xsl:template><xsl:template match="*"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="@id"/>;</xsl:template>
+    </xsl:stylesheet>"#;
+    let program = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    let source = input(
+        "<r xmlns:q='urn:target' xmlns:p='urn:other'><q:sub/><group><q:sub id='A'/><q:other/><wrap><sub xmlns='urn:target' id='B'/></wrap><p:sub/><sub/></group><group/></r>",
+    );
+    controls(&program, &source, "1/2:A;2/2:B;|group|group");
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("p:sub", "missing:sub"),
+        sheet.replace("p:sub", "p:*"),
+        sheet.replace("p:sub", "p:sub[1]"),
+        sheet.replace("p:sub", "p:sub/leaf"),
+        sheet.replace("apply-templates select", "apply-templates mode='m' select"),
+        sheet.replace(
+            r#"p:sub"/>"#,
+            r#"p:sub"><xsl:sort select="."/></xsl:apply-templates>"#,
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn selected_b41_relative_descendant_attribute_presence() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:template match="/">
+        <xsl:for-each select="r/group"><xsl:apply-templates select="ARMS"/>!<xsl:value-of select="name()"/></xsl:for-each>
+        </xsl:template><xsl:template match="*"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="name(.)"/>;</xsl:template>
+
+    </xsl:stylesheet>"#;
+    let source = input(
+        "<r xmlns:p='urn:p'><outside flag='x'/><group flag='self'><a flag=''/><b p:flag='x'/><c><d flag='v'/></c></group></r>",
+    );
+    let xml = sheet.replace("ARMS", ".//*[@flag]");
+    let program = selected(&[(PRINCIPAL, &xml)]).unwrap();
+    controls(&program, &source, "1/2:a;2/2:d;!group");
+    controls(&program, &input("<r><group/></r>"), "!group");
+
+    for excluded in [
+        xml.replace("1.0", "2.0"),
+        xml.replace("apply-templates select", "apply-templates mode='m' select"),
+        xml.replace(
+            r#""/>!"#,
+            r#""><xsl:sort select="."/></xsl:apply-templates>!"#,
+        ),
+        xml.replace("@flag", "@p:flag"),
+        xml.replace("@flag", "@*"),
+        xml.replace("@flag", "@flag][1"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn descendant_name_element_uses_only_the_direct_iteration_focus() {
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="/"><out><xsl:for-each select="//item">
+        <xsl:element name="{name()}">text</xsl:element>
+        </xsl:for-each></out></xsl:template></xsl:stylesheet>"#;
+    let source =
+        input("<r xmlns:p='urn:p'><item><item/></item><p:item/><group><item/></group></r>");
+    for text in ["", "text"] {
+        let xml = sheet.replace(">text<", &format!(">{text}<"));
+        let expected = format!("<out>{}</out>", format!("<item>{text}</item>").repeat(3));
+        let program = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        controls(&program, &source, &expected);
+        controls(
+            &program,
+            &input("<r><item xmlns='urn:other'/></r>"),
+            "<out></out>",
+        );
+        let ordinary = compiler_program(&xml, false);
+        assert_eq!(
+            execute(
+                &ordinary,
+                &source,
+                "ordinary",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+    for (old, new) in [
+        ("//item", "r/item"),
+        ("//item", "r/@item"),
+        ("//item", ".//item"),
+        ("{name()}", "{name(.)}"),
+        ("<xsl:element ", "<xsl:element namespace='urn:other' "),
+        ("<xsl:element ", "<xsl:sort/><xsl:element "),
+        (">text<", "><xsl:text>value</xsl:text><"),
+        ("1.0", "2.0"),
+    ] {
+        let xml = sheet.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{new}"
+        );
+    }
+}

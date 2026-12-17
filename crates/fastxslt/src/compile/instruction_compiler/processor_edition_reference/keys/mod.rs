@@ -12,6 +12,8 @@ use crate::xslt::golden_semantics_experiment::Xslt10KeyLookup;
 pub(super) fn validate_declaration(
     document: &Document,
     element: NodeId,
+    version: LocalVersion,
+    standalone: bool,
 ) -> Result<(), CompileFailure> {
     for attribute in document.attributes(element) {
         let name = document.name(*attribute).expect("attribute");
@@ -25,7 +27,29 @@ pub(super) fn validate_declaration(
         return Err(refusal(document, element));
     }
     let pattern = required_attribute(document, element, None, "match")?;
-    if !declaration_match(pattern) {
+    if standalone
+        && matches!(version, LocalVersion::LegacyNormal)
+        && !qualified
+        && name.is_ascii()
+        && name.len() <= 4096
+        && pattern.len() <= 4096
+        && pattern.is_ascii()
+        && pattern.split('/').count() == 3
+        && pattern.split('/').all(is_ascii_ncname)
+        && super::optional_attribute(document, element, None, "use").is_some_and(|usage| {
+            usage.len() <= 4096
+                && usage.is_ascii()
+                && usage.strip_prefix("../").is_some_and(is_ascii_ncname)
+        })
+    {
+        return ensure_no_meaningful_children(document, element, "xsl:key");
+    }
+    let filtered = matches!(version, LocalVersion::LegacyNormal)
+        && !qualified
+        && pattern.len() <= 4096
+        && pattern.is_ascii()
+        && super::value_admission::child_attribute_equality(pattern);
+    if !filtered && !declaration_match(pattern) {
         return Err(refusal(document, element));
     }
     let usage = required_attribute(document, element, None, "use")?;
@@ -38,19 +62,36 @@ pub(super) fn validate_declaration(
         return Err(refusal(document, element));
     }
     let direct_text = usage == "text()" && is_ascii_ncname(pattern);
-    let scalar = !qualified
+    let simple_key = !qualified
         && name.is_ascii()
         && pattern.is_ascii()
-        && is_ascii_ncname(pattern)
+        && (filtered || is_ascii_ncname(pattern))
         && usage.len() <= 4096
-        && usage.is_ascii()
+        && usage.is_ascii();
+    let child_pair =
+        simple_key && matches!(version, LocalVersion::LegacyNormal) && named_child_pair(usage);
+    if filtered && !child_pair {
+        return Err(refusal(document, element));
+    }
+    let scalar = simple_key
         && (xpath_string_literal(usage).is_some()
             || crate::xpath::constant_numeric_experiment::number_function_call(usage)
                 .is_some_and(is_ascii_ncname));
-    if !direct_text && !scalar && !is_ascii_ncname(usage.strip_prefix('@').unwrap_or(usage)) {
+    if !direct_text
+        && !child_pair
+        && !scalar
+        && !is_ascii_ncname(usage.strip_prefix('@').unwrap_or(usage))
+    {
         return Err(refusal(document, element));
     }
     ensure_no_meaningful_children(document, element, "xsl:key")
+}
+
+fn named_child_pair(path: &str) -> bool {
+    path.is_ascii()
+        && path
+            .split_once('/')
+            .is_some_and(|(first, second)| is_ascii_ncname(first) && is_ascii_ncname(second))
 }
 
 fn declaration_match(pattern: &str) -> bool {
@@ -118,6 +159,16 @@ pub(super) fn literal_value(
             .or_else(|| s.strip_suffix(")[last()=position()]"))
     }) {
         return literal_arguments(arguments);
+    }
+    if matches!(version, LocalVersion::LegacyNormal)
+        && let Some((arguments, tail)) = expression
+            .trim()
+            .strip_prefix("key(")
+            .and_then(|s| s.rsplit_once(")/"))
+        && named_child_pair(tail)
+        && literal_key_name(arguments).is_some_and(str::is_ascii)
+    {
+        return true;
     }
     literal_child(expression, Some((document, element)))
         || literal_key_with_named_tail(expression.trim(), "/@")
@@ -250,6 +301,16 @@ fn literal_key_name(arguments: &str) -> Option<&str> {
     Some(name)
 }
 
+pub(super) fn child_sort_lookup(select: &str) -> bool {
+    select.len() <= 4096
+        && select.is_ascii()
+        && select
+            .strip_prefix("key(")
+            .and_then(|s| s.strip_suffix(')'))
+            .and_then(named_arguments)
+            .is_some_and(|(_, child)| is_ascii_ncname(child))
+}
+
 fn named_arguments(arguments: &str) -> Option<(&str, &str)> {
     static_name_arguments(arguments).filter(|(name, _)| is_ascii_ncname(name))
 }
@@ -304,11 +365,12 @@ pub(super) fn static_pattern(
         }
 }
 
-pub(super) fn literal_iteration(
+pub(super) fn iteration(
     document: &Document,
     element: NodeId,
     expression: &str,
     version: LocalVersion,
+    scope: super::StaticBindings<'_>,
 ) -> Result<Option<Xslt10KeyLookup>, CompileFailure> {
     if matches!(version, LocalVersion::ModernWitness(_)) || expression.len() > 4096 {
         return Ok(None);
@@ -321,6 +383,12 @@ pub(super) fn literal_iteration(
         .and_then(named_arguments)
         .is_some_and(|(_, value)| {
             xpath_string_literal(value).is_some()
+                || (expression.is_ascii()
+                    && matches!(scope.iteration_variable(value, version), Some((_, 1)))
+                    && !document
+                        .children(element)
+                        .iter()
+                        .any(|&child| super::is_xslt_element(document, child, "sort")))
                 || literal_key_with_named_tail(value, "/")
                 || value
                     .strip_prefix("*//")

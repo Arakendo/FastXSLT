@@ -225,3 +225,245 @@ fn selected_b24_child_product_divisions() {
         }
     }
 }
+
+#[test]
+fn selected_b40_three_quotients_use_first_child_and_left_association() {
+    let source = super::super::source_numbers::input(
+        "<r><n2>2</n2><n2>99</n2><n4>4</n4><z>-0</z><bad>word</bad></r>",
+    );
+    for (expression, expected) in [
+        ("80 div n2 + 12 div 2 - n4 div n2", "44"),
+        ("80 div n2 - 12 div 2 - n4 div n2", "32"),
+        ("1 div n2 + n4 div n2 - 1 div n4", "2.25"),
+        ("1 div z + n4 div 2 - 1 div n4", "-Infinity"),
+        ("1 div missing + n4 div 2 - 1 div n4", "NaN"),
+        ("1 div bad + n4 div 2 - 1 div n4", "NaN"),
+    ] {
+        let program = selected_child_program("1.0", expression)
+            .unwrap_or_else(|e| panic!("{expression}: {e:?}"));
+        arithmetic_controls(&program, &source, expected);
+    }
+    for expression in [
+        "80 div n2 + 12 * 2 - n4 div n2",
+        "80 div n2 + 12 - n4 div n2",
+        "80 div n2 + 12 div 2 - n4 div n2 + 1 div n2",
+        "80 div n2-1 div 2 - n4 div n2",
+        "80 div n2 + 12 div 2 - @n4 div n2",
+    ] {
+        assert_eq!(
+            selected_child_program("1.0", expression)
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{expression}"
+        );
+    }
+    assert_eq!(
+        selected_child_program("2.0", "80 div n2 + 12 div 2 - n4 div n2")
+            .unwrap_err()
+            .category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn selected_b40_bound_quotients_preserve_variable_conversion_limits() {
+    use super::super::source_numbers::input;
+    let source = input("<r><n2>2</n2><n6>6</n6></r>");
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:variable name="amount" select="10"/>
+        <xsl:template match="r"><xsl:value-of select="70 div $amount - 18 div n6 + $amount div n2"/></xsl:template>
+    </xsl:stylesheet>"#;
+    for (value, expected) in [
+        ("10", Some("9")),
+        ("'5'", Some("13.5")),
+        ("'+5'", Some("NaN")),
+        ("'word'", None),
+    ] {
+        let xml = sheet.replace("select=\"10\"", &format!("select=\"{value}\""));
+        for program in [
+            compile_stylesheet(&input(&xml)).unwrap(),
+            selected(&[(PRINCIPAL, &xml)]).unwrap(),
+        ] {
+            if let Some(text) = expected {
+                arithmetic_controls(&program, &source, text);
+            } else {
+                for _ in 0..2 {
+                    assert!(
+                        execute(
+                            &program,
+                            &source,
+                            "bad",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap_err()
+                        .contains("FXRT1022")
+                    );
+                }
+            }
+        }
+    }
+    for excluded in [
+        sheet.replace("$amount", "$missing"),
+        sheet.replace("n6", "6").replace("n2", "2"),
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("$amount div n2", "$amount * n2"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn selected_b40_constant_remainder_precedence() {
+    let source = super::super::source_numbers::input("<r/>");
+    for (expression, text) in [
+        ("48 mod 17 - 2 mod 9 + 13 mod 5", "15"),
+        ("10 mod 9 - 8 mod 5 - 2 mod 3", "-4"),
+        ("1 mod 2 + 3 mod 2 - 2 mod 4", "0"),
+    ] {
+        let program = selected_child_program("1.0", expression).unwrap();
+        measured_controls(
+            &program,
+            &source,
+            text,
+            &[WorkDomain::XsltInstruction, WorkDomain::ResultTextByte],
+        );
+    }
+    for excluded in [
+        "1 mod 0 + 3 mod 2 - 2 mod 4",
+        "1 mod 2 + 3 div 2 - 2 mod 4",
+        "1 mod 2 + 3 mod 2 - 2147483648 mod 4",
+        "1 mod 2 + 3 mod 2 - -2 mod 4",
+        "1 mod 2 + (3 mod 2) - 2 mod 4",
+        "1 mod 2 + 3 mod 2 - x mod 4",
+    ] {
+        assert_eq!(
+            selected_child_program("1.0", excluded)
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+    assert_eq!(
+        selected_child_program("2.0", "48 mod 17 - 2 mod 9 + 13 mod 5")
+            .unwrap_err()
+            .category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn selected_b40_remainders_preserve_xpath_rounding_and_focus() {
+    let expression = "56 mod round(a*2+1.444) - b mod 4 + 7 mod c";
+    for (a, b, c, offset, expected) in [
+        ("5", "6", "4", "1.444", "2"),
+        ("5", "6", "4", "1.5", "9"),
+        ("5", "-6", "-4", "1.5", "13"),
+        ("-2", "6", "4", "1.5", "1"),
+        ("0", "6", "4", "0.1", "NaN"),
+        ("5", "6", "0", "1.5", "NaN"),
+        ("5", "bad", "4", "1.5", "NaN"),
+        ("5", "", "4", "1.5", "NaN"),
+    ] {
+        let middle = if b.is_empty() {
+            String::new()
+        } else {
+            format!("<b>{b}</b>")
+        };
+        let input = super::super::source_numbers::input(&format!(
+            "<r><a>{a}</a><a>99</a>{middle}<c>{c}</c></r>"
+        ));
+        let program = selected_child_program("1.0", &expression.replace("1.444", offset)).unwrap();
+        arithmetic_controls(&program, &input, expected);
+    }
+    for excluded in [
+        expression.replace("round", "floor"),
+        expression.replace("a*2", "(a*2)"),
+        expression.replace("a*2", "@a*2"),
+        expression.replace("b mod 4", "b mod c"),
+        expression.replace("1.444", "1.4e2"),
+    ] {
+        assert_eq!(
+            selected_child_program("1.0", &excluded)
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+    assert_eq!(
+        selected_child_program("2.0", expression)
+            .unwrap_err()
+            .category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn selected_b40_grouped_remainders_keep_binding_and_group_order() {
+    use super::super::source_numbers::input;
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:variable name="amount" select="10"/>
+        <xsl:template match="r"><xsl:value-of select="(77 mod $amount + n mod 8) mod $amount"/></xsl:template>
+    </xsl:stylesheet>"#;
+    for (value, expected) in [
+        ("10", Some("2")),
+        ("'-6'", Some("4")),
+        ("'0'", Some("NaN")),
+        ("'bad'", None),
+    ] {
+        let xml = sheet.replace("select=\"10\"", &format!("select=\"{value}\""));
+        let source = input("<r><n>5</n><n>99</n></r>");
+        for program in [
+            compile_stylesheet(&input(&xml)).unwrap(),
+            selected(&[(PRINCIPAL, &xml)]).unwrap(),
+        ] {
+            if let Some(text) = expected {
+                arithmetic_controls(&program, &source, text);
+                arithmetic_controls(&program, &input("<r><other/></r>"), "NaN");
+                let mut empty = InvocationControl::unbounded();
+                assert_eq!(
+                    execute(&program, &input("<r/>"), "empty", &mut empty).unwrap(),
+                    "NaN"
+                );
+                assert_eq!(empty.consumed(WorkDomain::XPathNodeVisit), 0);
+            } else {
+                assert!(
+                    execute(
+                        &program,
+                        &source,
+                        "bad",
+                        &mut InvocationControl::unbounded()
+                    )
+                    .unwrap_err()
+                    .contains("FXRT1022")
+                );
+            }
+        }
+    }
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("$amount", "$missing"),
+        sheet.replace("n mod", "n2-1 mod"),
+        sheet.replace("77 mod", "77 div"),
+        sheet.replace("n mod 8", "(n mod 8)"),
+        sheet.replace(") mod $amount", ") mod 10"),
+        sheet
+            .replace(
+                "<xsl:template",
+                r#"<xsl:variable name="other" select="10"/><xsl:template"#,
+            )
+            .replace(") mod $amount", ") mod $other"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}

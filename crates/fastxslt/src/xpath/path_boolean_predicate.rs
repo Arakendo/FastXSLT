@@ -727,7 +727,8 @@ fn context_equals_outer_context(
     control: &mut InvocationControl,
 ) -> Result<bool, ControlFailure> {
     control.charge(WorkDomain::XPathOperation, 1)?;
-    Ok(document.string_value(focus.node) == document.string_value(focus.outer_context))
+    Ok(document.string_value_controlled(focus.node, control)?
+        == document.string_value_controlled(focus.outer_context, control)?)
 }
 
 fn context_equals_outer_ancestor_or_self(
@@ -736,11 +737,13 @@ fn context_equals_outer_ancestor_or_self(
     control: &mut InvocationControl,
 ) -> Result<bool, ControlFailure> {
     control.charge(WorkDomain::XPathOperation, 1)?;
-    let candidate = document.string_value(focus.node);
+    let candidate = document.string_value_controlled(focus.node, control)?;
     let mut current = Some(focus.outer_context);
     while let Some(node) = current {
         control.charge(WorkDomain::XPathNodeVisit, 1)?;
-        if document.kind(node) == NodeKind::Element && document.string_value(node) == candidate {
+        if document.kind(node) == NodeKind::Element
+            && document.string_value_controlled(node, control)? == candidate
+        {
             return Ok(true);
         }
         current = document.parent(node);

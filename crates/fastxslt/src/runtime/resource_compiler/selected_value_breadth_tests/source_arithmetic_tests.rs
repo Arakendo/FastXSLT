@@ -672,3 +672,44 @@ mod named_increment;
 
 #[path = "source_arithmetic_tests/named_countdown_tests.rs"]
 mod named_countdown;
+
+#[test]
+fn selected_b40_grouped_quotients_preserve_precedence() {
+    let input = super::source_numbers::input("<r/>");
+    for (expression, expected) in [
+        ("(24 div 3 +2) div (40 div 8 -3)", "5"),
+        ("(24 div 3 -10) div (4 div 2 + 2)", "-0.5"),
+        ("(3 div 2 + 1) div (6 div 2 - 1)", "1.25"),
+    ] {
+        let program = selected_child_program("1.0", expression).unwrap();
+        measured_controls(
+            &program,
+            &input,
+            expected,
+            &[WorkDomain::XsltInstruction, WorkDomain::ResultTextByte],
+        );
+    }
+    for expression in [
+        "(24 div 0 +2) div (40 div 8 -3)",
+        "(24 div 3 +2) div (40 div 8 -5)",
+        "(24 div 3 +2) div (40 div 8 -2)",
+        "(+24 div 3 +2) div (40 div 8 -3)",
+        "((24 div 3) +2) div (40 div 8 -3)",
+        "(24 div n +2) div (40 div 8 -3)",
+        "(24.5 div 3 +2) div (40 div 8 -3)",
+    ] {
+        assert_eq!(
+            selected_child_program("1.0", expression)
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{expression}"
+        );
+    }
+    assert_eq!(
+        selected_child_program("2.0", "(24 div 3 +2) div (40 div 8 -3)")
+            .unwrap_err()
+            .category,
+        FailureCategory::Unsupported
+    );
+}

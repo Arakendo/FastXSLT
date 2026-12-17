@@ -191,28 +191,15 @@ pub(super) fn select_children_of_named_elements(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<Vec<NodeId>, ExecutionFailure> {
-    let mut all_elements = Vec::new();
-    collect_descendant_elements(
+    let mut selected = Vec::new();
+    collect_elements_in_order(
         source,
         source.document_node(),
+        Some(expected_name),
         request_id,
         control,
-        &mut all_elements,
+        &mut selected,
     )?;
-    let mut selected = Vec::new();
-    for matching in all_elements
-        .into_iter()
-        .filter(|candidate| lexical_name(source, *candidate) == expected_name)
-    {
-        for child in source.children(matching).iter().copied() {
-            control
-                .charge(WorkDomain::XPathNodeVisit, 1)
-                .map_err(|failure| control_failure(failure, request_id))?;
-            if source.kind(child) == NodeKind::Element {
-                selected.push(child);
-            }
-        }
-    }
     Ok(selected)
 }
 
@@ -266,14 +253,36 @@ fn collect_descendant_elements(
     control: &mut InvocationControl,
     selected: &mut Vec<NodeId>,
 ) -> Result<(), ExecutionFailure> {
+    collect_elements_in_order(source, parent, None, request_id, control, selected)
+}
+
+// Emit at the child visit. Appending each matching parent's complete child list
+// would put later siblings before descendants of a nested matching parent.
+fn collect_elements_in_order(
+    source: &Document,
+    parent: NodeId,
+    parent_filter: Option<&str>,
+    request_id: &str,
+    control: &mut InvocationControl,
+    selected: &mut Vec<NodeId>,
+) -> Result<(), ExecutionFailure> {
+    let matches_parent = parent_filter.is_none_or(|expected| {
+        source.kind(parent) == NodeKind::Element && lexical_name(source, parent) == expected
+    });
     for child in source.children(parent).iter().copied() {
         control
             .charge(WorkDomain::XPathNodeVisit, 1)
             .map_err(|failure| control_failure(failure, request_id))?;
-        if source.kind(child) == NodeKind::Element {
+        if matches_parent && parent_filter.is_some() {
+            // Preserve the separate child-axis visit, including non-elements.
+            control
+                .charge(WorkDomain::XPathNodeVisit, 1)
+                .map_err(|failure| control_failure(failure, request_id))?;
+        }
+        if matches_parent && source.kind(child) == NodeKind::Element {
             selected.push(child);
         }
-        collect_descendant_elements(source, child, request_id, control, selected)?;
+        collect_elements_in_order(source, child, parent_filter, request_id, control, selected)?;
     }
     Ok(())
 }

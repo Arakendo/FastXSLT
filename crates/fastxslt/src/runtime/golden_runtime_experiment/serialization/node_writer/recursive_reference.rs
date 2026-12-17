@@ -142,6 +142,7 @@ fn serialize_element_child<'a>(
         write_indentation(depth + 1, output)?;
     }
     if options.cdata_section_elements.contains(parent_name)
+        && !super::is_html_element(parent_name, options.html_mode)
         && let ResultNode::Text(value) = child
     {
         return serialize_cdata(value, options.normalization_form, output);

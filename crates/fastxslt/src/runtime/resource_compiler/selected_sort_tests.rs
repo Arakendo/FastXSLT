@@ -5,6 +5,8 @@ use super::*;
 mod child_name;
 #[path = "selected_sort_tests/controls.rs"]
 mod controls;
+#[path = "selected_sort_tests/key_lookup.rs"]
+mod key_lookup;
 #[path = "selected_sort_tests/localized.rs"]
 mod localized;
 #[path = "selected_sort_tests/position.rs"]

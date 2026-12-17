@@ -32,13 +32,29 @@ pub(super) fn compile(
     union_iteration: bool,
     scope: Option<super::StaticBindings<'_>>,
 ) -> Result<(Vec<SortKey>, Vec<NodeId>), CompileFailure> {
+    let children = meaningful_children(document, parent);
+    let lookup_pair =
+        !union_iteration && scope.is_some() && numeric_lookup_pair(document, parent, &children);
+    if !lookup_pair && !validate_keys(document, parent, union_iteration, scope, &children)? {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    super::super::super::sort_compiler::compile_sort_keys_with_compatibility(document, parent, true)
+}
+
+// Return whether the parent has any admitted sort keys.
+fn validate_keys(
+    document: &Document,
+    parent: NodeId,
+    union_iteration: bool,
+    scope: Option<super::StaticBindings<'_>>,
+    children: &[NodeId],
+) -> Result<bool, CompileFailure> {
     let mut count = 0;
     let mut requires_sole_key = false;
-    let children = meaningful_children(document, parent);
     let ancestor_pair = !union_iteration
-        && matches!(children.as_slice(), [first, second, ..]
+        && matches!(children, [first, second, ..]
         if ancestor_attribute_pair(document, *first, *second));
-    for child in children {
+    for &child in children {
         if !is_xslt_element(document, child, "sort") {
             continue;
         }
@@ -127,10 +143,7 @@ pub(super) fn compile(
     if union_iteration && count == 0 {
         return Err(refusal(document, parent));
     }
-    if count == 0 {
-        return Ok((Vec::new(), Vec::new()));
-    }
-    super::super::super::sort_compiler::compile_sort_keys_with_compatibility(document, parent, true)
+    Ok(count != 0)
 }
 
 // Legacy iteration and dispatch use bounded single-key shapes with visible bindings.
@@ -348,6 +361,29 @@ pub(super) fn compile_literal_key_dispatch(
     )
 }
 
+// Eligibility only. The shared sort compiler owns both lookup and numeric conversion.
+fn numeric_lookup_pair(doc: &Document, parent: NodeId, children: &[NodeId]) -> bool {
+    let [first, second, rest @ ..] = children else {
+        return false;
+    };
+    let named = |name: &str| name.len() <= 4096 && name.is_ascii() && is_ascii_ncname(name);
+    if doc.attributes(parent).len() != 1
+        || !optional_attribute(doc, parent, None, "select").is_some_and(named)
+        || rest.iter().any(|&node| is_xslt_element(doc, node, "sort"))
+        || ![*first, *second].iter().all(|&node| {
+            is_xslt_element(doc, node, "sort")
+                && doc.attributes(node).len() == 2
+                && doc.children(node).is_empty()
+                && optional_attribute(doc, node, None, "data-type") == Some("number")
+        })
+    {
+        return false;
+    }
+    optional_attribute(doc, *first, None, "select")
+        .is_some_and(super::selected_keys::child_sort_lookup)
+        && optional_attribute(doc, *second, None, "select").is_some_and(named)
+}
+
 pub(super) fn compile_apply(
     document: &Document,
     element: NodeId,
@@ -361,6 +397,7 @@ pub(super) fn compile_apply(
         return Ok(None);
     }
     match children.as_slice() {
+        [_, _] if scope.is_some() && numeric_lookup_pair(document, element, &children) => {}
         [sort] => {
             let key = optional_attribute(document, *sort, None, "select").unwrap_or(".");
             let kind = optional_attribute(document, *sort, None, "data-type");

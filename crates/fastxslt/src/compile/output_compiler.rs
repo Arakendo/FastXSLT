@@ -646,6 +646,12 @@ pub(crate) fn selected_legacy_output_limitation(settings: &OutputSettings) -> Op
     }
     let cdata_admitted = match settings.cdata_section_elements.as_slice() {
         [] => true,
+        // Module validation proves a standalone literal root for implicit CDATA.
+        [target] if settings.method.is_none() => {
+            target.namespace.is_none()
+                && settings.encoding.is_none()
+                && settings.normalization_form.is_none()
+        }
         [_] => xml_utf8 && settings.normalization_form.is_none(),
         [first, second] => {
             xml_utf8

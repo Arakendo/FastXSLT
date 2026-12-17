@@ -818,3 +818,64 @@ fn selected_named_attribute_threshold_preserves_id_and_name_priority() {
         );
     }
 }
+
+#[test]
+fn selected_b40_global_id_list_requires_a_literal_and_preserves_typed_order() {
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/><xsl:variable name="ids" select="'c&#x9;a&#xA;c missing untyped'"/>
+        <xsl:template match="/"><xsl:for-each select="id($ids)"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="./@id"/>;</xsl:for-each></xsl:template>
+    </xsl:stylesheet>"#;
+    let source = typed_id_count_source();
+    let untyped = super::source_numbers::input("<r><a id='a'/><a id='c'/></r>");
+    let style = super::source_numbers::input(sheet);
+    for program in [
+        compile_stylesheet(&style).unwrap(),
+        selected(&[(PRINCIPAL, sheet)]).unwrap(),
+    ] {
+        measured_controls(
+            &program,
+            &source,
+            "1/2:a;2/2:c;",
+            &[WorkDomain::XPathOperation, WorkDomain::ResultNode],
+        );
+        measured_controls(&program, &untyped, "", &[WorkDomain::XPathOperation]);
+    }
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("xsl:variable", "xsl:param"),
+        sheet.replace("'c&#x9;a&#xA;c missing untyped'", "10"),
+        sheet.replace("id($ids)", "id($other)"),
+        sheet.replace(
+            "<xsl:for-each",
+            r#"<xsl:variable name="ids" select="r/a"/><xsl:for-each"#,
+        ),
+        sheet.replace("id($ids)", "id($ids)/@id"),
+        sheet.replace(r#"id($ids)">"#, r#"id($ids)"><xsl:sort select="."/>"#),
+        sheet.replace(
+            "<xsl:template",
+            r#"<xsl:variable name="other" select="'b'"/><xsl:template"#,
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+    for link in ["import", "include"] {
+        let parent = sheet.replace(
+            "<xsl:output",
+            &format!("<xsl:{link} href='child.xsl'/><xsl:output"),
+        );
+        let child = "<xsl:stylesheet xmlns:xsl='http://www.w3.org/1999/XSL/Transform' version='1.0'><xsl:output method='text'/></xsl:stylesheet>";
+        assert_eq!(
+            selected(&[
+                (PRINCIPAL, &parent),
+                ("https://example.invalid/child.xsl", child)
+            ])
+            .unwrap_err()
+            .category,
+            FailureCategory::Unsupported
+        );
+    }
+}

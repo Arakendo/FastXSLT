@@ -16,6 +16,7 @@ pub(super) fn compile(
     version: LocalVersion,
     depth: usize,
     bindings: StaticBindings<'_>,
+    preceding: &[Instruction],
 ) -> Result<Instruction, CompileFailure> {
     if matches!(version, LocalVersion::ModernWitness(DeclaredVersion::Four)) {
         return Err(refusal(document, element));
@@ -40,7 +41,8 @@ pub(super) fn compile(
         if direct_condition(expression, version, is_if, bindings.locals)
             || (is_if
                 && matches!(version, LocalVersion::LegacyNormal)
-                && local_integer_condition(document, element, expression, bindings)?)
+                && (local_integer_condition(document, element, expression, bindings)?
+                    || prior_name_condition(document, element, expression, bindings, preceding)?))
         {
             return super::boolean_expression_compiler::compile(
                 document,
@@ -128,6 +130,114 @@ fn translated_prefix(expression: &str, version: LocalVersion) -> Option<BooleanE
     )
 }
 
+fn prior_name_condition(
+    document: &Document,
+    element: NodeId,
+    expression: &str,
+    bindings: StaticBindings<'_>,
+    preceding: &[Instruction],
+) -> Result<bool, CompileFailure> {
+    if expression.len() > 4096 {
+        return Ok(false);
+    }
+    let Some(inner) = expression
+        .strip_prefix("not(")
+        .and_then(|s| s.strip_suffix(')'))
+    else {
+        return Ok(false);
+    };
+    let (position, operand) = if let Some(pair) = inner
+        .strip_prefix("/descendant::*[")
+        .and_then(|s| s.strip_suffix(']'))
+        .and_then(super::boolean_expression_compiler::prior_name_operands)
+    {
+        pair
+    } else if let Some((parent, position)) =
+        super::boolean_expression_compiler::prior_child_operands(inner)
+    {
+        if !inner.starts_with("//*[name()=$")
+            || inner
+                .rsplit_once("/*[")
+                .is_none_or(|(path, _)| path.chars().any(char::is_whitespace))
+        {
+            return Ok(false);
+        }
+        if !bindings.captures_name(parent) {
+            super::validate_value_binding(document, element, parent, &bindings.visible())?;
+            return Err(refusal(document, element));
+        }
+        (position, "name(current())")
+    } else {
+        return Ok(false);
+    };
+    // A name variable must be the immediately following name() binding.
+    // Peel it off both prefixes before checking the numeric position slot.
+    let (preceding, locals) = if operand == "name(current())" {
+        (preceding, bindings.locals)
+    } else if let Some(variable) = operand
+        .strip_prefix('$')
+        .filter(|s| super::super::is_ascii_ncname(s))
+    {
+        let visible = bindings.visible();
+        super::validate_value_binding(document, element, position, &visible)?;
+        super::validate_value_binding(document, element, variable, &visible)?;
+        let (
+            Some((Instruction::ContextNodeNameVariable { name, .. }, prior)),
+            Some((local, locals)),
+        ) = (preceding.split_last(), bindings.locals.split_last())
+        else {
+            return Err(refusal(document, element));
+        };
+        if name != variable || name != local {
+            return Err(refusal(document, element));
+        }
+        (prior, locals)
+    } else {
+        return Ok(false);
+    };
+    // The runtime reads a scalar bound. A node set would require an
+    // existential comparison, even if its binding happened to be called pos.
+    if let Some(Instruction::ContextPositionVariable {
+        name, offset: 0, ..
+    }) = preceding.last()
+        && name == position
+        && locals.last() == Some(name)
+    {
+        return Ok(true);
+    }
+    super::validate_value_binding(document, element, position, &bindings.visible())?;
+    Err(refusal(document, element))
+}
+
+fn negated_same_name_union(expression: &str) -> bool {
+    if expression.len() > 4096 {
+        return false;
+    }
+    let Some((descendant, following)) = expression
+        .strip_prefix("not(")
+        .and_then(|s| s.strip_suffix(')'))
+        .and_then(|s| s.split_once('|'))
+    else {
+        return false;
+    };
+    let space = [' ', '\t', '\r', '\n'];
+    super::boolean_expression_compiler::SAME_NAME_UNION.split_once('|')
+        == Some((
+            descendant.trim_end_matches(space),
+            following.trim_start_matches(space),
+        ))
+}
+
+fn ancestor_root_identity(expression: &str) -> bool {
+    const OUTERMOST: &str = "ancestor-or-self::node()[last()]";
+    expression.len() <= 4096
+        && expression.is_ascii()
+        && matches!(
+            super::boolean_expression_compiler::generated_node_identity_test(expression),
+            Some((OUTERMOST, "/") | ("/", OUTERMOST))
+        )
+}
+
 fn direct_condition(
     expression: &str,
     version: LocalVersion,
@@ -135,9 +245,10 @@ fn direct_condition(
     locals: &[String],
 ) -> bool {
     (matches!(version, LocalVersion::LegacyNormal)
-        && ((!is_if
-            && integer_test_variable(expression, false)
-                .is_some_and(|name| locals.iter().any(|local| local == name)))
+        && ((is_if && (negated_same_name_union(expression) || ancestor_root_identity(expression)))
+            || (!is_if
+                && integer_test_variable(expression, false)
+                    .is_some_and(|name| locals.iter().any(|local| local == name)))
             || (expression.len() <= 4096
                 && expression.is_ascii()
                 && super::boolean_expression_compiler::is_xslt10_context_number_nan_test(

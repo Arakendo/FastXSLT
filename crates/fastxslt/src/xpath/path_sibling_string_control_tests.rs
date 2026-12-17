@@ -89,3 +89,55 @@ fn sibling_descendant_string_semantics_and_controls() {
         }
     }
 }
+
+#[test]
+fn outer_context_string_comparisons_charge_both_subtrees() {
+    let doc = Document::from_parsed(
+        parse_document(
+            "memory:outer.xml",
+            b"<r><peer><a>T</a></peer><center><b>T</b></center></r>",
+            ParseLimits {
+                max_events: 24,
+                max_depth: 8,
+            },
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let root = doc.children(doc.document_node())[0];
+    let center = doc.children(root)[1];
+    let domain = WorkDomain::XdmStringValueNode;
+    for (predicate, count) in [
+        (". = current()", 2),
+        ("not(. = current()/ancestor-or-self::*)", 0),
+    ] {
+        let path = parse_xslt10_location_path(
+            &format!("ancestor::*[count(child::*) > 1]/*[{predicate}]"),
+            location(),
+        )
+        .unwrap();
+        // Both candidates equal the outer node by string value. Each comparison
+        // traverses three nodes on each side before the equality short circuit.
+        for limit in [0, 11, 12] {
+            let mut limits = WorkLimits::unbounded();
+            limits.xdm_string_value_nodes = limit;
+            let mut control = InvocationControl::new(CancellationToken::new(), limits);
+            let result = evaluate_location_path_controlled(&doc, center, &path, &mut control);
+            if limit == 12 {
+                assert_eq!(result.unwrap().len(), count);
+                assert_eq!(control.consumed(domain), 12);
+            } else {
+                assert!(
+                    matches!(result,Err(ControlFailure::BudgetExhausted{domain:actual,..}) if actual==domain)
+                );
+            }
+        }
+        for at in [0, 5, 11] {
+            let mut control = InvocationControl::unbounded().cancelling_on_charge(domain, at);
+            assert!(
+                matches!(evaluate_location_path_controlled(&doc,center,&path,&mut control), Err(ControlFailure::Cancelled{domain:actual}) if actual==domain)
+            );
+        }
+        assert_eq!(evaluate_location_path(&doc, center, &path).len(), count);
+    }
+}

@@ -18,9 +18,9 @@ use super::super::{ExecutionFailure, FailureCategory, control_failure, failure};
 use super::{
     GlobalDocumentContext, InvocationParameter, InvocationParameterValue, RuntimeGlobals,
     TemporaryNode, TemporaryNodeKind, TemporaryTree, allocate_temporary_tree_identity,
-    materialize_parentless_temporary_node, materialize_parentless_with,
-    materialize_temporary_nodes, materialize_xslt10_for_each_text_tree, source_node_identity,
-    source_path_string_value, temporary_tree_string_value,
+    materialize_parentless_with, materialize_temporary_nodes,
+    materialize_xslt10_for_each_text_tree, source_node_identity, source_path_string_value,
+    temporary_tree_string_value,
 };
 use crate::execution_control_experiment::{InvocationControl, WorkDomain};
 use crate::xdm::atomic_value_experiment::{AtomicValue, BuiltinAtomicType};
@@ -426,9 +426,18 @@ fn materialize_xslt10_temporary_text_parts(
 ) -> Result<TemporaryTree, ExecutionFailure> {
     use crate::xslt::golden_semantics_experiment::Xslt10TemporaryTextPart;
 
+    // Preserve the order of messages, dependency reads and source failures.
+    // Only literal parts can be reconstructed without replaying evaluation.
+    let defer_literals = parts.iter().all(|part| {
+        matches!(
+            part,
+            Xslt10TemporaryTextPart::Text(_) | Xslt10TemporaryTextPart::Message(_)
+        )
+    });
     let mut value = String::new();
     for part in parts {
         match part {
+            Xslt10TemporaryTextPart::Text(_) if defer_literals => {}
             Xslt10TemporaryTextPart::Text(text) => value.push_str(text),
             Xslt10TemporaryTextPart::Message(message) => {
                 control
@@ -450,7 +459,20 @@ fn materialize_xslt10_temporary_text_parts(
             }
         }
     }
-    materialize_parentless_temporary_node(TemporaryNodeKind::Text(value), request_id, control)
+    materialize_parentless_with(
+        || {
+            if defer_literals {
+                for part in parts {
+                    if let Xslt10TemporaryTextPart::Text(text) = part {
+                        value.push_str(text);
+                    }
+                }
+            }
+            TemporaryNodeKind::Text(value)
+        },
+        request_id,
+        control,
+    )
 }
 
 fn global_string_value(
@@ -546,8 +568,14 @@ fn materialize_xslt10_temporary_source_string(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<TemporaryTree, ExecutionFailure> {
-    let value = source_path_string_value(path, source, request_id, control)?;
-    materialize_parentless_temporary_node(TemporaryNodeKind::Text(value), request_id, control)
+    let (source, first) = super::first_source_node(path, source, request_id, control)?;
+    super::try_materialize_parentless_with(
+        |control| {
+            super::source_node_text(source, first, request_id, control).map(TemporaryNodeKind::Text)
+        },
+        request_id,
+        control,
+    )
 }
 
 fn materialize_xslt10_temporary_source_copy(

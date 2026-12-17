@@ -272,3 +272,70 @@ fn computed_element_explicit_namespace_retains_budgets_cancellation_and_provenan
         "XTDE0835"
     );
 }
+
+#[test]
+fn context_element_uses_implicit_xml_binding() {
+    let source = document("urn:source", b"<doc><xml:item/></doc>");
+    for version in ["1.0", "3.0"] {
+        let program = compile(
+            r#"<xsl:for-each select="doc/*"><xsl:element name="{name(.)}"/></xsl:for-each>"#,
+            version,
+        );
+        let output = run(
+            &program,
+            &source,
+            WhitespaceRepresentation::VisibilityView,
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap();
+        let result = document("urn:output", output.as_bytes());
+        let element = result.children(result.document_node())[0];
+        assert_eq!(
+            result.name(element).unwrap().namespace.as_deref(),
+            Some("http://www.w3.org/XML/1998/namespace")
+        );
+    }
+}
+
+#[test]
+fn namespace_focus_name_uses_stylesheet_default() {
+    let source = document("urn:source", br#"<doc xmlns:q="urn:source"/>"#);
+    for version in ["1.0", "3.0"] {
+        let program = compile(
+            r#"<xsl:for-each select="doc/namespace::q"><xsl:element name="{name(.)}" xmlns="urn:style"/></xsl:for-each>"#,
+            version,
+        );
+        let output = run(
+            &program,
+            &source,
+            WhitespaceRepresentation::VisibilityView,
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap();
+        assert_eq!(output, r#"<q xmlns="urn:style"></q>"#);
+    }
+}
+
+#[test]
+fn lexical_element_name_uses_static_bindings_only_without_override() {
+    let source = document("urn:source", br#"<doc name="item"/>"#);
+    for (extra, expected) in [
+        ("", r#"<item xmlns="urn:style"></item>"#),
+        ("namespace=''", "<item></item>"),
+    ] {
+        let program = compile(
+            &format!(r#"<xsl:element name="{{doc/@name}}" xmlns="urn:style" {extra}/>"#),
+            "1.0",
+        );
+        assert_eq!(
+            run(
+                &program,
+                &source,
+                WhitespaceRepresentation::VisibilityView,
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            expected
+        );
+    }
+}

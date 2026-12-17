@@ -19,6 +19,9 @@ fn program(
 #[path = "selected_encoding_tests/output_identifiers.rs"]
 mod output_identifiers;
 
+#[path = "selected_encoding_tests/implicit_cdata.rs"]
+mod implicit_cdata;
+
 fn source() -> Document {
     Document::from_parsed(
         parse_document(
@@ -400,7 +403,11 @@ fn selected_cdata_xml_declaration_bounds() {
     for version in ["1.0", "2.0", "3.0"] {
         let overlong = format!("method='xml' cdata-section-elements='{}'", "x".repeat(4097));
         for properties in [
-            "cdata-section-elements='data'",
+            if version == "1.0" {
+                "cdata-section-elements='data other'"
+            } else {
+                "cdata-section-elements='data'"
+            },
             "method='html' cdata-section-elements='data'",
             "method='text' cdata-section-elements='data'",
             "method='xml' cdata-section-elements='data other third'",

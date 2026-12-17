@@ -284,10 +284,11 @@ fn selected_conditionals_replay_original_bvt033_fragments_without_case_credit() 
             LocalVersion::LegacyForward,
             0,
             StaticBindings {
-                plain_source_slots: &[],
+                proven_slots: &[],
                 locals: &[],
                 globals: &[],
             },
+            &[],
         )
         .unwrap();
         match instruction {

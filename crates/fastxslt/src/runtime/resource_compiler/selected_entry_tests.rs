@@ -32,6 +32,9 @@ mod selected_descendant_iteration_tests;
 #[path = "selected_encoding_tests.rs"]
 mod selected_encoding_tests;
 
+#[path = "selected_source_global_tests.rs"]
+mod selected_source_global_tests;
+
 #[path = "selected_value_breadth_tests.rs"]
 mod selected_value_breadth_tests;
 

@@ -312,6 +312,15 @@ fn indexed_sibling_composition(select: &str) -> bool {
     })
 }
 
+pub(super) fn grouped_sibling_outermost_last_child(select: &str) -> bool {
+    select.len() <= 4096
+        && select.is_ascii()
+        && select
+            .strip_prefix('(')
+            .and_then(|s| s.strip_suffix(")/ancestor::*[last()]/*[last()]"))
+            .is_some_and(sibling_union)
+}
+
 fn sibling_union(select: &str) -> bool {
     select.split_once('|').is_some_and(|(left, right)| {
         [left, right]
@@ -552,4 +561,133 @@ pub(super) fn wildcard_axis_named_child(select: &str) -> bool {
                 "self::*" | "child::*" | "descendant::*" | "descendant-or-self::*"
             ) && is_ascii_ncname(name)
         })
+}
+
+pub(super) fn mixed_path_union(select: &str) -> Option<Vec<&str>> {
+    if select.len() > 4096 || !select.is_ascii() || !select.contains('|') {
+        return None;
+    }
+    let arms = super::super::super::super::split_top_level_union(select)?;
+    if !(2..=8).contains(&arms.len()) {
+        return None;
+    }
+    if !select.contains("/@") {
+        return descendant_union(&arms).then_some(arms);
+    }
+    let mut filtered = false;
+    let mut attributes = false;
+    for arm in &arms {
+        let arm = arm.trim_matches([' ', '\t', '\r', '\n']);
+        if is_ascii_ncname(arm) {
+            continue;
+        }
+        if super::super::value_admission::child_attribute_equality(arm) {
+            filtered = true;
+            continue;
+        }
+        let (children, name) = arm.split_once("/@")?;
+        let valid = match children.split_once('/') {
+            None => is_ascii_ncname(children) && (name == "*" || is_ascii_ncname(name)),
+            Some((parent, child)) => {
+                is_ascii_ncname(parent) && is_ascii_ncname(child) && is_ascii_ncname(name)
+            }
+        };
+        if !valid {
+            return None;
+        }
+        attributes = true;
+    }
+    (filtered && attributes).then_some(arms)
+}
+
+fn descendant_union(arms: &[&str]) -> bool {
+    let parent_step = arms.iter().any(|arm| arm.contains("/../"));
+    let mut child_descendant = false;
+    for arm in arms {
+        let arm = arm.trim_matches([' ', '\t', '\r', '\n']);
+        if let Some(name) = arm.strip_prefix("*//") {
+            if !is_ascii_ncname(name) {
+                return false;
+            }
+            child_descendant = true;
+        } else if parent_step {
+            if !parent_union_companion_path(arm) {
+                return false;
+            }
+        } else if !is_ascii_ncname(arm.strip_prefix("//").unwrap_or(arm)) {
+            return false;
+        }
+    }
+    child_descendant
+}
+
+fn parent_union_companion_path(arm: &str) -> bool {
+    if let Some(name) = arm.strip_suffix("//*") {
+        return is_ascii_ncname(name);
+    }
+    let mut steps = arm.split('/');
+    let (Some(first), Some(second), Some(last), None) =
+        (steps.next(), steps.next(), steps.next(), steps.next())
+    else {
+        return false;
+    };
+    is_ascii_ncname(last)
+        && if first.is_empty() {
+            is_ascii_ncname(second)
+        } else {
+            is_ascii_ncname(first) && (second == ".." || is_ascii_ncname(second))
+        }
+}
+
+pub(super) fn two_arm_dispatch_union(select: &str) -> Option<[&str; 2]> {
+    if select.len() > 4096 {
+        return None;
+    }
+    let (left, right) = select.split_once('|')?;
+    let arms = [left, right].map(|arm| arm.trim_matches([' ', '\t', '\r', '\n']));
+    if arms
+        .iter()
+        .all(|arm| arm.strip_prefix('@').is_some_and(is_ascii_ncname))
+    {
+        return Some(arms);
+    }
+    if sibling_ancestor_pair(arms[0], arms[1]) || sibling_ancestor_pair(arms[1], arms[0]) {
+        return Some(arms);
+    }
+    let (["//@*", element] | [element, "//@*"]) = arms else {
+        return None;
+    };
+    is_ascii_ncname(element.strip_prefix("//")?).then_some(arms)
+}
+
+fn sibling_ancestor_pair(descendant: &str, sibling: &str) -> bool {
+    descendant
+        .strip_prefix(".//")
+        .and_then(|s| s.strip_suffix("/preceding-sibling::*"))
+        .is_some_and(is_ascii_ncname)
+        && sibling
+            .strip_prefix("following-sibling::")
+            .and_then(|s| s.strip_suffix("/ancestor-or-self::*[2]"))
+            .is_some_and(is_ascii_ncname)
+}
+
+pub(super) fn ancestor_depth_grandparents(select: &str) -> bool {
+    select.len() <= 128
+        && select.is_ascii()
+        && select
+            .strip_prefix("//*[count(ancestor::*)")
+            .and_then(|s| s.trim_start().strip_prefix(">="))
+            .and_then(|s| s.strip_suffix("]/../parent::*"))
+            .map(str::trim)
+            .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()) && n.parse::<u8>().is_ok())
+}
+
+pub(super) fn branching_ancestor_children(select: &str) -> bool {
+    select.len() <= 128
+        && select.is_ascii()
+        && select
+            .strip_prefix("ancestor::*[count(child::*)")
+            .and_then(|s| s.trim_start().strip_prefix('>'))
+            .and_then(|s| s.strip_suffix("]/*[not(. = current()/ancestor-or-self::*)]"))
+            .is_some_and(|s| s.trim() == "1")
 }

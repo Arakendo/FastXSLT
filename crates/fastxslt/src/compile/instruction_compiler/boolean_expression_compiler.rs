@@ -253,6 +253,9 @@ fn compile_composition(
     .map(|result| result.map(|(value, ())| value))
 }
 
+pub(super) const SAME_NAME_UNION: &str =
+    "descendant::*[name()=name(current())]|following::*[name()=name(current())]";
+
 fn compile_xslt10_special(
     expression: &str,
     location: &SourceLocation,
@@ -266,9 +269,7 @@ fn compile_xslt10_special(
             nodes_variable: nodes_variable.to_owned(),
         });
     }
-    if xslt10_compatibility
-        && expression.split_whitespace().collect::<String>()
-            == "descendant::*[name()=name(current())]|following::*[name()=name(current())]"
+    if xslt10_compatibility && expression.split_whitespace().collect::<String>() == SAME_NAME_UNION
     {
         return Some(BooleanExpression::Xslt10DescendantOrFollowingSameNameAsCurrent);
     }
@@ -345,6 +346,26 @@ fn compile_xslt10_special(
         .or_else(|| compile_numeric_qname_failure(expression, location, xslt10_compatibility))
 }
 
+// Read the entire variable token before the conjunction: "and" may
+// itself be a variable name or occur inside one.
+pub(super) fn prior_name_operands(predicate: &str) -> Option<(&str, &str)> {
+    let space = [' ', '\t', '\r', '\n'];
+    let (position, right) = predicate.split_once('<')?;
+    let (variable, tail) = right
+        .trim_start_matches(space)
+        .strip_prefix('$')?
+        .split_once(space)?;
+    let tail = tail
+        .trim_start_matches(space)
+        .strip_prefix("and")?
+        .strip_prefix(space)?;
+    let (name, operand) = tail.split_once('=')?;
+    (position.trim_matches(space) == "position()"
+        && is_ascii_ncname(variable)
+        && name.trim_matches(space) == "name()")
+        .then_some((variable, operand.trim_matches(space)))
+}
+
 fn parse_xslt10_prior_descendant_same_name(
     expression: &str,
     xslt10_compatibility: bool,
@@ -355,15 +376,8 @@ fn parse_xslt10_prior_descendant_same_name(
         .unwrap_or(expression)
         .strip_prefix("descendant::*[")?
         .strip_suffix(']')?;
-    let (position, name) = predicate.split_once("and")?;
-    let (position, position_variable) = position.split_once('<')?;
-    let position_variable = position_variable.trim().strip_prefix('$')?;
-    let (candidate_name, current_name) = name.split_once('=')?;
-    (position.trim() == "position()"
-        && is_ascii_ncname(position_variable)
-        && candidate_name.trim() == "name()"
-        && current_name.trim() == "name(current())")
-        .then(|| position_variable.to_owned())
+    let (position_variable, operand) = prior_name_operands(predicate)?;
+    (operand == "name(current())").then(|| position_variable.to_owned())
 }
 
 fn parse_xslt10_prior_descendant_variable_name(
@@ -376,16 +390,9 @@ fn parse_xslt10_prior_descendant_variable_name(
         .unwrap_or(expression)
         .strip_prefix("descendant::*[")?
         .strip_suffix(']')?;
-    let (position, name) = predicate.split_once("and")?;
-    let (position, position_variable) = position.split_once('<')?;
-    let position_variable = position_variable.trim().strip_prefix('$')?;
-    let (candidate_name, name_variable) = name.split_once('=')?;
-    let name_variable = name_variable.trim().strip_prefix('$')?;
-    (position.trim() == "position()"
-        && is_ascii_ncname(position_variable)
-        && candidate_name.trim() == "name()"
-        && is_ascii_ncname(name_variable))
-    .then(|| (position_variable.to_owned(), name_variable.to_owned()))
+    let (position_variable, operand) = prior_name_operands(predicate)?;
+    let name_variable = operand.strip_prefix('$')?;
+    is_ascii_ncname(name_variable).then(|| (position_variable.to_owned(), name_variable.to_owned()))
 }
 
 fn parse_xslt10_prior_child_of_variable_named_elements(
@@ -393,6 +400,11 @@ fn parse_xslt10_prior_child_of_variable_named_elements(
     xslt10_compatibility: bool,
 ) -> Option<(String, String)> {
     let expression = xslt10_compatibility.then(|| expression.trim())?;
+    prior_child_operands(expression)
+        .map(|(parent, position)| (parent.to_owned(), position.to_owned()))
+}
+
+pub(super) fn prior_child_operands(expression: &str) -> Option<(&str, &str)> {
     let (parents, predicate) = expression.rsplit_once("/*[")?;
     let parent_name_variable = parents
         .strip_prefix("//*[name()")?
@@ -403,21 +415,9 @@ fn parse_xslt10_prior_child_of_variable_named_elements(
         .strip_suffix(']')?
         .trim();
     let predicate = predicate.strip_suffix(']')?;
-    let (position, name) = predicate.split_once("and")?;
-    let (position, position_variable) = position.split_once('<')?;
-    let position_variable = position_variable.trim().strip_prefix('$')?;
-    let (candidate_name, current_name) = name.split_once('=')?;
-    (is_ascii_ncname(parent_name_variable)
-        && position.trim() == "position()"
-        && is_ascii_ncname(position_variable)
-        && candidate_name.trim() == "name()"
-        && current_name.trim() == "name(current())")
-        .then(|| {
-            (
-                parent_name_variable.to_owned(),
-                position_variable.to_owned(),
-            )
-        })
+    let (position_variable, operand) = prior_name_operands(predicate)?;
+    (is_ascii_ncname(parent_name_variable) && operand == "name(current())")
+        .then_some((parent_name_variable, position_variable))
 }
 
 fn parse_xslt10_variable_less_than_node_count(
@@ -1609,6 +1609,51 @@ fn unsupported_boolean_expression(expression: &str, location: &SourceLocation) -
         format!("unsupported conditional expression: {expression}"),
         location,
     )
+}
+
+#[cfg(test)]
+mod prior_name_tests {
+    use super::*;
+
+    #[test]
+    fn prior_predicates_require_a_separate_and_token() {
+        for name in ["candidate", "and", "command", "and-more"] {
+            let position = format!("position() < ${name}\tand\nname()=");
+            let current = format!("/descendant::*[{position}name(current())]");
+            assert_eq!(
+                parse_xslt10_prior_descendant_same_name(&current, true).as_deref(),
+                Some(name)
+            );
+            assert!(parse_xslt10_prior_descendant_same_name(&current, false).is_none());
+            assert_eq!(
+                parse_xslt10_prior_descendant_variable_name(
+                    &format!("/descendant::*[{position}$brand]"),
+                    true
+                ),
+                Some((name.into(), "brand".into()))
+            );
+            assert_eq!(
+                parse_xslt10_prior_child_of_variable_named_elements(
+                    &format!("//*[name()=$brand]/*[{position}name(current())]"),
+                    true
+                ),
+                Some(("brand".into(), name.into()))
+            );
+        }
+        for expression in [
+            "$posand name()",
+            "$pos andname()",
+            "$pos or name()",
+            "$pos and and name()",
+            "$pos\u{a0}and name()",
+        ] {
+            let predicate = format!("/descendant::*[position() < {expression}=name(current())]");
+            assert!(
+                parse_xslt10_prior_descendant_same_name(&predicate, true).is_none(),
+                "{expression}"
+            );
+        }
+    }
 }
 
 #[cfg(test)]

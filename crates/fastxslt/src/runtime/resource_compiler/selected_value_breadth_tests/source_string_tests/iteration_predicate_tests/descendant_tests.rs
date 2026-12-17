@@ -1367,3 +1367,108 @@ fn selected_b40_parent_string_uses_effective_relationships() {
         }
     }
 }
+
+#[test]
+fn selected_b41_document_string_uses_effective_source() {
+    let source = super::super::super::source_numbers::input(
+        "<!--before--><r> <a id='attr'>X<b>雪</b></a><!--skip--><?pi skip?><c>Y</c> </r><?after skip?>",
+    );
+    for (strip, whole) in [
+        ("", " X雪Y "),
+        (r#"<xsl:strip-space elements="*"/>"#, "X雪Y"),
+    ] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        {strip}<xsl:output method="text"/><xsl:template match="/">
+        <xsl:text>[</xsl:text><xsl:value-of select="/"/>]<xsl:for-each select="r/a">[<xsl:value-of select="/"/>]</xsl:for-each>
+        </xsl:template></xsl:stylesheet>"#
+        );
+        for profile in [false, true] {
+            super::super::super::source_arithmetic::measured_controls(
+                &compiler_program(&sheet, profile),
+                &source,
+                &format!("[{whole}][{whole}]"),
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XdmStringValueNode,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+        for excluded in [
+            sheet.replace("1.0", "2.0"),
+            sheet.replace(r#"select="/""#, r#"select="/[1]""#),
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_b41_comment_and_pi_first_child_values() {
+    let source = super::super::super::source_numbers::input(
+        "<!--before--><?pre one?><r><!--inner--><?in two?><!--later--><?in three?><a><!--deep--></a><b/></r><!--after--><?post end?>",
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:template match="/">
+        <xsl:value-of select="comment()"/>:<xsl:value-of select="processing-instruction()"/>|<xsl:for-each select="r"><xsl:value-of select="comment()"/>:<xsl:value-of select="processing-instruction()"/>|<xsl:for-each select="b"><xsl:value-of select="comment()"/>:<xsl:value-of select="processing-instruction()"/></xsl:for-each></xsl:for-each>
+        </xsl:template></xsl:stylesheet>"#;
+    for profile in [false, true] {
+        super::super::super::source_arithmetic::measured_controls(
+            &compiler_program(sheet, profile),
+            &source,
+            "before:one|inner:two|:",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XdmStringValueNode,
+                WorkDomain::ResultTextByte,
+            ],
+        );
+    }
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("comment()", "comment()[2]"),
+        sheet.replace("processing-instruction()", "processing-instruction('pre')"),
+        sheet.replace("comment()", "//comment()"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn selected_b41_explicit_xml_space_is_not_inherited() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="r/a/@xml:space"/>|<xsl:value-of select="r/b/@xml:space"/>|<xsl:value-of select="r/c/@xml:space"/></xsl:template></xsl:stylesheet>"#;
+    let source = super::super::super::source_numbers::input(
+        "<r xml:space='preserve' xmlns:p='urn:p'><a space='x' p:space='skip' xml:space='default'/><a xml:space='preserve'/><b space='skip'/><c xml:space='preserve'/></r>",
+    );
+    for profile in [false, true] {
+        super::super::super::source_arithmetic::measured_controls(
+            &compiler_program(sheet, profile),
+            &source,
+            "default||preserve",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XdmStringValueNode,
+                WorkDomain::ResultTextByte,
+            ],
+        );
+    }
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("xml:space", "xml:base"),
+        sheet.replace("r/a/", "r/a/d/"),
+        sheet.replace("r/a/", "r/a[1]/"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

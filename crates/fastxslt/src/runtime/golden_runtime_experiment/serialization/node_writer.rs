@@ -309,7 +309,7 @@ fn serialize_element_attribute(
     output.push(' ')?;
     let prefix = namespace_scope.attribute_prefix(attribute.name.namespace.as_deref(), output)?;
     write_name(prefix.as_deref(), &attribute.name.local, output)?;
-    let html_attribute = uses_html_attribute_rules(element_name, options.html_mode);
+    let html_attribute = is_html_element(element_name, options.html_mode);
     let uri_attribute_rules = html_attribute
         || options.xhtml_mode != XhtmlMode::None
             && element_name.namespace.as_deref() == Some("http://www.w3.org/1999/xhtml");
@@ -350,7 +350,7 @@ fn serialize_element_attribute(
     output.push('"')
 }
 
-fn uses_html_attribute_rules(
+fn is_html_element(
     element: &crate::xml::quick_xml_experiment::ExpandedName,
     html_mode: HtmlMode,
 ) -> bool {
@@ -396,6 +396,7 @@ fn serialize_child_prefix(
         write_indentation(depth + 1, output)?;
     }
     if options.cdata_section_elements.contains(parent_name)
+        && !is_html_element(parent_name, options.html_mode)
         && let ResultNode::Text(value) = child
     {
         serialize_cdata(value, options.normalization_form, output)?;

@@ -822,6 +822,9 @@ fn selected_b20_indexed_wildcard_axes() {
 #[path = "selected_axis_dispatch_tests/copy_tests.rs"]
 mod copy_tests;
 
+#[path = "selected_axis_dispatch_tests/computed_attribute_tests.rs"]
+mod computed_attribute_tests;
+
 #[test]
 fn selected_following_sibling_node_dispatch_preserves_order_and_focus() {
     use crate::execution_control_experiment::WorkDomain;

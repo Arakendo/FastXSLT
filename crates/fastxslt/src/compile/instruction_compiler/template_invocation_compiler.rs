@@ -483,6 +483,8 @@ fn compile_source_path_string_comparison(
     }))
 }
 
+pub(super) const CURRENT_NAME_CHILDREN: &str = "//*[name()=name(current())]/*";
+
 pub(super) fn parse_apply_selection(
     document: &Document,
     element: NodeId,
@@ -513,7 +515,7 @@ pub(super) fn parse_apply_selection_with_id_compatibility(
         expression
     };
     if uses_xslt10_compatibility(document, element)
-        && expression.split_whitespace().collect::<String>() == "//*[name()=name(current())]/*"
+        && expression.split_whitespace().collect::<String>() == CURRENT_NAME_CHILDREN
     {
         return Ok(ApplySelection::Xslt10ChildrenOfSameNameElementsAsCurrent);
     }

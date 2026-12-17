@@ -66,7 +66,7 @@ pub(super) fn compile(
             document,
             element,
             matches!(version, LocalVersion::LegacyNormal).then_some(super::StaticBindings {
-                plain_source_slots: &[],
+                proven_slots: &[],
                 locals: bindings,
                 globals,
             }),
@@ -145,6 +145,16 @@ fn compile_dispatch_selection(
             )
             .map(Some)
         };
+        if matches!(version, LocalVersion::LegacyNormal)
+            && let Some(arms) = selection_admission::two_arm_dispatch_union(select)
+        {
+            return compile_union(&arms);
+        }
+        if matches!(version, LocalVersion::LegacyNormal)
+            && let Some(arms) = selection_admission::mixed_path_union(select)
+        {
+            return compile_union(&arms);
+        }
         if let Some(arms) = selected_keys::dispatch_union(select, version) {
             return compile_union(&arms);
         }
@@ -174,6 +184,18 @@ fn compile_dispatch_selection(
     }
     let legacy_selection = matches!(version, LocalVersion::LegacyNormal)
         && (select == "preceding::text()"
+            || (select.len() <= 4096
+                && select
+                    .strip_prefix(".//")
+                    .is_some_and(|name| super::bound_prefixed_qname(document, element, name)))
+            || (select.len() <= 4096
+                && select
+                    .strip_prefix(".//*[@")
+                    .and_then(|s| s.strip_suffix(']'))
+                    .is_some_and(is_ascii_ncname))
+            || selection_admission::ancestor_depth_grandparents(select)
+            || selection_admission::branching_ancestor_children(select)
+            || selection_admission::grouped_sibling_outermost_last_child(select)
             || selection_admission::indexed_preceding_descendant_sibling(select)
             || selection_admission::child_pair_context_equals(select)
             || selection_admission::wildcard_axis_named_child(select)

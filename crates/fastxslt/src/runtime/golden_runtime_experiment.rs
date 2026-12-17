@@ -2300,8 +2300,8 @@ fn bind_xslt10_text_tree(
     request_id: &str,
     control: &mut InvocationControl,
 ) -> Result<(), ExecutionFailure> {
-    let tree = runtime_context::materialize_parentless_temporary_node(
-        TemporaryNodeKind::Text(value.to_owned()),
+    let tree = runtime_context::materialize_parentless_with(
+        || TemporaryNodeKind::Text(value.to_owned()),
         request_id,
         control,
     )?;
@@ -2785,10 +2785,7 @@ fn resolve_context_element_name(
     let namespace = match namespace_override {
         Some("") => None,
         Some(namespace) => Some(namespace.to_owned()),
-        None => static_namespaces
-            .iter()
-            .find(|binding| binding.prefix.as_deref() == prefix)
-            .map(|binding| binding.namespace.clone()),
+        None => dynamic_element_name::element_namespace(prefix, static_namespaces),
     };
     if prefix.is_some() && namespace.is_none() {
         return Err(failure_at(

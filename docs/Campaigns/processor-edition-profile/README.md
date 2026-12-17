@@ -1,6 +1,8 @@
 # Processor-edition profile campaign
 
-**R0 promoted (9/9). B39 complete (30/30). B40 active (3/30). Selected 1,917/3,173, ordinary 2,472/3,173. All seven B39 repairs closed.**
+**R0 promoted (9/9). B41 complete (30/30). [B42 active (0/30)](breadth-workflow.md#live-b42-register-2026-12-17). Selected 1,969/3,173, ordinary 2,472/3,173.**
+
+The [B41 review](evidence/b41-completion-review-2026-12-17.md) records 34 additional selected exact matches and five shared repairs. All ordinary reports remained byte-identical.
 
 R0 moved the bounded selected XSLT 1.0 processor / strict preprocessing slice
 into a crate-private non-test path. Current work grows ordinary breadth through
@@ -11,7 +13,7 @@ The [B32 C02 repair and replay](evidence/b32-c02-computed-attribute-copy-content
 
 ## Current work
 
-The [B34 review](evidence/b34-completion-review-2026-12-13.md) records 45 additional selected exact matches, two separate expected-error credits and unchanged ordinary reports. The [B35 review](evidence/b35-completion-review-2026-12-13.md) records 47 additional exact matches and eight shared repairs. The [B36 review](evidence/b36-completion-review-2026-12-14.md) records 72 additional exact matches and four repairs. The [B37 review](evidence/b37-completion-review-2026-12-15.md) records a net gain of 149 selected exact matches and three expected-error credits. The approved empty-list correction accounts for 21 fewer ordinary exact matches. The [B38 review](evidence/b38-completion-review-2026-12-16.md) records 39 additional exact matches and five shared repairs. The [B39 review](evidence/b39-completion-review-2026-12-16.md) records 33 additional selected exact matches and one separate expected-error credit. [B40](breadth-workflow.md#live-b40-register-2026-12-16) covers parent selection, named parameter defaults and local numeric conditions under the [review rule](breadth-workflow.md#review-report).
+The [B34 review](evidence/b34-completion-review-2026-12-13.md) records 45 additional selected exact matches, two separate expected-error credits and unchanged ordinary reports. The [B35 review](evidence/b35-completion-review-2026-12-13.md) records 47 additional exact matches and eight shared repairs. The [B36 review](evidence/b36-completion-review-2026-12-14.md) records 72 additional exact matches and four repairs. The [B37 review](evidence/b37-completion-review-2026-12-15.md) records a net gain of 149 selected exact matches and three expected-error credits. The approved empty-list correction accounts for 21 fewer ordinary exact matches. The [B38 review](evidence/b38-completion-review-2026-12-16.md) records 39 additional exact matches and five shared repairs. The [B39 review](evidence/b39-completion-review-2026-12-16.md) records 33 additional selected exact matches and one separate expected-error credit. The [B40 review](evidence/b40-completion-review-2026-12-17.md) records 20 additional selected exact matches and two new expected-error credits. The [register](breadth-workflow.md#live-b40-register-2026-12-16) covers parent selection, named parameter defaults, local numeric conditions, mixed dispatch, prior-name predicates, quotient and remainder arithmetic, reverse-axis identity, variable key iteration, two-step key paths, implicit CDATA, grouped selections and typed-ID iteration with shared document-order, tokenization, serializer and string-value accounting repairs under the [review rule](breadth-workflow.md#review-report).
 
 **Current checkpoint:** B31 committed as e9e2d2fe; C1-C4 and the sequencing decision
 committed as70c50fa6. C1 Boolean

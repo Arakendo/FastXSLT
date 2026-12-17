@@ -9,7 +9,8 @@ mod selection_predicates;
 pub(super) use selection_predicates::{
     child_descendant_indexed_iteration, child_descendant_or_attribute, child_name_prefix,
     descendant_child_count_filter, descendant_child_presence, descendant_name_length,
-    descendant_parent_attribute, grandparent_child_first, named_child_attribute_path,
+    descendant_parent_attribute, direct_node_string, grandparent_child_first,
+    grouped_ancestor_last, grouped_descendant_child, named_child_attribute_path,
     named_descendant_union, qualified_child_step, simple_axis_iteration,
 };
 use selection_predicates::{
@@ -23,7 +24,10 @@ pub(super) use string_composition::source_literal_string_function;
 mod custom_decimal;
 mod literal_arithmetic;
 pub(super) use custom_decimal::{custom_decimal_picture, paired_symbols};
-pub(super) use literal_arithmetic::additive_chain;
+pub(super) use literal_arithmetic::{
+    additive_chain, grouped_quotient, grouped_remainders, literal_remainders, quotient_chain,
+    rounded_remainders,
+};
 use literal_arithmetic::{
     attribute_integer_subtraction, child_integer_addition, child_product_integer_difference,
     decimal_integer_context_product, decimal_integer_wildcard_addition, integer_child_division,
@@ -135,6 +139,15 @@ pub(super) fn normalize_space(expression: &str) -> bool {
                     .strip_suffix("/text()")
                     .is_some_and(|parent| parent.split('/').all(is_ascii_ncname))
         })
+}
+
+pub(super) fn numeric_or_boolean_value(path: &str) -> bool {
+    numeric_operation(path)
+        || named_child_identity_equality(path)
+        || boolean_number_equality(path)
+        || nonfinite_comparison(path)
+        || short_circuit(path)
+        || source_sum(path)
 }
 
 pub(super) fn literal_wrapped_variable(expression: &str) -> Option<&str> {

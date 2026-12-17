@@ -41,18 +41,24 @@ pub(super) fn sort<'a>(
             control
                 .charge(WorkDomain::XPathNodeVisit, 1)
                 .map_err(|error| control_failure(error, inputs.request_id))?;
+            let copy_key = |text: &str, control: &mut InvocationControl| {
+                control
+                    .charge(WorkDomain::XPathOperation, text.len())
+                    .map_err(|error| control_failure(error, inputs.request_id))?;
+                Ok::<_, ExecutionFailure>(text.to_owned())
+            };
             let value = match &sort.select {
                 SortSelect::ContextNodeName | SortSelect::ContextNodeLocalName => {
-                    namespace.prefix().to_owned()
+                    copy_key(namespace.prefix(), control)?
                 }
                 SortSelect::ContextPosition => (offset + 1).to_string(),
                 SortSelect::ContextSize => size.to_string(),
-                SortSelect::Literal(value) => value.clone(),
+                SortSelect::Literal(value) => copy_key(value, control)?,
                 SortSelect::LocationPath(path) if path.is_bare_context_item() => {
                     control
                         .charge(WorkDomain::XdmStringValueNode, 1)
                         .map_err(|error| control_failure(error, inputs.request_id))?;
-                    namespace.string_value().to_owned()
+                    copy_key(namespace.string_value(), control)?
                 }
                 _ => unreachable!("compiler admits only qualified namespace scalar sort keys"),
             };

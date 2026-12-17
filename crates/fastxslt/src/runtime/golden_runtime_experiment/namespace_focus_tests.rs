@@ -953,3 +953,56 @@ fn namespace_focus_budget_cancellation_cleanup_and_concurrent_reuse() {
         }
     });
 }
+
+#[test]
+fn namespace_focus_sort_charges_each_owned_key_before_copy() {
+    let source = document("urn:namespace:sort", r#"<r xmlns:longprefix="urn:é"/>"#);
+    let representation = WhitespaceRepresentation::VisibilityView;
+    let domain = WorkDomain::XPathOperation;
+    let compile = |select: &str| {
+        let body = format!(
+            r#"<xsl:for-each select="r/namespace::*"><xsl:sort select="{select}"/>x</xsl:for-each>"#
+        );
+        compile_stylesheet(&stylesheet("1.0", &body)).unwrap()
+    };
+    let mut reference = InvocationControl::unbounded();
+    assert_eq!(
+        run(
+            &compile("position()"),
+            &source,
+            representation,
+            &mut reference
+        )
+        .unwrap(),
+        "xx"
+    );
+    for (key, bytes) in [
+        ("name(.)", "longprefixxml".len()),
+        ("local-name(.)", "longprefixxml".len()),
+        (
+            ".",
+            "urn:é".len() + "http://www.w3.org/XML/1998/namespace".len(),
+        ),
+        ("'é'", 2 * "é".len()),
+    ] {
+        let program = compile(key);
+        let required = reference.consumed(domain) + bytes;
+        let mut limits = WorkLimits::unbounded();
+        limits.xpath_operations = required - 1;
+        let mut short = InvocationControl::new(CancellationToken::new(), limits);
+        assert_eq!(
+            run(&program, &source, representation, &mut short)
+                .unwrap_err()
+                .code,
+            "FXCT0002",
+            "{key}"
+        );
+        limits.xpath_operations = required;
+        let mut exact = InvocationControl::new(CancellationToken::new(), limits);
+        assert_eq!(
+            run(&program, &source, representation, &mut exact).unwrap(),
+            "xx"
+        );
+        assert_eq!(exact.consumed(domain), required);
+    }
+}

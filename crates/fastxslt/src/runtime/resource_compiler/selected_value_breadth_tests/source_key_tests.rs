@@ -43,7 +43,11 @@ fn selected_b25_literal_key_child_value() {
             for excluded in [
                 "key('k',$v)/b",
                 "key('k',@k)/b",
-                "key('k','x')/b/c",
+                if version == "1.0" {
+                    "key('k','x')/b/c/d"
+                } else {
+                    "key('k','x')/b/c"
+                },
                 "key('k','x')/@*",
                 "key('k','x')[last()]/b",
                 "key('k','x')/*",
@@ -394,8 +398,26 @@ fn selected_b25_child_key_declaration() {
                     .unwrap(),
                     if key == "x" { "other" } else { "" }
                 );
+                let pair = style
+                    .replace("use=\"k\"", "use=\"k/c\"")
+                    .replace("key('k','x')", "key('k','q')");
+                let result = selected(&[(PRINCIPAL, &pair)]);
+                if version == "1.0" {
+                    assert_eq!(
+                        execute(
+                            &result.unwrap(),
+                            &input,
+                            "pair",
+                            &mut InvocationControl::unbounded()
+                        )
+                        .unwrap(),
+                        if key == "x" { "B" } else { "" }
+                    );
+                } else {
+                    assert_eq!(result.unwrap_err().category, FailureCategory::Unsupported);
+                }
                 for excluded in [
-                    "k/c",
+                    "k/c/d",
                     "/r/k",
                     "*",
                     "p:k",
@@ -1297,3 +1319,9 @@ fn selected_literal_key_copy_preserves_subtrees_and_document_order() {
         );
     }
 }
+
+#[path = "source_key_tests/local_iteration.rs"]
+mod local_iteration;
+
+#[path = "source_key_tests/child_paths.rs"]
+mod child_paths;

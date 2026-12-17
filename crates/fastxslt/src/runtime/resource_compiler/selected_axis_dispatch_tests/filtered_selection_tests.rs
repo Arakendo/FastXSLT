@@ -883,3 +883,158 @@ fn selected_b39_wildcard_axis_named_child_dispatch() {
         assert_eq!(error.location.unwrap().resource, PRINCIPAL);
     }
 }
+
+#[test]
+fn namespace_sorted_copy_attaches_effective_bindings_only() {
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:template match="/"><out><xsl:for-each select="r/c">
+        <xsl:for-each select="namespace::*"><xsl:sort select="local-name(.)"/><xsl:copy/></xsl:for-each>
+        </xsl:for-each></out></xsl:template></xsl:stylesheet>"#;
+    let source = input("<r xmlns:q='urn:q' xmlns:p='urn:old'><c xmlns:p='urn:new'/></r>");
+    for key in ["name(.)", "local-name(.)"] {
+        let xml = sheet.replace("local-name(.)", key);
+        let program = selected(&[(PRINCIPAL, &xml)]).unwrap();
+        controls(
+            &program,
+            &source,
+            r#"<out xmlns:p="urn:new" xmlns:q="urn:q"></out>"#,
+        );
+    }
+    for (old, new) in [
+        ("namespace::*", "namespace::p"),
+        ("local-name(.)", "local-name()"),
+        ("local-name(.)", "position()"),
+        ("<xsl:sort ", "<xsl:sort order='descending' "),
+        ("<xsl:copy/>", "<xsl:sort select='name(.)'/><xsl:copy/>"),
+        ("<xsl:copy/>", "<xsl:copy>x</xsl:copy>"),
+        ("<xsl:copy/>", "<xsl:copy/><xsl:value-of select='.'/>"),
+    ] {
+        let xml = sheet.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn namespace_sorted_elements_use_prefix_names_and_uri_values() {
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:template match="/"><xsl:for-each select="r/c">
+        <xsl:for-each select="namespace::*"><xsl:sort select="name(.)"/>
+        <xsl:element name="{name(.)}"><xsl:value-of select="."/></xsl:element>
+        </xsl:for-each></xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    let source = input("<r xmlns:z='urn:z' xmlns:p='urn:old'><c xmlns:p='urn:new'/></r>");
+    let program = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    controls(
+        &program,
+        &source,
+        "<p>urn:new</p><xml>http://www.w3.org/XML/1998/namespace</xml><z>urn:z</z>",
+    );
+    let empty = input("<r><c xmlns='urn:default'/></r>");
+    let wildcard = sheet.replace("r/c", "r/*");
+    let error = super::execute(
+        &selected(&[(PRINCIPAL, &wildcard)]).unwrap(),
+        &empty,
+        "default",
+        &mut InvocationControl::unbounded(),
+    )
+    .unwrap_err();
+    assert!(error.contains("XTDE0820"), "{error}");
+    for (old, new) in [
+        ("namespace::*", "*"),
+        ("{name(.)}", "{name()}"),
+        (r#"<xsl:sort select="name(.)"/>"#, ""),
+        ("<xsl:element ", "<xsl:element namespace='urn:test' "),
+        (r#"<xsl:value-of select="."/>"#, "<xsl:text>x</xsl:text>"),
+    ] {
+        let xml = sheet.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn named_namespace_elements_read_source_bindings_even_when_stylesheet_prefix_differs() {
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:style" version="1.0">
+        <xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:template match="/"><xsl:for-each select="r/c">
+        <xsl:for-each select="namespace::p">
+        <xsl:element name="{name(.)}"><xsl:value-of select="."/></xsl:element>
+        </xsl:for-each><xsl:value-of select="name()"/></xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    let source = input("<r xmlns:q='urn:q' xmlns:p='urn:old'><c xmlns:p='urn:new'/></r>");
+    for (prefix, expected) in [
+        ("p", "<p>urn:new</p>c"),
+        ("q", "<q>urn:q</q>c"),
+        ("missing", "c"),
+        ("xml", "<xml>http://www.w3.org/XML/1998/namespace</xml>c"),
+    ] {
+        let xml = sheet.replace("namespace::p", &format!("namespace::{prefix}"));
+        controls(&selected(&[(PRINCIPAL, &xml)]).unwrap(), &source, expected);
+    }
+    let limit = "a".repeat(4096 - "namespace::".len());
+    assert!(
+        selected(&[(
+            PRINCIPAL,
+            &sheet.replace("namespace::p", &format!("namespace::{limit}"))
+        )])
+        .is_ok()
+    );
+    for prefix in ["p:q", "p[1]", "*", &format!("{limit}a")] {
+        let xml = sheet.replace("namespace::p", &format!("namespace::{prefix}"));
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn wildcard_template_separates_source_names_from_namespace_focus() {
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="/"><xsl:apply-templates/></xsl:template>
+        <xsl:template match="*">
+        <xsl:element name="{name(.)}"><xsl:for-each select="namespace::*">
+        <xsl:sort select="name(.)"/><xsl:element name="{name(.)}"><xsl:value-of select="."/></xsl:element>
+        </xsl:for-each></xsl:element><xsl:apply-templates/>
+        </xsl:template></xsl:stylesheet>"#;
+    let program = selected(&[(PRINCIPAL, sheet)]).unwrap();
+    let xml = "<xml>http://www.w3.org/XML/1998/namespace</xml>";
+    controls(
+        &program,
+        &input("<r xmlns:p='urn:p'><c xmlns:q='urn:q'/></r>"),
+        &format!("<r><p>urn:p</p>{xml}</r><c><p>urn:p</p><q>urn:q</q>{xml}</c>"),
+    );
+    let prefixed = input("<p:r xmlns:p='urn:source'/>");
+    let failure = super::execute(
+        &program,
+        &prefixed,
+        "missing",
+        &mut InvocationControl::unbounded(),
+    )
+    .unwrap_err();
+    assert!(failure.contains("XTDE0830"), "{failure}");
+    let bound = sheet.replace("version=", "xmlns:p='urn:style' version=");
+    controls(
+        &selected(&[(PRINCIPAL, &bound)]).unwrap(),
+        &prefixed,
+        &format!(r#"<p:r xmlns:p="urn:style"><p>urn:source</p>{xml}</p:r>"#),
+    );
+    for changed in [
+        sheet.replace(r#"match="*""#, r#"match="r""#),
+        sheet.replace(r#"match="*""#, r#"match="*" name="n""#),
+        sheet.replace("<xsl:sort ", "<xsl:sort order='descending' "),
+        sheet.replace("</xsl:for-each>", "</xsl:for-each>tail"),
+        sheet.replace("1.0", "2.0"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &changed)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

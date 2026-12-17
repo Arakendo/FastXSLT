@@ -98,6 +98,21 @@ fn path_name_value(
         .unwrap_or_default())
 }
 
+/// Static `QName` expansion for `xsl:element` when no namespace AVT is present.
+pub(super) fn element_namespace(
+    prefix: Option<&str>,
+    bindings: &[NamespaceBinding],
+) -> Option<String> {
+    if prefix == Some("xml") {
+        return Some("http://www.w3.org/XML/1998/namespace".to_owned());
+    }
+    bindings
+        .iter()
+        .find(|binding| binding.prefix.as_deref() == prefix)
+        .filter(|binding| !binding.namespace.is_empty())
+        .map(|binding| binding.namespace.clone())
+}
+
 pub(super) fn resolve_lexical_element_name(
     lexical: &str,
     namespace_override: Option<&str>,
@@ -165,11 +180,7 @@ pub(super) fn resolve_lexical_element_name(
         }
         Some("") => None,
         Some(namespace) => Some(namespace.to_owned()),
-        None if prefix.is_some() => static_namespaces
-            .iter()
-            .find(|binding| binding.prefix.as_deref() == prefix)
-            .map(|binding| binding.namespace.clone()),
-        None => None,
+        None => element_namespace(prefix, static_namespaces),
     };
     if prefix.is_some() && namespace.is_none() {
         return Err(dynamic_name_failure(

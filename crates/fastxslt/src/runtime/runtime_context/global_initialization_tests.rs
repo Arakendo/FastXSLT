@@ -48,7 +48,7 @@ fn initialized_value_moves_into_exactly_one_completed_kind() {
     let source = Arc::new(document("<r/>"));
     let nodes = vec![source.document_node()];
     let mut control = InvocationControl::unbounded();
-    let tree = materialize_parentless_temporary_node(
+    let tree = super::super::materialize_parentless_temporary_node(
         TemporaryNodeKind::Text("payload".into()),
         "handoff",
         &mut control,
@@ -509,4 +509,152 @@ fn nested_initializer_cancellation_preserves_failure_and_clears_active_reads() {
     assert!(reader.active.borrow().is_empty());
     assert!(reader.completed.borrow().temporary_trees.is_empty());
     assert_eq!(*reader.evaluated.borrow(), ["outer", "inner"]);
+}
+
+#[test]
+fn parentless_source_text_selects_then_admits_before_conversion() {
+    let big = "x".repeat(65536);
+    let doc = document(&format!("<r><v>{big}</v><v>z</v></r>"));
+    let path = |expr| {
+        crate::xpath::path_experiment::parse_location_path(
+            expr,
+            doc.location(doc.document_node()).clone(),
+        )
+        .unwrap()
+    };
+    for (default, expected, visits) in [
+        (
+            GlobalBindingDefault::Xslt10TemporarySourceString(path("r/v")),
+            big.clone(),
+            2,
+        ),
+        (
+            GlobalBindingDefault::Xslt10ForEachText(path("r/v")),
+            format!("{big}z"),
+            4,
+        ),
+        (
+            GlobalBindingDefault::Xslt10TemporarySourceString(path("r/missing")),
+            String::new(),
+            0,
+        ),
+        (
+            GlobalBindingDefault::Xslt10ForEachText(path("r/missing")),
+            String::new(),
+            0,
+        ),
+    ] {
+        let binding = binding(default);
+        let globals = RuntimeGlobals::default();
+        let run = |control: &mut InvocationControl| {
+            materialize_global_default(&globals, &binding, Some(&doc), "text", control)
+        };
+        let limited = |nodes, paths, strings| {
+            let mut limits = WorkLimits::unbounded();
+            limits.xdm_nodes = nodes;
+            limits.xpath_node_visits = paths;
+            limits.xdm_string_value_nodes = strings;
+            InvocationControl::new(CancellationToken::new(), limits)
+        };
+        let mut early = limited(0, 0, 0);
+        assert_eq!(
+            run(&mut early).err().unwrap().work_domain,
+            Some(WorkDomain::XPathNodeVisit)
+        );
+        assert_eq!(early.consumed(WorkDomain::XdmNode), 0);
+        for mut denied in [
+            limited(0, 100, 0),
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XdmNode, 0),
+        ] {
+            let error = run(&mut denied).err().unwrap();
+            assert_eq!(error.work_domain, Some(WorkDomain::XdmNode));
+            assert!(denied.consumed(WorkDomain::XPathNodeVisit) > 0);
+            assert_eq!(denied.consumed(WorkDomain::XdmStringValueNode), 0);
+        }
+        if visits > 0 {
+            let mut short = limited(1, 100, visits - 1);
+            assert_eq!(
+                run(&mut short).err().unwrap().work_domain,
+                Some(WorkDomain::XdmStringValueNode)
+            );
+            assert_eq!(short.consumed(WorkDomain::XdmNode), 1);
+        }
+        assert!(globals.temporary_trees.is_empty());
+        let mut exact = limited(1, 100, visits);
+        let InitializedGlobal::TemporaryTree(tree) = run(&mut exact).unwrap() else {
+            panic!("expected tree")
+        };
+        assert_eq!(exact.consumed(WorkDomain::XdmNode), 1);
+        assert_eq!(exact.consumed(WorkDomain::XdmStringValueNode), visits);
+        assert_eq!(
+            temporary_tree_string_value(&tree, "text", &mut InvocationControl::unbounded())
+                .unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn parentless_literal_parts_keep_message_and_failure_order() {
+    use Xslt10TemporaryTextPart::{Message, Text, Variable};
+    let globals = RuntimeGlobals::default();
+    let big = "x".repeat(65536);
+    let parts = vec![
+        Message("first".into()),
+        Text(big.clone()),
+        Message("second".into()),
+        Text("!".into()),
+    ];
+    let initializer = binding(GlobalBindingDefault::Xslt10TemporaryTextParts(
+        parts.clone(),
+    ));
+    let limited = |nodes, messages| {
+        let mut limits = WorkLimits::unbounded();
+        limits.xdm_nodes = nodes;
+        limits.result_nodes = messages;
+        InvocationControl::new(CancellationToken::new(), limits)
+    };
+    let run = |control: &mut InvocationControl| {
+        materialize_global_default(&globals, &initializer, None, "parts", control)
+    };
+    let mut partial = limited(0, 1);
+    assert_eq!(
+        run(&mut partial).unwrap_err().work_domain,
+        Some(WorkDomain::ResultNode)
+    );
+    assert_eq!(partial.messages(), &["first"]);
+    for mut denied in [
+        limited(0, 2),
+        InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XdmNode, 0),
+    ] {
+        assert_eq!(
+            run(&mut denied).unwrap_err().work_domain,
+            Some(WorkDomain::XdmNode)
+        );
+        assert_eq!(denied.messages(), &["first", "second"]);
+    }
+    let mut mixed = parts;
+    mixed.insert(2, Variable("missing".into()));
+    let mut failed = limited(0, 2);
+    let failure = materialize_global_default(
+        &globals,
+        &binding(GlobalBindingDefault::Xslt10TemporaryTextParts(mixed)),
+        None,
+        "parts",
+        &mut failed,
+    )
+    .unwrap_err();
+    assert_eq!(failure.code, "FXRT0002");
+    assert_eq!(failed.messages(), &["first"]);
+    assert!(globals.temporary_trees.is_empty());
+    let mut exact = limited(1, 2);
+    let InitializedGlobal::TemporaryTree(tree) = run(&mut exact).unwrap() else {
+        panic!("expected tree")
+    };
+    assert_eq!(exact.messages(), &["first", "second"]);
+    assert_eq!(exact.consumed(WorkDomain::XdmNode), 1);
+    assert_eq!(
+        temporary_tree_string_value(&tree, "parts", &mut exact).unwrap(),
+        format!("{big}!")
+    );
 }
