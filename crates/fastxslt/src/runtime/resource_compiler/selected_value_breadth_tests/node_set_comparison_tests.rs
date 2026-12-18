@@ -126,6 +126,10 @@ fn selected_local_children_boolean_comparisons() {
         source_numbers::input("<doc><g><a><n>0</n><n/></a><empty/><b xmlns='urn:b'/></g></doc>");
     for (path, expected) in [
         ("g/a/*", "true|false|true|false"),
+        ("g/a/n", "true|false|true|false"),
+        ("g/a/b", "false|true|false|true"),
+        ("/doc/g", "true|false|true|false"),
+        ("/g/a", "false|true|false|true"),
         ("g/empty", "true|false|true|false"),
         ("g/empty/*", "false|true|false|true"),
         ("g/b", "false|true|false|true"),
@@ -151,7 +155,9 @@ fn selected_local_children_boolean_comparisons() {
             &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
         );
     }
-    for path in ["g//a[1]", "g/*", "g/a/b", "g/a[1]", "p:g/a", "/g/a"] {
+    for path in [
+        "g//a[1]", "g/*", "g/a/b/c", "g/a/é", "g/a/b[1]", "g/a[1]", "p:g/a", "/g/a/b",
+    ] {
         let sheet = local_comparison_sheet(path, "");
         assert_eq!(
             selected(&[(PRINCIPAL, &sheet)]).unwrap_err().category,
@@ -308,12 +314,14 @@ fn ordinary_variable_string_equality_preserves_scalar_precedence() {
 }
 
 #[test]
-fn selected_local_descendants_use_only_the_named_child_branches() {
+fn selected_local_descendants_distinguish_root_and_named_child_branches() {
     let input = source_numbers::input(
         "<doc xmlns:p='urn:p'><a>7</a><p:g><a>7</a></p:g><g><p:a>3</p:a><a>1</a><x><a>2</a></x></g><g><a>4</a></g></doc>",
     );
     let reads = r#"<xsl:value-of select="$x"/>|<xsl:value-of select="$x=2"/>|<xsl:value-of select="$x=3"/>|<xsl:value-of select="$x=4"/>|<xsl:value-of select="$x=7"/>"#;
     for (path, expected) in [
+        ("//a", "7|true|false|true|true"),
+        ("//a/b", "|false|false|false|false"),
         ("g//a", "1|true|false|true|false"),
         ("g//*", "3|true|true|true|false"),
         ("g//g", "|false|false|false|false"),
@@ -337,7 +345,14 @@ fn selected_local_descendants_use_only_the_named_child_branches() {
             &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
         );
     }
-    for path in ["//a", "g//a/b", "g//a//b", "g//p:a", "*//a", "g//text()"] {
+    for path in [
+        "//a/b/c",
+        "g//a/b",
+        "g//a//b",
+        "g//p:a",
+        "*//a",
+        "g//text()",
+    ] {
         assert_eq!(
             selected(&[(PRINCIPAL, &local_comparison_sheet(path, ""))])
                 .unwrap_err()

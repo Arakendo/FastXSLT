@@ -691,3 +691,32 @@ pub(super) fn branching_ancestor_children(select: &str) -> bool {
             .and_then(|s| s.strip_suffix("]/*[not(. = current()/ancestor-or-self::*)]"))
             .is_some_and(|s| s.trim() == "1")
 }
+
+pub(super) fn local_dispatch_union<'a>(
+    select: &'a str,
+    scope: super::super::StaticBindings<'_>,
+) -> Option<[&'a str; 2]> {
+    if select.len() > 4096 || !select.is_ascii() || !select.contains('$') || !select.contains('|') {
+        return None;
+    }
+    let parts = super::super::super::super::split_top_level_union(select)?;
+    let &[left, right] = parts.as_slice() else {
+        return None;
+    };
+    let arms = [left, right].map(|arm| arm.trim_matches([' ', '\t', '\r', '\n']));
+    let proven = |arm: &str| {
+        arm.strip_prefix('$').is_some_and(|name| {
+            scope.proven_slots.iter().any(|slot| {
+                matches!(*slot, super::super::ProvenSlot::NamedDescendant { index }
+                if scope.locals.get(index).is_some_and(|local| local == name))
+            })
+        })
+    };
+    let companion = |arm: &str| {
+        arm.strip_prefix("child::").is_some_and(is_ascii_ncname)
+            || super::selected_keys::literal_lookup(arm, super::LocalVersion::LegacyNormal)
+    };
+    (proven(arms[0]) && (proven(arms[1]) || companion(arms[1]))
+        || companion(arms[0]) && proven(arms[1]))
+    .then_some(arms)
+}

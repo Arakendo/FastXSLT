@@ -541,6 +541,17 @@ fn parse_attribute_integer_offset(expression: &str) -> Option<(&str, i64)> {
     Some((attribute, offset))
 }
 
+pub(super) fn wrapped_source_attribute_pair(lexical: &str) -> bool {
+    let Some((prefix, expression, suffix)) = single_dynamic_expression(lexical) else {
+        return false;
+    };
+    !prefix.is_empty()
+        && !suffix.is_empty()
+        && expression.is_ascii()
+        && (parse_source_attribute_concat(expression).is_some()
+            || parse_two_source_attribute_function(expression, "starts-with(").is_some())
+}
+
 fn parse_source_attribute_concat(expression: &str) -> Option<(&str, &str)> {
     parse_two_source_attribute_function(expression, "concat(")
 }

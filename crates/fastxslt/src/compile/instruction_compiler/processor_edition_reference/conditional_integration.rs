@@ -39,6 +39,9 @@ pub(super) fn compile(
             return Ok(test);
         }
         if direct_condition(expression, version, is_if, bindings.locals)
+            || (!is_if
+                && matches!(version, LocalVersion::LegacyNormal)
+                && global_literal_comparison(expression, bindings))
             || (is_if
                 && matches!(version, LocalVersion::LegacyNormal)
                 && (local_integer_condition(document, element, expression, bindings)?
@@ -236,6 +239,18 @@ fn ancestor_root_identity(expression: &str) -> bool {
             super::boolean_expression_compiler::generated_node_identity_test(expression),
             Some((OUTERMOST, "/") | ("/", OUTERMOST))
         )
+}
+
+fn global_literal_comparison(expression: &str, bindings: StaticBindings<'_>) -> bool {
+    expression.len() <= 4096
+        && expression.is_ascii()
+        && expression.trim_start().starts_with('$')
+        && super::boolean_expression_compiler::parse_variable_literal_equality(expression)
+            .is_some_and(|(name, literal, equal)| {
+                (literal.is_empty() || (equal && literal.bytes().all(|b| b.is_ascii_alphabetic())))
+                    && bindings.globals.iter().any(|global| global == name)
+                    && !bindings.locals.iter().any(|local| local == name)
+            })
 }
 
 fn local_empty_comparison(expression: &str, locals: &[String]) -> bool {

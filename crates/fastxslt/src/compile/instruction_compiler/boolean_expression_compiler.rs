@@ -1240,7 +1240,7 @@ fn compile_xslt10_variable_literal(
     })
 }
 
-fn parse_variable_literal_equality(expression: &str) -> Option<(&str, &str, bool)> {
+pub(super) fn parse_variable_literal_equality(expression: &str) -> Option<(&str, &str, bool)> {
     let (left, right, equal) = if let Some((left, right)) = expression.split_once("!=") {
         (left, right, false)
     } else {

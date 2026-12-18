@@ -174,6 +174,9 @@ fn selected_legacy_priorities_preserve_declaration_ties() {
         (".2511", ".25", "WW"),
         // Both spellings round to the same binary64 priority.
         ("100.000000000000001", "100.000000000000000", "NN"),
+        ("1.222222222222222222", "1.222222222222222221", "NN"),
+        ("0.1234567890123456", "0.1234567890123455", "WW"),
+        ("0.49999999999999999", ".5", "NN"),
     ] {
         let rules = wild.replace(".1", first) + &named.replace("0.10", second);
         controls(
@@ -183,7 +186,7 @@ fn selected_legacy_priorities_preserve_declaration_ties() {
         );
     }
     for priority in [
-        "0.1234567890123456",
+        "0.1234567890123456789",
         ".12345e2",
         "+0.00001",
         "2147483648.00001",
@@ -221,6 +224,8 @@ fn selected_legacy_priorities_preserve_declaration_ties() {
             ".1001",
             "-.24999",
             "0.499999999999999",
+            "0.1234567890123456",
+            "1.222222222222222222",
         ] {
             let xml = sheet(version, &wild.replace(".1", priority));
             assert_eq!(
@@ -271,8 +276,24 @@ fn selected_b32_integral_decimal_priority() {
             &source,
             "wild:A;wild:B;",
         );
+        for priority in ["1.00000000000000001"] {
+            let xml = style.replace("-2.0", priority);
+            if version == "1.0" {
+                for profile in [false, true] {
+                    controls(
+                        &compiler_program(&xml, profile),
+                        &source,
+                        "named:A;named:B;",
+                    );
+                }
+            } else {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+                    FailureCategory::Unsupported
+                );
+            }
+        }
         for excluded in [
-            "1.00000000000000001",
             "1.0000000000000000000",
             "2147483648.0",
             "-2147483649.0",
@@ -782,9 +803,24 @@ fn selected_b32_exact_quarter_priority() {
             &source,
             "quarter;quarter;",
         );
+        for priority in ["0.25000000000000001", "0.49999999999999999"] {
+            let xml = style.replace("0.25", priority);
+            if version == "1.0" {
+                for profile in [false, true] {
+                    controls(
+                        &compiler_program(&xml, profile),
+                        &source,
+                        "quarter;quarter;",
+                    );
+                }
+            } else {
+                assert_eq!(
+                    selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+                    FailureCategory::Unsupported
+                );
+            }
+        }
         for excluded in [
-            "0.25000000000000001",
-            "0.49999999999999999",
             "2147483648.25",
             "-2147483649.25",
             "+1.25",
@@ -905,7 +941,18 @@ fn selected_b32_omitted_zero_priority() {
                 "named;named;",
             );
         }
-        for excluded in [".50000000000000001", "+.5", ".5e0", ".5000000000000000000"] {
+        let rounded = zero.replace(r#"priority=".5""#, r#"priority=".50000000000000001""#);
+        if version == "1.0" {
+            for profile in [false, true] {
+                controls(&compiler_program(&rounded, profile), &source, "wild;wild;");
+            }
+        } else {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &rounded)]).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+        for excluded in ["+.5", ".5e0", ".5000000000000000000"] {
             assert_eq!(
                 selected(&[(
                     PRINCIPAL,
@@ -1368,6 +1415,120 @@ fn named_modes_separate_rooted_and_relative_wildcard_patterns() {
         assert_eq!(
             selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
             FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn legacy_large_integer_priorities_use_shared_binary64_order() {
+    let source = input("<r><n>A</n><n>B</n></r>");
+    let style = |first: &str, second: &str| {
+        format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+<xsl:output method="text"/>
+<xsl:template match="/"><xsl:apply-templates select="r/n"/></xsl:template>
+<xsl:template match="*" priority="{first}">W</xsl:template>
+<xsl:template match="n" priority="{second}">N</xsl:template>
+</xsl:stylesheet>"#
+        )
+    };
+    for (first, second, expected) in [
+        ("9007199254740993", "9007199254740992", "NN"),
+        ("9007199254740994", "9007199254740992", "WW"),
+        ("99999999999999999999999999999999999999", "2147483648", "WW"),
+        ("-2147483649", "-99999999999999999", "WW"),
+    ] {
+        for profile in [false, true] {
+            controls(
+                &compiler_program(&style(first, second), profile),
+                &source,
+                expected,
+            );
+        }
+    }
+    let builtin = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+<xsl:output method="text"/>
+<xsl:template match="/"><xsl:apply-templates select="r/n"/></xsl:template>
+<xsl:template match="text()" priority="-99999999999999999">T</xsl:template></xsl:stylesheet>"#;
+    for profile in [false, true] {
+        controls(&compiler_program(builtin, profile), &source, "TT");
+    }
+    for bad in [
+        style("100000000000000000000000000000000000000", "0"),
+        style("+2147483648", "0"),
+        style("2147483648.0", "0"),
+        style("1e12", "0"),
+        style("9007199254740993", "0").replace("1.0", "2.0"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn explicit_descendant_wildcard_priority_competes_only_for_elements() {
+    let source = input("<r xmlns:p='urn:p'>A<p:n>B</p:n><n>C</n><!--skip--><?pi skip?></r>");
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+<xsl:output method="text"/>
+<xsl:template match="//*" priority="-100">[<xsl:apply-templates select="node()"/>]</xsl:template>
+<xsl:template match="n" priority="-99">N</xsl:template>
+</xsl:stylesheet>"#;
+    for profile in [false, true] {
+        controls(&compiler_program(style, profile), &source, "[A[B]N]");
+        controls(
+            &compiler_program(&style.replace("-100", "1"), profile),
+            &source,
+            "[A[B][C]]",
+        );
+    }
+    for bad in [
+        style.replace(" priority=\"-100\"", ""),
+        style.replace("//*", "//*|n"),
+        style.replace("//*", "//*[1]"),
+        style.replace("priority=\"-100\"", "priority=\"-100\" mode=\"m\""),
+        style.replace("1.0", "2.0"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn qualified_document_child_matches_expanded_name_at_root_only() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:outer">
+<xsl:output method="text"/>
+<xsl:template match="/"><xsl:apply-templates select="*"/></xsl:template>
+<xsl:template match="/p:a" xmlns:p="urn:inner">A</xsl:template>
+<xsl:template match="*">[<xsl:apply-templates select="*"/>]</xsl:template>
+</xsl:stylesheet>"#;
+    for profile in [false, true] {
+        let program = compiler_program(sheet, profile);
+        for (xml, expected) in [
+            ("<q:a xmlns:q='urn:inner'/>", "A"),
+            ("<a xmlns='urn:inner'/>", "A"),
+            ("<p:a xmlns:p='urn:outer'/>", "[]"),
+            ("<a/>", "[]"),
+            ("<doc><a xmlns='urn:inner'/></doc>", "[[]]"),
+        ] {
+            controls(&program, &input(xml), expected);
+        }
+    }
+    for bad in [
+        sheet.replace("/p:a", "/p:a/b"),
+        sheet.replace("/p:a", "/p:a|b"),
+        sheet.replace("match=\"/p:a\"", "match=\"/p:a\" priority=\"1\""),
+        sheet.replace("1.0", "2.0"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
         );
     }
 }

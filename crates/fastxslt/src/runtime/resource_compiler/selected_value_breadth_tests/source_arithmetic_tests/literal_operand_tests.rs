@@ -1044,3 +1044,45 @@ fn compact_context_addition_converts_element_string_values_as_xpath10_numbers() 
         FailureCategory::Unsupported
     );
 }
+
+#[test]
+fn local_child_products_take_the_first_unqualified_child() {
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+<xsl:output method="text"/>
+<xsl:template match="doc"><xsl:copy><xsl:variable name="area" select="width * depth"/><xsl:value-of select="$area"/></xsl:copy></xsl:template>
+</xsl:stylesheet>"#;
+    for profile in [false, true] {
+        let program = compiler_program(sheet, profile);
+        for (src, expected) in [
+            (
+                "<doc xmlns:p='urn:p'><p:width>100</p:width><width>-1.5</width><width>8</width><depth>4</depth></doc>",
+                "-6",
+            ),
+            ("<doc><width>8</width></doc>", "NaN"),
+            ("<doc><width>bad</width><depth>2</depth></doc>", "NaN"),
+        ] {
+            measured_controls(
+                &program,
+                &super::super::source_numbers::input(src),
+                expected,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XPathOperation,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+    }
+    for expression in [
+        "width*depth*height",
+        "@width * depth",
+        "width * 2",
+        "width * p:depth",
+    ] {
+        let bad = sheet.replace("width * depth", expression);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

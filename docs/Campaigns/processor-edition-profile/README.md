@@ -1,6 +1,8 @@
 # Processor-edition profile campaign
 
-**R0 promoted (9/9). B42 complete (30/30). [B43 active (0/30)](breadth-workflow.md#live-b43-register-2026-12-17). Selected 1,995/3,173, ordinary 2,472/3,173.**
+**R0 promoted (9/9). B43 complete (30/30). [B44 active (0/30)](breadth-workflow.md#live-b44-register-2026-12-18). Selected 2,019/3,173, ordinary 2,472/3,173.**
+
+The [B43 review](evidence/b43-completion-review-2026-12-18.md) records 24 additional selected exact matches and one shared attribute accounting repair. Two newly executing cases have unusable references. The ordinary baseline remained byte-identical.
 
 The [B42 review](evidence/b42-completion-review-2026-12-17.md) records 26 additional selected exact matches, two new expected-error credits and three shared repairs. The ordinary baseline remained byte-identical.
 

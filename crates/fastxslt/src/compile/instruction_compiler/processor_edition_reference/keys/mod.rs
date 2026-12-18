@@ -4,8 +4,8 @@ use super::*;
 #[cfg(not(test))]
 use super::{
     CompileFailure, Document, LocalVersion, NodeId, ensure_no_meaningful_children, is_ascii_ncname,
-    refusal, required_attribute, validate_value_binding, value_expression_compiler,
-    xpath_string_literal,
+    named_child_pair, refusal, required_attribute, validate_value_binding,
+    value_expression_compiler, xpath_string_literal,
 };
 use crate::xslt::golden_semantics_experiment::Xslt10KeyLookup;
 
@@ -85,13 +85,6 @@ pub(super) fn validate_declaration(
         return Err(refusal(document, element));
     }
     ensure_no_meaningful_children(document, element, "xsl:key")
-}
-
-fn named_child_pair(path: &str) -> bool {
-    path.is_ascii()
-        && path
-            .split_once('/')
-            .is_some_and(|(first, second)| is_ascii_ncname(first) && is_ascii_ncname(second))
 }
 
 fn declaration_match(pattern: &str) -> bool {

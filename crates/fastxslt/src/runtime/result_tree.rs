@@ -187,6 +187,8 @@ pub(super) fn computed_attributes_require_context_string(attributes: &[ComputedA
 }
 
 struct AttributeContext<'a> {
+    // PI targets share expression evaluation but do not retain a result attribute.
+    retains_attribute: bool,
     namespace_focus: Option<NamespaceOccurrence<'a>>,
     inputs: &'a SequenceInputs<'a>,
     variables: &'a RuntimeVariables,
@@ -217,6 +219,7 @@ pub(super) fn materialize_literal_attributes(
     control: &mut InvocationControl,
 ) -> Result<Vec<ResultAttribute>, ExecutionFailure> {
     let context = AttributeContext {
+        retains_attribute: true,
         namespace_focus: execution.namespace_focus,
         inputs,
         variables,
@@ -320,6 +323,7 @@ pub(super) fn materialize_computed_attributes(
     control: &mut InvocationControl,
 ) -> Result<Vec<ResultAttribute>, ExecutionFailure> {
     let context = AttributeContext {
+        retains_attribute: true,
         namespace_focus: execution.namespace_focus,
         inputs,
         variables,
@@ -693,6 +697,7 @@ pub(super) fn materialize_literal_attribute_value(
         value,
         location,
         &AttributeContext {
+            retains_attribute: false,
             namespace_focus: None,
             inputs,
             variables,
@@ -1318,6 +1323,19 @@ fn materialize_source_path_avt(
     Ok(result)
 }
 
+fn source_attribute_avt_buffer(
+    bytes: usize,
+    context: &AttributeContext<'_>,
+    control: &mut InvocationControl,
+) -> Result<String, ExecutionFailure> {
+    if context.retains_attribute {
+        control
+            .charge(WorkDomain::ResultTextByte, bytes)
+            .map_err(|error| control_failure(error, context.request_id))?;
+    }
+    Ok(String::with_capacity(bytes))
+}
+
 fn materialize_source_attribute_integer_offset_avt(
     prefix: &str,
     name: &ExpandedName,
@@ -1363,7 +1381,10 @@ fn materialize_source_attribute_integer_offset_avt(
                 format!("source attribute is not an admitted integer: {lexical}"),
             )
         })?;
-    let mut result = String::with_capacity(prefix.len() + 20 + suffix.len());
+    let width =
+        adjusted.unsigned_abs().max(1).ilog10() as usize + 1 + usize::from(adjusted.is_negative());
+    let mut result =
+        source_attribute_avt_buffer(prefix.len() + width + suffix.len(), context, control)?;
     result.push_str(prefix);
     result.push_str(&adjusted.to_string());
     result.push_str(suffix);
@@ -1392,7 +1413,11 @@ fn materialize_source_attribute_concat_avt(
         .unwrap_or_default();
     let right = source_attribute_value(source, node, right, context.request_id, control)?
         .unwrap_or_default();
-    let mut result = String::with_capacity(prefix.len() + left.len() + right.len() + suffix.len());
+    let mut result = source_attribute_avt_buffer(
+        prefix.len() + left.len() + right.len() + suffix.len(),
+        context,
+        control,
+    )?;
     result.push_str(prefix);
     result.push_str(left);
     result.push_str(right);
@@ -1431,7 +1456,11 @@ fn materialize_source_attribute_starts_with_avt(
     } else {
         "false"
     };
-    let mut result = String::with_capacity(prefix.len() + boolean.len() + suffix.len());
+    let mut result = source_attribute_avt_buffer(
+        prefix.len() + boolean.len() + suffix.len(),
+        context,
+        control,
+    )?;
     result.push_str(prefix);
     result.push_str(boolean);
     result.push_str(suffix);

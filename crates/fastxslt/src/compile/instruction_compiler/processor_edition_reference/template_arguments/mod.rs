@@ -22,9 +22,9 @@ pub(super) fn compile(
     document: &Document,
     element: NodeId,
     version: LocalVersion,
-    bindings: &[String],
-    globals: &[String],
+    scope: super::StaticBindings<'_>,
 ) -> Result<Instruction, CompileFailure> {
+    let (bindings, globals) = (scope.locals, scope.globals);
     if is_xslt_element(document, element, "apply-imports") {
         // Legacy apply-imports has no parameters or body. Modern with-param
         // semantics must not enter through the shared invocation compiler.
@@ -58,7 +58,7 @@ pub(super) fn compile(
         validate_dispatch_attributes(document, element, version)?;
         if let Some(select) = optional_attribute(document, element, None, "select")
             && let Some(instruction) =
-                compile_dispatch_selection(document, element, select, version)?
+                compile_dispatch_selection(document, element, select, version, scope)?
         {
             return Ok(instruction);
         }
@@ -130,6 +130,7 @@ fn compile_dispatch_selection(
     element: NodeId,
     select: &str,
     version: LocalVersion,
+    scope: super::StaticBindings<'_>,
 ) -> Result<Option<Instruction>, CompileFailure> {
     if document.attributes(element).len() == 1 && selected_keys::literal_lookup(select, version) {
         return super::selected_sorting::compile_literal_key_dispatch(document, element).map(Some);
@@ -148,7 +149,8 @@ fn compile_dispatch_selection(
             .map(Some)
         };
         if matches!(version, LocalVersion::LegacyNormal)
-            && let Some(arms) = selection_admission::two_arm_dispatch_union(select)
+            && let Some(arms) = selection_admission::local_dispatch_union(select, scope)
+                .or_else(|| selection_admission::two_arm_dispatch_union(select))
         {
             return compile_union(&arms);
         }
@@ -416,7 +418,7 @@ fn validate_arguments(
                 && (rooted_attribute_argument(select)
                     || (super::rooted_named_child_path(select)
                         && select.is_ascii()
-                        && select.matches('/').count() == 4)))
+                        && matches!(select.matches('/').count(), 2 | 4))))
             && !(!named
                 && matches!(version, LocalVersion::LegacyNormal)
                 && document.children(child).is_empty()

@@ -17,7 +17,83 @@ pub(super) fn explicit_space(doc: &Document, node: NodeId) -> bool {
     )
 }
 
+fn sole_value(doc: &Document, parent: NodeId) -> Option<&str> {
+    let [value] = *meaningful_children(doc, parent).as_slice() else {
+        return None;
+    };
+    if !is_xslt_element(doc, value, "value-of")
+        || doc.attributes(value).len() != 1
+        || !doc.children(value).is_empty()
+    {
+        return None;
+    }
+    optional_attribute(doc, value, None, "select").filter(|s| s.len() <= 4096 && s.is_ascii())
+}
+
+// This proof is confined to a standalone graph. No other template or
+// attribute expression can consume the temporary tree as an atomic value.
+pub(super) fn conversion_tree(doc: &Document, root: NodeId, binding: NodeId) -> bool {
+    if !is_xslt_element(doc, binding, "variable")
+        || doc.attributes(binding).len() != 1
+        || doc.attributes(root).len() != 1
+        || optional_attribute(doc, root, None, "version") != Some("1.0")
+    {
+        return false;
+    }
+    let Some(path) = sole_value(doc, binding) else {
+        return false;
+    };
+    let single = is_ascii_ncname(path);
+    if !single && !super::named_child_pair(path) {
+        return false;
+    }
+    let Some(name) =
+        optional_attribute(doc, binding, None, "name").filter(|s| super::parameter_ncname(s))
+    else {
+        return false;
+    };
+    let mut templates = meaningful_children(doc, root)
+        .into_iter()
+        .filter(|&child| child != binding && !is_xslt_element(doc, child, "output"));
+    let Some(template) = templates.next() else {
+        return false;
+    };
+    if templates.next().is_some()
+        || !is_xslt_element(doc, template, "template")
+        || doc.attributes(template).len() != 1
+        || !optional_attribute(doc, template, None, "match").is_some_and(super::parameter_ncname)
+    {
+        return false;
+    }
+    let [out] = *meaningful_children(doc, template).as_slice() else {
+        return false;
+    };
+    doc.kind(out) == NodeKind::Element
+        && doc.attributes(out).is_empty()
+        && doc.name(out).is_some_and(|n| n.namespace.is_none())
+        && sole_value(doc, out).is_some_and(|expr| {
+            if single {
+                conversion_read(expr, name)
+            } else {
+                super::value_expression_compiler::parse_xslt10_variable_conversion(expr, "string")
+                    == Some(name)
+            }
+        })
+}
+
+pub(super) fn conversion_read(expr: &str, name: &str) -> bool {
+    use super::value_expression_compiler::{
+        parse_variable_boolean_call, parse_xslt10_variable_conversion as conversion,
+    };
+    conversion(expr, "string") == Some(name)
+        || conversion(expr, "number") == Some(name)
+        || parse_variable_boolean_call(expr) == Some(name)
+}
+
 pub(super) fn eligible(doc: &Document, root: NodeId, binding: NodeId) -> bool {
+    if conversion_tree(doc, root, binding) {
+        return true;
+    }
     if !is_xslt_element(doc, binding, "variable")
         || doc.attributes(binding).len() != 2
         || !explicit_space(doc, binding)

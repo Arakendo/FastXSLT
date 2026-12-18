@@ -432,3 +432,51 @@ fn retained_focus_attributes_charge_all_decimal_digits() {
         );
     }
 }
+
+#[test]
+fn source_attribute_avts_charge_retained_utf8_before_allocation() {
+    for (expr, expected) in [
+        ("concat(@a,@b)", "西abc西"),
+        ("starts-with(@a,@b)", "true"),
+        ("starts-with(@b,@a)", "false"),
+        ("@n - 1", "-10"),
+        ("@one - 1", "0"),
+    ] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/><xsl:template match="doc"><out z="α{{{expr}}}雪"/></xsl:template></xsl:stylesheet>"#
+        );
+        let doc = |xml: &str| {
+            Document::from_parsed(parse_document("urn:test", xml.as_bytes(), XML_LIMITS).unwrap())
+                .unwrap()
+        };
+        let source = doc(r#"<doc a="西abc" b="西" n="-9" one="1"/>"#);
+        let program =
+            crate::compile::golden_stylesheet_experiment::compile_stylesheet(&doc(&sheet)).unwrap();
+        let run = |control: &mut InvocationControl| {
+            execute_compiled_stylesheet_controlled_for_test(&program, &source, "avt", control)
+        };
+        let domain = WorkDomain::ResultTextByte;
+        let bytes = format!("α{expected}雪").len();
+        let mut measure = InvocationControl::unbounded();
+        let output = run(&mut measure).unwrap();
+        assert_eq!(output, format!(r#"<out z="α{expected}雪"></out>"#));
+        assert_eq!(measure.consumed(domain), bytes, "{expr}");
+        let mut limits = WorkLimits::unbounded();
+        limits.result_text_bytes = bytes - 1;
+        let mut short = InvocationControl::new(CancellationToken::new(), limits);
+        assert!(run(&mut short).unwrap_err().contains("FXCT0002"));
+        assert_eq!(short.consumed(domain), 0);
+        let mut cancelled = InvocationControl::unbounded().cancelling_on_charge(domain, 0);
+        assert!(run(&mut cancelled).unwrap_err().contains("FXCT0001"));
+        limits.result_text_bytes = bytes;
+        assert_eq!(
+            run(&mut InvocationControl::new(
+                CancellationToken::new(),
+                limits
+            ))
+            .unwrap(),
+            output
+        );
+    }
+}
