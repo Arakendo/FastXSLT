@@ -18,13 +18,16 @@ fn parity(xml: &str, expected: &str) {
 }
 
 fn parity_with_bytes(xml: &str, expected: &str, bytes: usize) {
-    let source = input("<r/>");
+    parity_on(xml, &input("<r/>"), expected, bytes);
+}
+
+fn parity_on(xml: &str, source: &Document, expected: &str, bytes: usize) -> usize {
     let program = selected(&[(PRINCIPAL, xml)]).unwrap();
     let ordinary = compiler_program(xml, false);
     assert_eq!(
         execute(
             &ordinary,
-            &source,
+            source,
             "ordinary",
             &mut InvocationControl::unbounded()
         )
@@ -33,21 +36,27 @@ fn parity_with_bytes(xml: &str, expected: &str, bytes: usize) {
     );
     let mut measured = InvocationControl::unbounded();
     assert_eq!(
-        execute(&program, &source, "selected", &mut measured).unwrap(),
+        execute(&program, source, "selected", &mut measured).unwrap(),
         expected
     );
     let used = measured.consumed(WorkDomain::ResultTextByte);
     assert_eq!(used, bytes);
     for domain in [
+        WorkDomain::XPathNodeVisit,
         WorkDomain::ResultNode,
         WorkDomain::ResultTextByte,
         WorkDomain::SerializedByte,
     ] {
         let total = measured.consumed(domain);
+        // Purely static constructors perform no source navigation.
+        if domain == WorkDomain::XPathNodeVisit && total == 0 {
+            continue;
+        }
         assert!(total > 0);
         let mut limits = WorkLimits::unbounded();
         for limit in [total - 1, total] {
             match domain {
+                WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
                 WorkDomain::ResultNode => limits.result_nodes = limit,
                 WorkDomain::ResultTextByte => limits.result_text_bytes = limit,
                 WorkDomain::SerializedByte => limits.serialized_bytes = limit,
@@ -55,7 +64,7 @@ fn parity_with_bytes(xml: &str, expected: &str, bytes: usize) {
             }
             let result = execute(
                 &program,
-                &source,
+                source,
                 "limit",
                 &mut InvocationControl::new(CancellationToken::new(), limits),
             );
@@ -67,7 +76,7 @@ fn parity_with_bytes(xml: &str, expected: &str, bytes: usize) {
         }
         let mut cancel = InvocationControl::unbounded().cancelling_on_charge(domain, 0);
         assert!(
-            execute(&program, &source, "cancel", &mut cancel)
+            execute(&program, source, "cancel", &mut cancel)
                 .unwrap_err()
                 .contains("FXCT0001")
         );
@@ -75,13 +84,14 @@ fn parity_with_bytes(xml: &str, expected: &str, bytes: usize) {
     assert_eq!(
         execute(
             &program,
-            &source,
+            source,
             "reuse",
             &mut InvocationControl::unbounded()
         )
         .unwrap(),
         expected
     );
+    measured.consumed(WorkDomain::XPathNodeVisit)
 }
 
 #[test]
@@ -354,5 +364,161 @@ fn plain_then_namespaced_attributes_preserve_order_and_bindings() {
                 "{xml}"
             );
         }
+    }
+}
+
+const NUMBERED: &str = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:n="urn:note" xmlns:f="urn:outer">
+    <xsl:output omit-xml-declaration="yes"/>
+    <xsl:template match="n:note"><xsl:element name="entry">
+        <xsl:attribute name="i"><xsl:number level="single" from="f:chapter"/></xsl:attribute>
+        <xsl:value-of select="."/>
+    </xsl:element></xsl:template>
+</xsl:stylesheet>"#;
+
+#[test]
+fn numbered_attribute_resolves_expanded_names_and_nearest_boundary() {
+    let source = input(
+        "<chapter xmlns='urn:outer'><chapter xmlns='urn:inner'><note xmlns='urn:note'>é</note><note/><p:note xmlns:p='urn:note'>B</p:note></chapter></chapter>",
+    );
+    let expected = r#"<entry i="1">é</entry><entry i="2">B</entry>"#;
+    let outer = parity_on(NUMBERED, &source, expected, 5);
+    assert!(outer > 0);
+    let local = NUMBERED.replace("<xsl:number ", "<xsl:number xmlns:f='urn:inner' ");
+    assert!(parity_on(&local, &source, expected, 5) < outer);
+    parity_on(
+        NUMBERED,
+        &input("<note xmlns='urn:note'>Z</note>"),
+        r#"<entry i="1">Z</entry>"#,
+        2,
+    );
+    for (old, new) in [
+        ("1.0", "2.0"),
+        ("f:chapter", "missing:chapter"),
+        ("f:chapter", "chapter"),
+        ("<xsl:number ", "<xsl:number format='01' "),
+        ("<xsl:number ", "<xsl:number count='*' "),
+        ("<xsl:template ", "<xsl:template name='t' "),
+        ("<xsl:attribute ", "tail<xsl:attribute "),
+        ("n:note", "*"),
+        ("single", "multiple"),
+    ] {
+        let xml = NUMBERED.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{new}"
+        );
+    }
+}
+
+#[test]
+fn numbered_attribute_any_counts_across_parents_until_the_boundary() {
+    let any = NUMBERED.replace("single", "any");
+    let source = input(
+        "<r xmlns:n='urn:note' xmlns:f='urn:outer'><f:chapter><n:note>A</n:note><g><n:note>B</n:note></g></f:chapter><f:chapter><n:note>C</n:note></f:chapter></r>",
+    );
+    parity_on(
+        &any,
+        &source,
+        r#"<entry i="1">A</entry><entry i="2">B</entry><entry i="1">C</entry>"#,
+        6,
+    );
+    parity_on(
+        &any.replace("f:chapter", "f:other"),
+        &source,
+        r#"<entry i="1">A</entry><entry i="2">B</entry><entry i="3">C</entry>"#,
+        6,
+    );
+}
+
+fn number_position_sheet() -> String {
+    let pair = r#"<xsl:attribute name="i"><xsl:number/></xsl:attribute><xsl:attribute name="p"><xsl:value-of select="position()"/></xsl:attribute>"#;
+    format!(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="r"><out><xsl:apply-templates/></out></xsl:template>
+        <xsl:template match="ch"><xsl:element name="a">{pair}
+            <xsl:value-of select="v[1]"/><xsl:apply-templates select="." mode="again"/>
+        </xsl:element></xsl:template>
+        <xsl:template match="ch" mode="again"><xsl:element name="b">{pair}</xsl:element></xsl:template>
+    </xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn number_and_position_attributes_observe_distinct_focus_in_repeat_mode() {
+    let xml = number_position_sheet();
+    parity_on(
+        &xml,
+        &input("<r><other/><ch><v>A</v><v>X</v></ch><other/><ch><v>B</v></ch></r>"),
+        r#"<out><a i="1" p="2">A<b i="1" p="1"></b></a><a i="2" p="4">B<b i="2" p="1"></b></a></out>"#,
+        10,
+    );
+    for (old, new) in [
+        ("position()", "last()"),
+        ("<xsl:number/>", "<xsl:number level='any'/>"),
+        ("name=\"p\"", "name=\"i\""),
+        ("match=\"ch\"", "match=\"*\""),
+        ("v[1]", "v[2]"),
+        ("select=\".\"", "select=\"../../node()\""),
+    ] {
+        let rejected = xml.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{new}"
+        );
+    }
+}
+
+#[test]
+fn parent_child_dispatch_counts_all_visible_siblings_in_mode() {
+    let xml = number_position_sheet().replace("select=\".\"", "select=\"../node()\"");
+    parity_on(
+        &xml,
+        &input("<r>A<ch><v>X</v></ch>B<!--gap-->C</r>"),
+        r#"<out>A<a i="1" p="2">XA<b i="1" p="2"></b>BC</a>BC</out>"#,
+        11,
+    );
+    for mode in ["", "mode='n:m' xmlns:n='urn:n'"] {
+        let rejected = xml.replacen("mode=\"again\"", mode, 1);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn text_sibling_numbers_skip_comments_but_selection_positions_include_them() {
+    let xml = number_position_sheet()
+        .replace("select=\".\"", "select=\"../node()\"")
+        .replace(
+            "</xsl:stylesheet>",
+            r#"<xsl:template match="text()" mode="again">
+        <xsl:text>&#10;</xsl:text><xsl:element name="t">
+          <xsl:attribute name="i"><xsl:number/></xsl:attribute>
+          <xsl:attribute name="p"><xsl:value-of select="position()"/></xsl:attribute>
+        </xsl:element></xsl:template></xsl:stylesheet>"#,
+        );
+    parity_on(
+        &xml,
+        &input("<r>A<ch><v>X</v></ch>B<!--gap-->C</r>"),
+        r#"<out>A<a i="1" p="2">X
+<t i="1" p="1"></t><b i="1" p="2"></b>
+<t i="2" p="3"></t>
+<t i="3" p="5"></t></a>BC</out>"#,
+        17,
+    );
+    for rule in [
+        r#"match="text()""#,
+        r#"match="comment()" mode="again""#,
+        r#"match="text()" mode="again" name="t""#,
+    ] {
+        let rejected = xml.replace(r#"match="text()" mode="again""#, rule);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
     }
 }

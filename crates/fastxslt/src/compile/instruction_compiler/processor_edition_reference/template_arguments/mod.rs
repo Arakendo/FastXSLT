@@ -15,6 +15,8 @@ use super::{
 mod tests;
 
 mod selection_admission;
+mod source_parameter;
+pub(super) use source_parameter::source_parameter_rule;
 
 pub(super) fn compile(
     document: &Document,
@@ -210,7 +212,13 @@ fn compile_dispatch_selection(
         && optional_attribute(document, element, None, "mode").is_none_or(is_ascii_ncname);
     let upward_node = matches!(select, "parent::node()" | "ancestor::node()");
     let named_root = select == "/" && optional_attribute(document, element, None, "mode").is_some();
-    if (upward_node
+    let named_mode_path = matches!(version, LocalVersion::LegacyNormal)
+        && (select == "../node()" || super::value_admission::named_child_descendants(select))
+        && document.attributes(element).len() == 2
+        && optional_attribute(document, element, None, "mode")
+            .is_some_and(|mode| mode.len() <= 4096 && mode.is_ascii() && is_ascii_ncname(mode));
+    if (named_mode_path
+        || upward_node
         || legacy_selection
         || indexed_children
         || named_root
@@ -290,6 +298,60 @@ fn local_increment<'a>(
     .then_some(name)
 }
 
+fn child_node_argument(document: &Document, dispatch: NodeId, select: &str) -> bool {
+    if select.len() > 4096 || !select.is_ascii() || document.attributes(dispatch).len() != 1 {
+        return false;
+    }
+    let Some((path, "text()" | "comment()")) = select.rsplit_once('/') else {
+        return false;
+    };
+    let mut names = path.split('/');
+    let first = names.next().unwrap_or_default();
+    is_ascii_ncname(first)
+        && optional_attribute(document, dispatch, None, "select") == Some(first)
+        && names.next().is_none_or(is_ascii_ncname)
+        && names.next().is_none()
+}
+
+fn focus_argument(document: &Document, dispatch: NodeId, select: &str) -> bool {
+    matches!(select, "position()" | "last()")
+        && document.attributes(dispatch).len() == 1
+        && optional_attribute(document, dispatch, None, "select")
+            .is_some_and(|s| s.len() <= 4096 && s.is_ascii() && is_ascii_ncname(s))
+}
+
+fn child_equality_argument(document: &Document, dispatch: NodeId, select: &str) -> bool {
+    select.len() <= 4096
+        && document.attributes(dispatch).len() == 1
+        && optional_attribute(document, dispatch, None, "select").is_some_and(is_ascii_ncname)
+        && select
+            .split_once('=')
+            .is_some_and(|(left, right)| is_ascii_ncname(left) && is_ascii_ncname(right))
+}
+
+fn rooted_attribute_argument(select: &str) -> bool {
+    if select.len() > 4096 || !select.is_ascii() {
+        return false;
+    }
+    let Some(path) = select.strip_prefix('/') else {
+        return false;
+    };
+    let mut parts = path.split('/');
+    if !parts.next().is_some_and(is_ascii_ncname) {
+        return false;
+    }
+    let child = match parts.next() {
+        Some("*") => parts.next(),
+        name => name,
+    };
+    child.is_some_and(is_ascii_ncname)
+        && parts
+            .next()
+            .and_then(|s| s.strip_prefix('@'))
+            .is_some_and(is_ascii_ncname)
+        && parts.next().is_none()
+}
+
 fn validate_arguments(
     document: &Document,
     element: NodeId,
@@ -348,6 +410,19 @@ fn validate_arguments(
             && !matches!(select.trim(), "name()" | "name(.)")
             && !select.split('/').all(is_ascii_ncname)
             && !selected_integer_argument(select)
+            && !(named
+                && matches!(version, LocalVersion::LegacyNormal)
+                && document.children(child).is_empty()
+                && (rooted_attribute_argument(select)
+                    || (super::rooted_named_child_path(select)
+                        && select.is_ascii()
+                        && select.matches('/').count() == 4)))
+            && !(!named
+                && matches!(version, LocalVersion::LegacyNormal)
+                && document.children(child).is_empty()
+                && (child_node_argument(document, element, select)
+                    || child_equality_argument(document, element, select)
+                    || focus_argument(document, element, select)))
         {
             return Err(refusal(document, child));
         }

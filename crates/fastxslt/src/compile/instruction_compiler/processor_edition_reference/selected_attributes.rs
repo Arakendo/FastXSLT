@@ -56,7 +56,7 @@ pub(super) fn validate(
 }
 
 /// A name-only parent has no attribute sets or namespace override.
-pub(super) fn computed_namespaced(
+pub(super) fn computed_static(
     document: &Document,
     parent: NodeId,
     parent_name: &str,
@@ -98,8 +98,29 @@ fn static_attribute(
     let children = meaningful_children(document, parent);
     // Inspect original instructions so duplicate or late recovery cannot
     // turn a different constructor into an eligible one.
+    if matches!(kind, Parent::Unprefixed)
+        && super::selected_numbering::number_position_pair(document, parent, &children)
+    {
+        return Ok(
+            !compiler::stylesheet_preprocessing::effective_xml_space_preserved(document, parent)?,
+        );
+    }
     let child = match children.as_slice() {
         [child] => child,
+        [attribute, value]
+            if matches!(kind, Parent::Unprefixed)
+                && is_xslt_element(document, *value, "value-of")
+                && document.attributes(*value).len() == 1
+                && optional_attribute(document, *value, None, "select") == Some(".")
+                && document.children(*value).is_empty() =>
+        {
+            return Ok(
+                super::selected_numbering::numbered_attribute(document, parent, *attribute)
+                    && !compiler::stylesheet_preprocessing::effective_xml_space_preserved(
+                        document, parent,
+                    )?,
+            );
+        }
         [first, second]
             if !matches!(kind, Parent::Unprefixed)
                 && plain_then_namespaced(document, *first, *second) =>

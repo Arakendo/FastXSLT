@@ -238,6 +238,22 @@ fn ancestor_root_identity(expression: &str) -> bool {
         )
 }
 
+fn local_empty_comparison(expression: &str, locals: &[String]) -> bool {
+    if expression.len() > 4096 || !expression.is_ascii() {
+        return false;
+    }
+    let Some((left, right)) = expression
+        .split_once("!=")
+        .or_else(|| expression.split_once('='))
+    else {
+        return false;
+    };
+    matches!(right.trim(), "''" | "\"\"")
+        && left.trim().strip_prefix('$').is_some_and(|name| {
+            super::super::is_ascii_ncname(name) && locals.iter().any(|local| local == name)
+        })
+}
+
 fn direct_condition(
     expression: &str,
     version: LocalVersion,
@@ -247,8 +263,9 @@ fn direct_condition(
     (matches!(version, LocalVersion::LegacyNormal)
         && ((is_if && (negated_same_name_union(expression) || ancestor_root_identity(expression)))
             || (!is_if
-                && integer_test_variable(expression, false)
-                    .is_some_and(|name| locals.iter().any(|local| local == name)))
+                && (local_empty_comparison(expression, locals)
+                    || integer_test_variable(expression, false)
+                        .is_some_and(|name| locals.iter().any(|local| local == name))))
             || (expression.len() <= 4096
                 && expression.is_ascii()
                 && super::boolean_expression_compiler::is_xslt10_context_number_nan_test(

@@ -10701,6 +10701,340 @@ Only Lotus copy39 advanced to exact. Selected 1,968 to 1,969, initialized 2,075,
 
 ## Live B42 register, 2026-12-17
 
-Active at 0/30 with zero consecutive unproductive slices. The [B41 review](evidence/b41-completion-review-2026-12-17.md) recorded Continue under standing maintainer authorization. Opening [selected 1,969](evidence/b41-s30-selected-report-2026-12-17.txt) and [ordinary 2,472](evidence/b41-s30-baseline-report-2026-12-17.txt) exact matches out of 3,173 from the [closing identity](evidence/b41-s30-run-identity-2026-12-17.json). Review at 30/30 or the first earlier trigger.
+Closed at 30/30 with zero consecutive unproductive slices. Selected 1,969 to 1,995 and ordinary 2,472 unchanged out of 3,173 each. C01, C02 and C03 closed outside breadth. The [B42 review](evidence/b42-completion-review-2026-12-17.md) records Continue under standing maintainer authorization.
 
-Inspect Lotus numbering86 at 930..956, numbering92 at 1058..1084 and numbering93 at 1086..1112 for a sole computed attribute containing single-level numbering with a bound prefixed from pattern followed by a context string read. Confirm source focus and shared attribute lowering before declaring S1. Keep numbering87 level any and the position attributes in numbering88/89 separate.
+### B42 S1 declared, 2026-12-17
+
+Lotus numbering86 at 930..956, numbering92 at 1058..1084 and numbering93 at 1086..1112 refuse a numbered attribute followed by the context string. Admit only a LegacyNormal match-only named element template, static name-only unprefixed computed parent, one leading name-only plain attribute containing a childless single-level number with bound prefixed from, then childless value-of selecting dot. Bound names and patterns to 4,096 ASCII bytes. Use shared number and attribute lowering. Exclude preserved space, alternate levels, format, value, count, modes, named invocation, sets and unrelated bodies. Stop at output or next guard after namespace aliases, default source namespace, absent and matching boundaries, exclusions, control limits, cancellation, reuse, both reports, repository and WASM.
+
+### B42 S1 complete, 2026-12-17
+
+Only Lotus numbering86, numbering92 and numbering93 advanced to exact. Selected 1,969 to 1,972, initialized 2,078, successful 2,063. Ordinary byte-identical at 2,472. Alias, default source namespace, local versus inherited boundary visits, absent boundary, exclusions and limits passed. Corrected a test-only assumption that all static constructors perform XPath visits. Rerun passed 835 focused and 3,224 workspace tests, 105 workspace ignored. Repository and WASM green. Verified 610 source and two report hashes. 1/30, zero streak.
+
+[Selected](evidence/b42-s01-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s01-baseline-report-2026-12-17.txt), [identity](evidence/b42-s01-run-identity-2026-12-17.json).
+
+### B42 C01 declared, 2026-12-17
+
+Inspection for numbering88 found that retained position() and last() attribute strings bypass the shared decimal byte charge. Reproduce on literal AVTs and computed value-of, then apply the existing ResultTextByte contract before conversion, retaining the existing result-node charge. Exclude PI targets, new limits and changes to numbering. Verify two-digit transitions, exact and one-less, cancellation, reuse, both replays, repository and WASM before further breadth.
+
+### B42 C01 complete, 2026-12-17
+
+The ten-item witness charged zero of 31 retained bytes before repair. Both focus conversions now use the existing decimal helper before allocation. Literal and computed variants passed exact, one-less, late cancellation and reuse. Both reports byte-identical. All 10 focused and 3,225 workspace tests passed, 105 ignored. Repository and WASM green, 610 source and two report hashes verified. Repair outside breadth, still 1/30.
+
+[Selected](evidence/b42-c01-selected-report-2026-12-17.txt), [ordinary](evidence/b42-c01-baseline-report-2026-12-17.txt), [identity](evidence/b42-c01-run-identity-2026-12-17.json).
+
+### B42 S2 declared, 2026-12-17
+
+Lotus numbering87 at 1054..1080 refuses level any on the S1 numbered attribute. Admit only that additional level under the S1 constraints, retaining shared document-order numbering. Exclude multiple, custom patterns for count, formatting, additional attributes and new body forms. Stop after nested, matching, absent and repeated boundaries, limits, cancellation, reuse, both reports, repository and WASM.
+
+### B42 S2 complete, 2026-12-17
+
+Only Lotus numbering87 advanced to exact. Selected 1,972 to 1,973, initialized 2,079, successful 2,064. Ordinary byte-identical at 2,472. Both boundaries and controls passed, 836 focused, 3,226 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 2/30, zero streak.
+
+[Selected](evidence/b42-s02-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s02-baseline-report-2026-12-17.txt), [identity](evidence/b42-s02-run-identity-2026-12-17.json).
+
+### B42 S3 declared, 2026-12-17
+
+Lotus numbering88 at 1330..1355 refuses two leading computed attributes on a static plain element. Admit the pair only in direct LegacyNormal plain-name match templates with optional plain mode. Require distinct plain names, default empty number then childless position() value, with no tail or first named child value and self dispatch in a named mode under existing sibling guards. Exclude preserved space, other selections, patterns, styles of numbering, dynamic names, duplicates and named invocation. Stop at output or next refusal after focus contrast, exclusions, controls, both reports, repository and WASM.
+
+### B42 S3 complete, 2026-12-17
+
+Only Lotus numbering88 advanced to exact. Selected 1,973 to 1,974, initialized 2,080, successful 2,065. Ordinary byte-identical at 2,472. Chapter numbers stayed 1 and 2 across positions 2 and 4 then singleton positions 1 and 1. Corrected the hand-written empty-element spelling to explicit end tags. Reused the single-instruction attribute check for both shapes. Limits, cancellation, reuse and exclusions passed. 837 focused and 3,227 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 3/30, zero streak.
+
+[Selected](evidence/b42-s03-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s03-baseline-report-2026-12-17.txt), [identity](evidence/b42-s03-run-identity-2026-12-17.json).
+
+### B42 S4 declared, 2026-12-17
+
+Lotus numbering89 at 1361..1386 differs from S3 in the named-mode dispatch after its number/position pair. Admit literal ../node() in that tail and the shared selected dispatch guard for childless LegacyNormal select plus one bounded plain mode. Keep general path eligibility unchanged. Exclude text-template attribute pairs, other axes, parameters, sorts and unmoded dispatch. Stop at the next refusal or output after mixed sibling positions, exclusions, control boundaries, reuse, both replays, repository and WASM.
+
+### B42 S4 complete, 2026-12-17
+
+Both reports byte-identical at 1,974 selected and 2,472 ordinary. Only the diagnostic trace for Lotus numbering89 moved, from 1361..1386 to 2072..2097. This closes the named sibling dispatch blocker. Mixed children, guards and controls passed, 838 focused and 3,228 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 4/30, zero streak.
+
+[Selected](evidence/b42-s04-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s04-baseline-report-2026-12-17.txt), [identity](evidence/b42-s04-run-identity-2026-12-17.json).
+
+### B42 S5 declared, 2026-12-17
+
+Lotus numbering89 now refuses the computed parent directly under a text() template at 2072..2097. Permit the S3 number and position pair with empty tail only in direct text() rules with a plain mode. Exclude unmoded text, named invocation, other node kinds, extra attributes and tail instructions. Exercise a comment separating text siblings, distinct numbering and positions, retained bytes, exclusions, cancellation and reuse. Stop after both full reports, repository and WASM.
+
+### B42 S5 complete, 2026-12-17
+
+Only Lotus numbering89 advanced to exact. Selected 1,974 to 1,975, initialized 2,081, successful 2,066. Ordinary byte-identical at 2,472. Text numbers 1/2/3 at sibling positions 1/3/5, exclusions and control checks passed. 839 focused and 3,229 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 5/30, zero streak.
+
+[Selected](evidence/b42-s05-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s05-baseline-report-2026-12-17.txt), [identity](evidence/b42-s05-run-identity-2026-12-17.json).
+
+### B42 S6 declared, 2026-12-17
+
+Lotus string141 at 462..7987 has 1,000 literal arguments, 7,400 expression bytes and 3,893 payload bytes. Permit only LegacyNormal direct value-of concat with 4,097–8,192 expression bytes, at least two plain quoted arguments and at most 4,096 aggregate literal bytes. Retain the shared argument cap and existing short-expression guards. Exclude dynamic operands, nested calls, forward versions, other functions and initializers. Reuse shared argument splitting, quoted-literal checks and folding. Stop at next refusal or output after Unicode, punctuation, both byte boundaries, excluded forms, cancellation, limits, reuse, both replays, repository and WASM.
+
+### B42 S6 complete, 2026-12-17
+
+Only Lotus string141 advanced to exact. Selected 1,975 to 1,976, initialized 2,082, successful 2,067. Ordinary byte-identical at 2,472. Unicode and quoted commas at 8,192 expression and 4,096 result bytes, one-over guards, one-less budget, cancellation, reuse and exclusions passed. 840 focused and 3,230 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 6/30, zero streak.
+
+[Selected](evidence/b42-s06-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s06-baseline-report-2026-12-17.txt), [identity](evidence/b42-s06-run-identity-2026-12-17.json).
+
+### B42 S7 declared, 2026-12-17
+
+Lotus modes15 at 948..986 refuses sss//* in a named mode alongside /sss//* and /sss/*. Admit only these wildcard-ending forms with one plain ASCII element name under LegacyNormal, a plain mode, match and mode only, a single bounded path and shared compiled path representation. No unions, predicates, explicit priority, new selection syntax or matching changes. Stop after mode separation, rooted versus relative paths, rule order, guards, limits, reuse, both replays, repository and WASM, including any next dispatch refusal.
+
+### B42 C02 declared during S7, 2026-12-17
+
+Reversing the relative and rooted rules produced FDRD instead of FRRR on the ordinary path. The relative unfiltered named-ancestor wildcard fell through to a fixed-depth parent climb. Suspend S7 admission. Reuse the charged named ancestor walk for the unfiltered wildcard ending, requiring element candidates in any namespace and an unqualified matching ancestor. Leave filtered expressions, temporary trees, cache and precedence unchanged. Verify shallow and deep nodes, namespace contrasts, non-elements, controls, both profiles, repository and WASM before restoring S7.
+
+### B42 C02 complete, S7 resumed, 2026-12-17
+
+Extracted the charged two-step match walk beside the three-name helper after Clippy flagged function length. Unfiltered relative name//* now matches direct and deeper element descendants in any namespace while the named ancestor remains unqualified. The isolated ordinary regression passed including text, comments, PI, namespaced ancestor rejection, visit limits and reuse. Both reports byte-identical at 1,976 selected and 2,472 ordinary. 841 focused and 3,231 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. Still 6/30. Resume S7 under its original declaration.
+
+[Selected](evidence/b42-c02-selected-report-2026-12-17.txt), [ordinary](evidence/b42-c02-baseline-report-2026-12-17.txt), [identity](evidence/b42-c02-run-identity-2026-12-17.json).
+
+### B42 S7 complete, 2026-12-17
+
+Reversed declaration order now produces FRRR instead of FDRD while the other mode stays FCRC. Both reports byte-identical at 1,976 selected and 2,472 ordinary. Only Lotus modes15 moved, from 948..986 to 703..750, closing the wildcard match blocker. 842 focused and 3,232 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 7/30, zero streak.
+
+[Selected](evidence/b42-s07-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s07-baseline-report-2026-12-17.txt), [identity](evidence/b42-s07-run-identity-2026-12-17.json).
+
+### B42 S8 declared, 2026-12-17
+
+Lotus modes15 at 703..750 refuses sss//i in a named mode. Admit childless LegacyNormal apply-templates with only a plain mode and two bounded plain names separated by //, reusing the existing lexical check and shared path lowering. Exclude parameters, sort, qualified names, extra steps, predicates, unions and any wider unmoded grammar. Stop at output or next refusal after direct and nested descendants, namespace contrast, document order, mode isolation, control limits, cancellation, reuse, both reports, repository and WASM.
+
+### B42 S8 complete, 2026-12-17
+
+Only Lotus modes15 advanced to exact. Selected 1,976 to 1,977, initialized 2,083, successful 2,068. Ordinary byte-identical at 2,472. The B39 plain-mode exclusion now verifies built-in processing, with a qualified mode excluded instead. Direct and deep selections, namespace contrast, document order, mode isolation and controls passed. 843 focused and 3,233 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 8/30, zero streak.
+
+[Selected](evidence/b42-s08-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s08-baseline-report-2026-12-17.txt), [identity](evidence/b42-s08-run-identity-2026-12-17.json).
+
+### B42 S9 declared, 2026-12-17
+
+Lotus variable38 at 521..559 refuses local select="10+7". Admit only a compact sum of two positive ASCII integer literals of at most 15 digits each through LegacyNormal local static atomic binding. Reuse shared integral eligibility and XPath 1.0 numeric folding. No change to copy-of, global variables, string or Boolean eligibility, whitespace, signs, decimals, chains, source operands or forward mode. Check typed reads, digit boundaries, exclusions, budgets, cancellation and reuse. Stop at output or next guard after both replays, repository and WASM.
+
+### B42 S9 complete, 2026-12-17
+
+Both reports byte-identical at 1,977 selected and 2,472 ordinary. Only Lotus variable38 moved from 521..559 to 615..641, closing the arithmetic binding blocker. 844 focused and 3,234 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 9/30, zero streak.
+
+[Selected](evidence/b42-s09-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s09-baseline-report-2026-12-17.txt), [identity](evidence/b42-s09-run-identity-2026-12-17.json).
+
+### B42 S10 declared, 2026-12-17
+
+Lotus variable38 now refuses copy-of $x at 615..641. Use the existing indexed lexical proof for a LegacyNormal static double originating in the S9 sum and the shared variable copy instruction. Only a bounded plain local name in a childless select-only copy, no global collision. Exclude other scalar kinds, aliases, source nodes, temporary trees, parameters, unbound references and forward versions. Stop after numeric output, scope isolation, control checks, reuse, both reports, repository and WASM.
+
+### B42 S10 complete, 2026-12-17
+
+Only Lotus variable38 advanced to exact. Selected 1,977 to 1,978, initialized 2,084, successful 2,069. Ordinary byte-identical at 2,472. Repeated copy, lexical isolation and controls passed, 845 focused and 3,235 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 10/30, zero streak.
+
+[Selected](evidence/b42-s10-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s10-baseline-report-2026-12-17.txt), [identity](evidence/b42-s10-run-identity-2026-12-17.json).
+
+### B42 S11 declared, 2026-12-17
+
+Lotus variable06 at 630..654, variable10 at 439..463 and variable68 at 472..501 refuse empty local variables. Admit only LegacyNormal local declarations with no select and no children after preprocessing through the shared empty-content compiler, including S10 copy eligibility only for its proven empty string. No new comparison, choose, content, alias, parameter, global or forward behavior. Keep real text and temporary trees distinct. Stop at outputs or next refusals after empty reads and copies, nonempty exclusions, duplicate diagnostics, resource controls, reuse, both profiles, repository and WASM.
+
+### B42 S11 complete, 2026-12-17
+
+Lotus variable06 and variable10 advanced to exact. Selected 1,978 to 1,980, initialized 2,086, successful 2,071. Microsoft err106 now receives the expected initialization error for duplicate foo declarations in var-tmpl-dup.xsl, increasing error credits from 144 to 145 separately. Lotus variable68 moved to 796..826. Ordinary byte-identical at 2,472. Empty read/copy, duplicate, content and control checks passed. 846 focused and 3,236 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 11/30, zero streak.
+
+[Selected](evidence/b42-s11-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s11-baseline-report-2026-12-17.txt), [identity](evidence/b42-s11-run-identity-2026-12-17.json).
+
+### B42 S12 declared, 2026-12-17
+
+Lotus variable68 at 796..826 refuses the first when comparison of a local variable to an empty string. Admit only LegacyNormal when tests with a visible local plain name on the left, = or !=, and a quoted empty string on the right, bounded to 4,096 ASCII bytes. Use the existing shared Boolean compiler and scalar/node-set comparison. Exclude nonempty strings, if, reversed operands, unbound names, general expressions and forward versions. Verify existential equality and inequality independently, empty sequences, typed values, guards, controls, reuse, both reports, repository and WASM. Stop at output or next refusal.
+
+### B42 S12 complete, 2026-12-17
+
+Only Lotus variable68 advanced to exact. Selected 1,980 to 1,981, initialized 2,087, successful 2,072. Ordinary byte-identical at 2,472. Mixed nodes satisfied both equality and inequality, missing nodes neither. Scalar and control checks passed. Grouped adjacent when guards following Clippy feedback. Rerun passed 847 focused and 3,237 workspace tests, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 12/30, zero streak.
+
+[Selected](evidence/b42-s12-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s12-baseline-report-2026-12-17.txt), [identity](evidence/b42-s12-run-identity-2026-12-17.json).
+
+### B42 S13 declared, 2026-12-17
+
+Lotus variable50 at 433..471 refuses */p as a local source binding. Admit only the two-step wildcard child then plain ASCII named child in LegacyNormal within the existing 4,096-byte bound. Keep proof for all-named paths separate. No new variable iteration, sorts, aliases, globals, predicates, qualified names or longer paths. Check intervening namespaces, unrelated depths, order, empty sets, controls, both full profiles, repository and WASM. Stop at output or next refusal.
+
+### B42 S13 complete, 2026-12-17
+
+Both reports byte-identical at 1,981 selected and 2,472 ordinary. Only Lotus variable50 moved from 433..471 to 478..513, closing the wildcard parent binding blocker. Namespace, depth, ordering and control checks passed. 848 focused and 3,238 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 13/30, zero streak.
+
+[Selected](evidence/b42-s13-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s13-baseline-report-2026-12-17.txt), [identity](evidence/b42-s13-run-identity-2026-12-17.json).
+
+### B42 S14 declared, 2026-12-17
+
+Lotus variable50 now refuses for-each $in//text() at 478..513. Admit only unsorted LegacyNormal iteration with that exact suffix on an indexed local source binding proven to be unfiltered */NAME, with no global collision. Use shared source-variable path selection and selected body compilation. Exclude aliases, other binding kinds, predicates, sort, other axes, secondary resource acquisition and forward mode. Stop at output or next guard after order, missing nodes, namespaces, nesting, limits, cancellation, reuse, both replays, repository and WASM.
+
+### B42 S14 complete, 2026-12-17
+
+Only Lotus variable50 advanced to exact. Selected 1,981 to 1,982, initialized 2,088, successful 2,073. Ordinary byte-identical at 2,472. Mixed content, namespace contrast, empty text selection, document order, guard and control tests passed. 849 focused and 3,239 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 14/30, zero streak.
+
+[Selected](evidence/b42-s14-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s14-baseline-report-2026-12-17.txt), [identity](evidence/b42-s14-run-identity-2026-12-17.json).
+
+### B42 S15 declared, 2026-12-17
+
+Lotus variable57 at 596..644, variable58 at 606..660, variable59 at 599..653 and variable61 at 493..540 refuse source-node arguments. Admit LegacyNormal select-only apply-templates dispatching a plain child name with a childless with-param selecting that child, optionally one further plain child, then text() or comment(), bounded to 4,096 ASCII bytes. Keep shared argument lowering and caller focus. Exclude named calls, modes, sorts, predicates, descendants, other node tests, forward versions and parameter iteration. Verify repeated targets, empty overrides, namespace contrast, limits, reuse, both reports, repository and WASM. Stop at output or next refusal.
+
+### B42 S15 complete, 2026-12-17
+
+Only Microsoft Variables__84036 advanced to exact. Selected 1,982 to 1,983, initialized 2,089, successful 2,074. Ordinary byte-identical at 2,472. All four Lotus traces advanced to iteration. Caller focus, default override, namespace and control tests passed. 850 focused and 3,240 workspace passed, 105 workspace ignored. Repository and WASM green, 610 source and two report hashes verified. 15/30, zero streak.
+
+[Selected](evidence/b42-s15-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s15-baseline-report-2026-12-17.txt), [identity](evidence/b42-s15-run-identity-2026-12-17.json).
+
+### B42 S16 declared, 2026-12-17
+
+Lotus variable57 at 806..836, variable58 at 826..856, variable59 at 818..851 and variable61 at 701..730 refuse for-each over the supplied parameter. Admit only unsorted direct $name iteration in a LegacyNormal standalone module without globals, on a sole text-default parameter of a plain match-only rule. Require a bounded, charged proof that all explicit dispatches select that name and supply the same parameter through S15 source paths. Reject alternate calls, mixed arguments, named rules as targets, computed parameters, modules, sorts and aliases. Built-in entry may omit the argument and must retain the shared runtime's invalid scalar iteration diagnostic. No default coercion or new evaluation. Stop after order, empty and omitted values, exclusions, controls, both reports, repository and WASM or next guard.
+
+### B42 S16 complete, 2026-12-17
+
+Lotus variable57, variable58 and variable59 advanced to exact. Selected 1,983 to 1,986, initialized 2,092, successful 2,077. Ordinary byte-identical at 2,472. Only variable61 moved to 738..766. Kept the proof within 256 nodes and depth 16, checking all explicit dispatches and retaining dynamic failure on omitted scalar defaults. Compilation budget, cancellation, runtime controls and reuse passed. Moved module eligibility to its own helper following Clippy feedback. Rerun passed 852 focused and 3,242 workspace tests, 105 workspace ignored. Repository and WASM green, 611 source and two report hashes verified. 16/30, zero streak.
+
+[Selected](evidence/b42-s16-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s16-baseline-report-2026-12-17.txt), [identity](evidence/b42-s16-run-identity-2026-12-17.json).
+
+### B42 S17 declared, 2026-12-17
+
+Lotus variable61 at 738..766 now refuses .+6 in a value-of. Admit only LegacyNormal context dot plus one compact positive ASCII integer up to 15 digits through shared XPath 1.0 arithmetic. No reverse, signed, spaced, chained, decimal, variable initializer or forward extension. Verify element and parameter text focus, XPath conversion, invalid numeric input, limits, cancellation, reuse, both profiles, repository and WASM. Stop at output or next refusal.
+
+### B42 S17 complete, 2026-12-17
+
+Only Lotus variable61 advanced to exact. Selected 1,986 to 1,987, initialized 2,093, successful 2,078. Ordinary byte-identical at 2,472. Focused 854 passed, workspace 3,244 passed and 105 ignored. Repository and WASM green, 611 source and two report hashes verified. 17/30, zero streak.
+
+[Selected](evidence/b42-s17-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s17-baseline-report-2026-12-17.txt), [identity](evidence/b42-s17-run-identity-2026-12-17.json).
+
+### B42 S18 declared, 2026-12-17
+
+Lotus variable60 first refuses the with-param selecting a=b at 494..534. Admit only childless LegacyNormal apply-templates parameters comparing two bare child NCNames by equality on a plain named child dispatch. Use the shared source path comparison and atomic Boolean transport. Pin existential equality, empty operands, caller focus, control failures and reuse. Exclude inequality, named calls, predicates, qualified names, callee grammar and construction changes. Stop after focused, repository, WASM and both conserved replays even if the body remains guarded.
+
+### B42 S18 complete, 2026-12-17
+
+Lotus variable60 alone moved from argument refusal to xsl:attribute at 764..794. Shared Boolean transport now passes caller-focus, non-first pair, lexical inequality, empty operand and control tests. Construction remains unsupported. Both reports byte-identical to S17, selected 1,987 and ordinary 2,472. Focused 855 passed, workspace 3,245 passed and 105 ignored. Repository and WASM green, 611 source and two report hashes verified. 18/30, zero streak because the named argument blocker closed.
+
+[Selected](evidence/b42-s18-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s18-baseline-report-2026-12-17.txt), [identity](evidence/b42-s18-run-identity-2026-12-17.json).
+
+### B42 S19 declared, 2026-12-17
+
+Lotus variable63 refuses a named argument at 492..552. Admit childless LegacyNormal named with-param selects of the form /A/B/@C only, three unqualified ASCII names and at most 4096 bytes. Reuse shared path compilation and transport. Pin first value, absence, absolute focus, rejected near misses and controls. Exclude iteration, parameter proofs, predicates, namespaces and dispatch changes. Stop at next refusal or result after both replays, focused, repository and WASM checks.
+
+### B42 S19 complete, 2026-12-17
+
+Lotus variable63 alone advanced to the iteration refusal at 672..705. Both reports byte-identical at selected 1,987 and ordinary 2,472. Pinned ASCII explicitly because the shared NCName helper supports Unicode. Focused 856 passed, workspace 3,246 passed and 105 ignored. Repository and WASM green, 611 source and two report hashes verified. 19/30, zero streak with named argument blocker removed.
+
+[Selected](evidence/b42-s19-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s19-baseline-report-2026-12-17.txt), [identity](evidence/b42-s19-run-identity-2026-12-17.json).
+
+### B42 S20 declared, 2026-12-17
+
+Lotus variable63 at 672..705 needs direct unsorted iteration of a named template parameter. Reuse the bounded standalone LegacyNormal no-global check and existing SourceArgument slot only on one name-only template with sole empty name-only parameter, every call explicitly supplying an S19 path to that parameter. Reject mixed/absent supplies, unrelated calls, apply dispatch, imports, sorting and alternate path grammar. Keep matched dispatch proof independent. Stop at next refusal or result after order, focus, empty, negative and control tests, both replays, repository and WASM.
+
+### B42 S20 complete, 2026-12-17
+
+Only Lotus variable63 became exact. Selected 1,987 to 1,988, initialized 2,094 and successful 2,079. Ordinary byte-identical at 2,472. Separate matched and named eligibility use the same bounded scan and existing slot, with omitted, scalar, alternate dispatch and sort controls. Simplified an early return after Clippy. Rerun passed 857 focused and 3,247 workspace tests, 105 ignored, repository and WASM green, 611 source and two report hashes verified. 20/30, zero streak.
+
+[Selected](evidence/b42-s20-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s20-baseline-report-2026-12-17.txt), [identity](evidence/b42-s20-run-identity-2026-12-17.json).
+
+### B42 S21 declared, 2026-12-17
+
+Lotus variable54 refuses /data/*/datum/@value at 453..515. Allow exactly one intervening child wildcard in S19 rooted paths for named argument supply and S20 proof. Preserve the ASCII, length, policy and supply restrictions. Test document order across groups, namespace sensitivity, non-elements, depth, controls and reuse. Exclude other wildcard positions, descendant paths, predicates and new iteration or parameter forms. Stop at result or next refusal after focused, repository, WASM and both replays.
+
+### B42 S21 complete, 2026-12-17
+
+Only Lotus variable54 became exact. Selected 1,988 to 1,989, initialized 2,095 and successful 2,080. Ordinary byte-identical at 2,472. Tests include dotted parameter names, namespaced groups, unqualified item and attribute checks, shallow and deep exclusions and ordering across groups. Focused 858 passed, workspace 3,248 passed and 105 ignored. Repository and WASM green, 611 source and two report hashes verified. 21/30, zero streak.
+
+[Selected](evidence/b42-s21-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s21-baseline-report-2026-12-17.txt), [identity](evidence/b42-s21-run-identity-2026-12-17.json).
+
+### B42 S22 declared, 2026-12-17
+
+Lotus position94 refuses position() at 809..859 and also passes last(). Prioritize the shared caller focus over unrelated construction. Admit only these exact functions on childless LegacyNormal apply-templates arguments with sole plain ASCII named child selection. Exclude named calls, modes, other selectors, composed expressions and parameter defaults. Test caller versus dispatched position and size, exclusions and controls. Stop after both replays, repository, focused and WASM checks at result or next refusal.
+
+### B42 S22 complete, 2026-12-17
+
+Lotus position94 alone advanced to the default parameter refusal at 987..1029. Both reports byte-identical at selected 1,989 and ordinary 2,472. Focused 859 passed, workspace 3,249 passed and 105 ignored. Repository and WASM green, 612 source and two report hashes verified. 22/30, zero streak with caller focus blocker closed.
+
+[Selected](evidence/b42-s22-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s22-baseline-report-2026-12-17.txt), [identity](evidence/b42-s22-run-identity-2026-12-17.json).
+
+### B42 S23 declared, 2026-12-17
+
+Lotus position94 now refuses pos-bad and last-bad defaults. Admit childless plain ASCII child-name defaults through the shared source path compiler on LegacyNormal match-only plain name templates only. Bound names to 4096 bytes. Exclude predicates, paths, attributes, named templates, forward versions, integer defaults and new iteration eligibility. Pin per-child focus, supplied precedence, absent and repeated nodes, controls and exclusions. Stop at next refusal or result after both replays, focused, repository and WASM checks.
+
+### B42 S23 complete, 2026-12-17
+
+Lotus position94 became exact. Selected 1,989 to 1,990, initialized 2,096 and successful 2,081. Microsoft Variables__78161 progressed from unsupported to a credited initialization error (parameter x followed by a local variable x in XSLT21402.xsl). Expected-error credits 145 to 146, uncredited nonsemantic errors 279. Ordinary byte-identical at 2,472. Focused 860 passed, workspace 3,250 passed and 105 ignored. Repository and WASM green, 612 source and two report hashes verified. 23/30, zero streak.
+
+[Selected](evidence/b42-s23-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s23-baseline-report-2026-12-17.txt), [identity](evidence/b42-s23-run-identity-2026-12-17.json).
+
+### B42 S24 declared, 2026-12-17
+
+Lotus variable21 refuses the first of nine positive integer defaults at 408..441. Reuse the existing positive integer eligibility (up to 15 ASCII digits) on S23 plain matched parameters. Verify numeric predicate position, explicit string override, absent positions, exclusions and controls. Preserve named defaults, shared lowering, runtime predicate evaluation and all other restrictions. No zero, decimals, arithmetic or new predicate grammar. Stop at result or next refusal after both replays, focused, repository and WASM checks.
+
+### B42 C03 declared during S24, 2026-12-17
+
+Suspend S24 and remove its candidate for isolation. The ordinary compiler lowered a supplied quoted '2' as BinaryNumeric Literal(2), selecting only item two instead of the first item under a true string predicate. Recognize a whole quoted argument before numeric folding in the shared argument compiler. Keep real arithmetic eligible, preserve lexical zeros and quoted zero truth, and verify against the S23 surface through both profiles, controls, repository and WASM. No change to conversion or predicate semantics. The separate old matched-integer refusal test remains in force until S24 resumes.
+
+### B42 C03 complete, S24 resumed, 2026-12-17
+
+Recognize whole quoted literals before shared numeric folding. Quoted numeric arguments preserve string predicate behavior and lexical zeros. Unquoted 2 and '1' + '1' retain numeric position behavior. Both reports byte-identical to S23, selected 1,990 and ordinary 2,472. Focused 861 passed, workspace 3,251 passed and 105 ignored. Repository and WASM green, 612 source and two report hashes verified. Still 23/30. Resume S24 including positive coverage for the previously guarded plain matched integer default and retaining rejection for wildcard, mixed name/match and forward declarations.
+
+[Selected](evidence/b42-c03-selected-report-2026-12-17.txt), [ordinary](evidence/b42-c03-baseline-report-2026-12-17.txt), [identity](evidence/b42-c03-run-identity-2026-12-17.json).
+
+### B42 S24 complete, 2026-12-17
+
+Lotus variable21 alone became exact. Selected 1,990 to 1,991, initialized 2,097 and successful 2,082. Expected-error credits unchanged at 146. Ordinary byte-identical at 2,472. Numeric defaults and supplied string predicates passed after isolated C03. Focused 862 passed, workspace 3,252 passed and 105 ignored. Repository and WASM green, 612 source and two report hashes verified. 24/30, zero streak.
+
+[Selected](evidence/b42-s24-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s24-baseline-report-2026-12-17.txt), [identity](evidence/b42-s24-run-identity-2026-12-17.json).
+
+### B42 S25 declared, 2026-12-17
+
+Lotus select77 refuses /page/contents/avail/hotel at 533..603. Admit exactly four rooted named child steps for a childless LegacyNormal named template argument, ASCII and at most 4096 bytes. Reuse rooted path recognition and shared source argument lowering. Keep S20 iteration proof, callee grammar, dispatch, wildcard and predicate eligibility unchanged. Check absolute focus, order, absence, exclusions and controls. Stop at result or next refusal after focused, repository, WASM and both replays.
+
+### B42 S25 complete, 2026-12-17
+
+Only Lotus select77 moved to 730..783. Both reports byte-identical at selected 1,991 and ordinary 2,472. Focused 863 passed, workspace 3,253 passed and 105 ignored. Repository and WASM green, 612 source and two report hashes verified. 25/30, zero streak with caller path blocker closed.
+
+[Selected](evidence/b42-s25-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s25-baseline-report-2026-12-17.txt), [identity](evidence/b42-s25-run-identity-2026-12-17.json).
+
+### B42 S26 declared, 2026-12-17
+
+Lotus select77 now refuses $hotelnode/location/@country at 730..783. Admit only LegacyNormal value-of reads of $bound/child/@attr with unqualified ASCII names and at most 4096 bytes through shared bound-path evaluation. Preserve binding validation and type errors. Exclude wildcards, predicates, deeper paths, iteration and new ownership. Check missing, first present across nodes, namespace decoys, controls, unbound and scalar failure. Stop at result or next refusal after focused, repository, WASM and both replays.
+
+### B42 S26 complete, 2026-12-17
+
+Only Lotus select77 advanced to exact. Selected 1,991 to 1,992, initialized 2,098 and successful 2,083. Ordinary byte-identical at 2,472. The archive lacks country, so separate tests proved first present attribute selection across roots, namespace filtering, empty values, XPTY0019 and XPST0008. Focused 864 passed, workspace 3,254 passed and 105 ignored. Repository and WASM green, 612 source and two report hashes verified. 26/30, zero streak.
+
+[Selected](evidence/b42-s26-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s26-baseline-report-2026-12-17.txt), [identity](evidence/b42-s26-run-identity-2026-12-17.json).
+
+### B42 S27 declared, 2026-12-17
+
+Lotus variable17 at 344..390 refuses a global count(*) parameter. Admit this exact default only on the sole global binding of a standalone LegacyNormal module, childless xsl:param with name and select and bounded ASCII NCName. Use shared CountLocationPath and existing global initialization. Exclude variables, dependencies, additional globals, other counts and new expression grammar. Pin document versus element focus, supplied override and reuse, controls and exclusions. Stop at result or next guard after focused, repository, WASM and both replays.
+
+### B42 S27 complete, 2026-12-17
+
+Only Lotus variable17 became exact. Selected 1,992 to 1,993, initialized 2,099 and successful 2,084. Ordinary byte-identical at 2,472. Document root count, explicit override followed by default on reuse and exclusions verified. Focused 865 passed, workspace 3,255 passed and 105 ignored. Repository and WASM green, 612 source and two report hashes verified. 27/30, zero streak.
+
+[Selected](evidence/b42-s27-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s27-baseline-report-2026-12-17.txt), [identity](evidence/b42-s27-run-identity-2026-12-17.json).
+
+### B42 S28 declared, 2026-12-17
+
+Lotus variable36 at 466..523 refuses substring-before('a','z') on a matched parameter. Admit only the bounded unprefixed substring-before with two literal strings through existing literal delimiter eligibility and static default folding on S23 plain matched parameters. Exclude dynamic operands, sibling functions, named templates and comparison changes. Verify Unicode, absent and empty delimiter, supplied precedence, controls and exclusions. Stop at result or next refusal after focused, repository, WASM and both replays.
+
+### B42 S28 complete, 2026-12-17
+
+Only Lotus variable36 moved to the value-of comparison at 538..572. Both reports byte-identical at selected 1,993 and ordinary 2,472. Corrected the generated delimiter test to replace only the second argument. Focused 866 passed, workspace 3,256 passed and 105 ignored. Repository and WASM green, 612 source and two report hashes verified. 28/30, zero streak with literal default blocker closed.
+
+[Selected](evidence/b42-s28-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s28-baseline-report-2026-12-17.txt), [identity](evidence/b42-s28-run-identity-2026-12-17.json).
+
+### B42 S29 declared, 2026-12-17
+
+Lotus variable36 now refuses $x=$empty at 538..572. Admit equality of two bare visible variable names in LegacyNormal value-of, ASCII and at most 4096 bytes, using the existing variable-pair parser and typed shared evaluator. Validate both names. Exclude inequality, computed operands, forward mode and new binding kinds. Test empty and unequal strings, numeric precedence, existential node-set behavior, unbound names and controls. Stop at result or next guard after focused, repository, WASM and both replays.
+
+### B42 S29 complete, 2026-12-17
+
+Only Lotus variable36 became exact. Selected 1,993 to 1,994, initialized 2,100 and successful 2,085. Ordinary byte-identical at 2,472. Added explicit source dispatch to exercise node visits in the scalar test and separately verified operation limits for node-set equality. Focused 867 passed, workspace 3,257 passed and 105 ignored. Repository and WASM green, 612 source and two report hashes verified. 29/30, zero streak.
+
+[Selected](evidence/b42-s29-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s29-baseline-report-2026-12-17.txt), [identity](evidence/b42-s29-run-identity-2026-12-17.json).
+
+### B42 S30 declared, 2026-12-17
+
+Lotus variable41 at 388..428 refuses a global comment() parameter. Reuse the S27 sole parameter restrictions, adding only exact comment() as a document child path. No nested search, PI or text selection, general global paths, new value consumers or authority changes. Check before and after document element, first node, nested exclusion, absence, host override, controls and reuse. Stop for batch review after focused, repository, WASM and both replays.
+
+### B42 S30 complete, 2026-12-17
+
+Only Lotus variable41 became exact. Selected 1,994 to 1,995, initialized 2,101 and successful 2,086. Ordinary byte-identical at 2,472. Verified first document comment, trailing comment, absent and nested comments, supplied override and reuse. Focused 867 passed, workspace 3,257 passed and 105 ignored. Repository and WASM green, 612 source and two report hashes verified. 30/30, zero streak.
+
+[Selected](evidence/b42-s30-selected-report-2026-12-17.txt), [ordinary](evidence/b42-s30-baseline-report-2026-12-17.txt), [identity](evidence/b42-s30-run-identity-2026-12-17.json).
+
+## Live B43 register, 2026-12-17
+
+Active at 0/30 with zero consecutive unproductive slices. The [B42 review](evidence/b42-completion-review-2026-12-17.md) recorded Continue under standing maintainer authorization. Opening [selected 1,995](evidence/b42-s30-selected-report-2026-12-17.txt) and [ordinary 2,472](evidence/b42-s30-baseline-report-2026-12-17.txt) exact matches out of 3,173 from the [closing identity](evidence/b42-s30-run-identity-2026-12-17.json). Review at 30/30 or the first earlier trigger.
+
+Next inspect Lotus variable49 at 796..831. Check attribute defaults separately from references to preceding parameters. No open blocker.

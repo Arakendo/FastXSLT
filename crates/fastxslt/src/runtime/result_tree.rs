@@ -435,7 +435,7 @@ fn materialize_computed_attribute_value(
                 )
             })?;
             let length = normalized_node_string_length(context.inputs, node, control)?;
-            retain_decimal_attribute(attribute, length, context.request_id, control)
+            retain_decimal_attribute(&attribute.name, length, context.request_id, control)
         }
         _ => materialize_attribute(
             &attribute.name,
@@ -545,7 +545,7 @@ fn materialize_source_node_variable_count(
                 format!("computed-attribute count requires a source-node variable: ${variable}"),
             )
         })?;
-    retain_decimal_attribute(attribute, nodes.len(), request_id, control)
+    retain_decimal_attribute(&attribute.name, nodes.len(), request_id, control)
 }
 
 fn materialize_number_attribute(
@@ -624,11 +624,11 @@ fn materialize_source_path_count(
     })?;
     let nodes = evaluate_location_path_union_controlled(source, node, alternatives, control)
         .map_err(|failure| control_failure(failure, request_id))?;
-    retain_decimal_attribute(attribute, nodes.len(), request_id, control)
+    retain_decimal_attribute(&attribute.name, nodes.len(), request_id, control)
 }
 
 fn retain_decimal_attribute(
-    attribute: &ComputedAttribute,
+    name: &ExpandedName,
     value: usize,
     request_id: &str,
     control: &mut InvocationControl,
@@ -638,7 +638,7 @@ fn retain_decimal_attribute(
         .charge(WorkDomain::ResultTextByte, digits)
         .map_err(|failure| control_failure(failure, request_id))?;
     Ok(ResultAttribute {
-        name: attribute.name.clone(),
+        name: name.clone(),
         value: value.to_string(),
     })
 }
@@ -653,6 +653,17 @@ fn materialize_attribute(
     charge_result_node(control, context.request_id)?;
     // Charge the retained copy here. The value helper also evaluates PI targets.
     let retained = match value {
+        LiteralAttributeValue::ContextPosition => {
+            return retain_decimal_attribute(
+                name,
+                context.focus_position,
+                context.request_id,
+                control,
+            );
+        }
+        LiteralAttributeValue::ContextSize => {
+            return retain_decimal_attribute(name, context.focus_size, context.request_id, control);
+        }
         LiteralAttributeValue::Text(text) => Some(text.as_str()),
         LiteralAttributeValue::ContextStringValue => context.context_value,
         _ => None,

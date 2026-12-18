@@ -384,3 +384,51 @@ fn computed_scalar_attribute_charges_result_text_before_retention() {
         assert_eq!(exact.consumed(WorkDomain::ResultTextByte), expected.len());
     }
 }
+
+#[test]
+fn retained_focus_attributes_charge_all_decimal_digits() {
+    let source = Document::from_parsed(
+        parse_document(
+            "urn:focus",
+            b"<r><a/><a/><a/><a/><a/><a/><a/><a/><a/><a/></r>",
+            XML_LIMITS,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for body in [
+        r#"<v i="{position()}" n="{last()}"/>"#,
+        r#"<v><xsl:attribute name="i"><xsl:value-of select="position()"/></xsl:attribute><xsl:attribute name="n"><xsl:value-of select="last()"/></xsl:attribute></v>"#,
+    ] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><xsl:for-each select="r/a">{body}</xsl:for-each></xsl:template></xsl:stylesheet>"#
+        );
+        let style = Document::from_parsed(
+            parse_document("urn:style", sheet.as_bytes(), XML_LIMITS).unwrap(),
+        )
+        .unwrap();
+        let program =
+            crate::compile::golden_stylesheet_experiment::compile_stylesheet(&style).unwrap();
+        let run = |control: &mut InvocationControl| {
+            execute_compiled_stylesheet_controlled_for_test(&program, &source, "digits", control)
+        };
+        let mut measure = InvocationControl::unbounded();
+        let actual = run(&mut measure).unwrap();
+        assert!(actual.ends_with(r#"<v i="10" n="10"></v>"#), "{actual}");
+        let domain = WorkDomain::ResultTextByte;
+        assert_eq!(measure.consumed(domain), 31, "{body}");
+        let mut short = WorkLimits::unbounded();
+        short.result_text_bytes = 30;
+        let mut denied = InvocationControl::new(CancellationToken::new(), short);
+        assert!(run(&mut denied).unwrap_err().contains("FXCT0002"));
+        assert_eq!(denied.consumed(domain), 29);
+        let mut cancelled = InvocationControl::unbounded().cancelling_on_charge(domain, 19);
+        assert!(run(&mut cancelled).unwrap_err().contains("FXCT0001"));
+        short.result_text_bytes = 31;
+        assert_eq!(
+            run(&mut InvocationControl::new(CancellationToken::new(), short)).unwrap(),
+            actual
+        );
+    }
+}

@@ -239,7 +239,9 @@ fn named_integer_defaults_keep_predicate_type_and_call_scope() {
     for (version, attributes) in [
         ("2.0", r#"name="pick""#),
         ("1.0", r#"name="pick" match="other""#),
-        ("1.0", r#"match="other""#),
+        // Plain match-only integer defaults now have positive predicate
+        // coverage in template_focus. Wildcard matches remain outside it.
+        ("1.0", r#"match="*""#),
     ] {
         let variant = format!(
             r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">

@@ -1006,3 +1006,41 @@ fn selected_b27_decimal_integer_wildcard_addition() {
         }
     }
 }
+
+#[test]
+fn compact_context_addition_converts_element_string_values_as_xpath10_numbers() {
+    let program = selected_child_program("1.0", ".+6").unwrap();
+    for (xml, expected) in [
+        ("<r>1<b>1</b></r>", "17"),
+        ("<r> &#x9;-2.5&#xA; </r>", "3.5"),
+        ("<r>+2</r>", "NaN"),
+        ("<r>bad</r>", "NaN"),
+        ("<r/>", "NaN"),
+    ] {
+        let input = super::super::source_numbers::input(xml);
+        measured_controls(
+            &program,
+            &input,
+            expected,
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XPathOperation,
+                WorkDomain::XdmStringValueNode,
+                WorkDomain::ResultTextByte,
+            ],
+        );
+    }
+    for expression in [".+1.5", ".+1+2", ".+1000000000000000"] {
+        assert_eq!(
+            selected_child_program("1.0", expression)
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{expression}"
+        );
+    }
+    assert_eq!(
+        selected_child_program("2.0", ".+6").unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+}

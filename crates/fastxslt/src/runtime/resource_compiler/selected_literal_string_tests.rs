@@ -591,6 +591,61 @@ fn selected_b12_concat_literals() {
 }
 
 #[test]
+fn long_literal_concat_bounds_syntax_and_utf8_payload_independently() {
+    let payload = "雪,".repeat(1024);
+    let literals = vec!["'雪,'"; 1024].join(",");
+    let expression = format!("concat({literals})");
+    let padding = " ".repeat(8192 - expression.len());
+    let exact = format!("concat({padding}{literals})");
+    assert_eq!(exact.len(), 8192);
+    let compiled = program("1.0", &exact).unwrap();
+    for bytes in [4095, 4096] {
+        let mut limits = WorkLimits::unbounded();
+        limits.result_text_bytes = bytes;
+        let result = execute(
+            &compiled,
+            &source(),
+            "bounded",
+            &mut InvocationControl::new(CancellationToken::new(), limits),
+        );
+        if bytes == 4096 {
+            assert_eq!(result.unwrap(), payload);
+        } else {
+            assert!(result.unwrap_err().contains("FXCT0002"));
+        }
+    }
+    let mut cancelled =
+        InvocationControl::unbounded().cancelling_on_charge(WorkDomain::ResultTextByte, 0);
+    assert!(
+        execute(&compiled, &source(), "cancel", &mut cancelled)
+            .unwrap_err()
+            .contains("FXCT0001")
+    );
+    assert_eq!(
+        execute(
+            &compiled,
+            &source(),
+            "reuse",
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap(),
+        payload
+    );
+    excluded(&[
+        &format!("concat( {padding}{literals})"),
+        &format!("concat({literals},'x')"),
+        &format!("concat({literals},.)"),
+        &format!("concat({literals},concat('',''))"),
+    ]);
+    for version in ["2.0", "3.0"] {
+        assert_eq!(
+            program(version, &exact).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
 fn selected_b12_string_length_literal() {
     values(&[
         ("string-length('This is a test')", "14"),

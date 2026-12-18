@@ -1320,3 +1320,54 @@ fn selected_descendant_positions_count_each_parents_named_children() {
         assert!(selected(&[(PRINCIPAL, &other)]).is_err(), "{pattern}");
     }
 }
+
+#[test]
+fn relative_descendant_wildcard_allows_zero_or_many_intervening_elements() {
+    let source = input(
+        "<doc xmlns:p='urn:p'><r>text<!--skip--><?pi ok?><p:a/><b><c><d/></c></b></r><p:r><other/></p:r></doc>",
+    );
+    let xml = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:apply-templates select="//node()"/></xsl:template>
+        <xsl:template match="r//*"><xsl:value-of select="local-name()"/>;</xsl:template>
+        <xsl:template match="node()">-</xsl:template>
+    </xsl:stylesheet>"#;
+    controls(&compiler_program(xml, false), &source, "-----a;b;c;d;--");
+}
+
+#[test]
+fn named_modes_separate_rooted_and_relative_wildcard_patterns() {
+    let source = input("<r><r><x/></r><y/></r>");
+    let relative = r#"<xsl:template match="r//*" mode="d">R</xsl:template>"#;
+    let rooted = r#"<xsl:template match="/r//*" mode="d">D</xsl:template>"#;
+    let style = format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:apply-templates select="//*" mode="d"/>|<xsl:apply-templates select="//*" mode="c"/></xsl:template>
+        {relative}{rooted}
+        <xsl:template match="r/*" mode="c">R</xsl:template>
+        <xsl:template match="/r/*" mode="c">C</xsl:template>
+        <xsl:template match="*" mode="c">F</xsl:template>
+        <xsl:template match="*" mode="d">F</xsl:template>
+    </xsl:stylesheet>"#
+    );
+    let reversed = style.replace(
+        &format!("{relative}{rooted}"),
+        &format!("{rooted}{relative}"),
+    );
+    for (xml, expected) in [(&style, "FDDD|FCRC"), (&reversed, "FRRR|FCRC")] {
+        controls(&compiler_program(xml, false), &source, expected);
+        controls(&selected(&[(PRINCIPAL, xml)]).unwrap(), &source, expected);
+    }
+    for rule in [
+        r#"match="r//*""#,
+        r#"match="r//*" mode="d" priority="1""#,
+        r#"match="r//*|y" mode="d""#,
+    ] {
+        let rejected = style.replace(r#"match="r//*" mode="d""#, rule);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

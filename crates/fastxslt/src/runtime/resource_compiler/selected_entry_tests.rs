@@ -46,6 +46,14 @@ fn selected_at(
     modules: &[(&str, &str)],
     identity: &str,
 ) -> Result<StylesheetProgram, ExecutionFailure> {
+    selected_controlled(modules, identity, &mut InvocationControl::unbounded())
+}
+
+fn selected_controlled(
+    modules: &[(&str, &str)],
+    identity: &str,
+    control: &mut InvocationControl,
+) -> Result<StylesheetProgram, ExecutionFailure> {
     let mut builder = ResourceSetBuilder::new(ResourceLimits::new(8, 32768, 65536));
     for (identity, xml) in modules {
         builder.admit(*identity, xml.as_bytes().to_vec()).unwrap();
@@ -58,7 +66,7 @@ fn selected_at(
         &mut resolver,
         identity,
         StylesheetCompileLimits::new(5, 8, 32768, 8, super::super::XML_LIMITS),
-        &mut InvocationControl::unbounded(),
+        control,
     )
 }
 

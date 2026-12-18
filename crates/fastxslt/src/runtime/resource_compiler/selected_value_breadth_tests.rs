@@ -7,6 +7,8 @@ mod literal_strings;
 
 #[path = "selected_value_breadth_tests/node_set_comparison_tests.rs"]
 mod node_set_comparisons;
+#[path = "selected_value_breadth_tests/template_focus_tests.rs"]
+mod template_focus;
 
 #[path = "selected_value_breadth_tests/context_string_tests.rs"]
 mod context_strings;

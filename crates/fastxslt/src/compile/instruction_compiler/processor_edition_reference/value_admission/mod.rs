@@ -166,6 +166,30 @@ pub(super) fn literal_wrapped_variable(expression: &str) -> Option<&str> {
     is_ascii_ncname(name).then_some(name)
 }
 
+/// Allow extra syntax space for long lists of small literals. No dynamic
+/// operands or larger folded payloads enter through this admission path.
+pub(super) fn long_literal_concat(expression: &str) -> bool {
+    use crate::xpath::static_string_experiment::{quoted_literal, split_arguments};
+    if !(4097..=8192).contains(&expression.len()) {
+        return false;
+    }
+    let Some(arguments) = expression
+        .trim()
+        .strip_prefix("concat(")
+        .and_then(|body| body.strip_suffix(')'))
+        .and_then(|body| split_arguments(body, 4096))
+    else {
+        return false;
+    };
+    arguments.len() >= 2
+        && arguments
+            .iter()
+            .try_fold(4096usize, |remaining, argument| {
+                remaining.checked_sub(quoted_literal(argument)?.len())
+            })
+            .is_some()
+}
+
 pub(super) fn concatenation(expression: &str) -> bool {
     root_filtered_concat(expression)
         || quoted_arguments(expression, "concat", 2, 4096).is_some()

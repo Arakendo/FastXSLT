@@ -1260,52 +1260,8 @@ fn match_path_pattern(
     if path.is_plain_relative_child_path() {
         return matches_plain_relative_child_path(source, node, path, request_id, control);
     }
-    let descendant_pair = match path.steps.as_slice() {
-        [
-            PathStep::ChildNamed(ancestor),
-            PathStep::DescendantNamed(candidate),
-        ]
-        | [
-            PathStep::ChildNamed(ancestor),
-            PathStep::DescendantOrSelfAnyNode,
-            PathStep::ChildNamed(candidate),
-        ] => Some((ancestor, candidate)),
-        _ => None,
-    };
-    if let Some((ancestor, candidate)) = descendant_pair {
-        if source.kind(node) != NodeKind::Element
-            || source
-                .name(node)
-                .is_none_or(|name| name.namespace.is_some() || name.local != *candidate)
-        {
-            return Ok(false);
-        }
-        let mut current = source.parent(node);
-        while let Some(parent) = current {
-            control
-                .charge(WorkDomain::XPathNodeVisit, 1)
-                .map_err(|failure| control_failure(failure, request_id))?;
-            if source.kind(parent) == NodeKind::Element
-                && source
-                    .name(parent)
-                    .is_some_and(|name| name.namespace.is_none() && name.local == *ancestor)
-            {
-                if path.has_no_predicates() {
-                    return Ok(true);
-                }
-                // The ancestor name alone cannot prove a filtered match.
-                // Evaluate from its parent so the first child step selects it.
-                if let Some(context) = source.parent(parent)
-                    && evaluate_location_path_controlled(source, context, path, control)
-                        .map_err(|failure| control_failure(failure, request_id))?
-                        .contains(&node)
-                {
-                    return Ok(true);
-                }
-            }
-            current = source.parent(parent);
-        }
-        return Ok(false);
+    if let Some(matches) = match_descendant_pair(source, node, path, request_id, control)? {
+        return Ok(matches);
     }
     if path.is_unfiltered_relative_path()
         && let Some(matches) =
@@ -1332,6 +1288,58 @@ fn match_path_pattern(
     evaluate_location_path_controlled(source, context, path, control)
         .map(|selected| selected.contains(&node))
         .map_err(|failure| control_failure(failure, request_id))
+}
+
+fn match_descendant_pair(
+    source: &Document,
+    node: NodeId,
+    path: &crate::xpath::path_experiment::LocationPath,
+    request_id: &str,
+    control: &mut InvocationControl,
+) -> Result<Option<bool>, ExecutionFailure> {
+    use PathStep::{ChildNamed as Child, DescendantOrSelfAnyNode as Gap};
+    // A descendant gap can span zero or more intermediate elements.
+    // The wildcard admits elements in any namespace.
+    let (ancestor, candidate) = match path.steps.as_slice() {
+        [Child(a), PathStep::DescendantNamed(b)] | [Child(a), Gap, Child(b)] => (a, Some(b)),
+        [Child(a), Gap, PathStep::ChildAnyElement] if path.has_no_predicates() => (a, None),
+        _ => return Ok(None),
+    };
+    if source.kind(node) != NodeKind::Element
+        || candidate.is_some_and(|candidate| {
+            source
+                .name(node)
+                .is_none_or(|name| name.namespace.is_some() || name.local != *candidate)
+        })
+    {
+        return Ok(Some(false));
+    }
+    let mut current = source.parent(node);
+    while let Some(parent) = current {
+        control
+            .charge(WorkDomain::XPathNodeVisit, 1)
+            .map_err(|failure| control_failure(failure, request_id))?;
+        if source.kind(parent) == NodeKind::Element
+            && source
+                .name(parent)
+                .is_some_and(|name| name.namespace.is_none() && name.local == *ancestor)
+        {
+            if path.has_no_predicates() {
+                return Ok(Some(true));
+            }
+            // The ancestor name alone cannot prove a filtered match.
+            // Evaluate from its parent so the first child step selects it.
+            if let Some(context) = source.parent(parent)
+                && evaluate_location_path_controlled(source, context, path, control)
+                    .map_err(|failure| control_failure(failure, request_id))?
+                    .contains(&node)
+            {
+                return Ok(Some(true));
+            }
+        }
+        current = source.parent(parent);
+    }
+    Ok(Some(false))
 }
 
 // A descendant separator admits zero or more intervening elements. Walk

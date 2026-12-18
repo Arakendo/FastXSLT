@@ -429,3 +429,586 @@ fn local_named_child_keeps_direct_unqualified_siblings_in_order() {
         );
     }
 }
+
+#[test]
+fn local_literal_addition_uses_the_shared_numeric_binding() {
+    let input = source_numbers::input("<doc/>");
+    let reads = r#"<xsl:value-of select="$x"/>|<xsl:value-of select="$x=34"/>"#;
+    for (expression, expected) in [
+        ("10+7", "17|false"),
+        ("017+17", "34|true"),
+        ("999999999999999+999999999999999", "1999999999999998|false"),
+    ] {
+        let xml = local_comparison_sheet(expression, reads);
+        for program in [
+            compiler_program(&xml, false),
+            selected(&[(PRINCIPAL, &xml)]).unwrap(),
+        ] {
+            source_arithmetic::measured_controls(
+                &program,
+                &input,
+                expected,
+                &[
+                    WorkDomain::XsltInstruction,
+                    WorkDomain::ResultNode,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+    }
+    for expression in [
+        "1+0",
+        "-1+2",
+        "1 + 2",
+        "1.5+2",
+        "1+2+3",
+        "a+2",
+        "1000000000000000+1",
+    ] {
+        let xml = local_comparison_sheet(expression, reads);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{expression}"
+        );
+    }
+    let forward = local_comparison_sheet("10+7", reads).replace("1.0", "2.0");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &forward)]).unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn copying_a_local_sum_requires_the_proven_lexical_slot() {
+    let input = source_numbers::input("<doc><a>other</a></doc>");
+    let copy = r#"<xsl:copy-of select="$x"/>"#;
+    let sheet = local_comparison_sheet(
+        "10+7",
+        &format!(r#"<xsl:variable name="y" select="a"/>{copy}|{copy}"#),
+    );
+    for program in [
+        compiler_program(&sheet, false),
+        selected(&[(PRINCIPAL, &sheet)]).unwrap(),
+    ] {
+        source_arithmetic::measured_controls(
+            &program,
+            &input,
+            "17|17",
+            &[
+                WorkDomain::XPathOperation,
+                WorkDomain::ResultNode,
+                WorkDomain::ResultTextByte,
+            ],
+        );
+    }
+    for rejected in [
+        sheet.replace("$x", "$y"),
+        sheet.replace("$x", "$missing"),
+        sheet.replace("10+7", "'17'"),
+        sheet.replace("10+7", "17"),
+        sheet.replace(r#"select="10+7"/>"#, ">tree</xsl:variable>"),
+        sheet.replace(
+            "<xsl:template ",
+            r#"<xsl:variable name="x" select="'global'"/><xsl:template "#,
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn empty_local_binding_has_string_value_and_copies_no_text() {
+    let input = source_numbers::input("<doc/>");
+    let sheet = local_comparison_sheet(
+        "unused",
+        r#"[<xsl:value-of select="$x"/>|<xsl:copy-of select="$x"/>]"#,
+    )
+    .replace(r#" select="unused""#, "");
+    for compiled in [
+        compiler_program(&sheet, false),
+        selected(&[(PRINCIPAL, &sheet)]).unwrap(),
+    ] {
+        source_arithmetic::measured_controls(
+            &compiled,
+            &input,
+            "[|]",
+            &[
+                WorkDomain::XsltInstruction,
+                WorkDomain::XPathOperation,
+                WorkDomain::ResultTextByte,
+            ],
+        );
+    }
+    let declaration = r#"<xsl:variable name="x"/>"#;
+    let duplicate = sheet.replace(declaration, &declaration.repeat(2));
+    let error = selected(&[(PRINCIPAL, &duplicate)]).unwrap_err();
+    assert_eq!(error.category, FailureCategory::Invalid);
+    assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    for rejected in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace(declaration, r#"<xsl:variable name="x" select="''"/>"#),
+        sheet.replace(
+            declaration,
+            r#"<xsl:variable name="x"><xsl:text> </xsl:text></xsl:variable>"#,
+        ),
+        sheet.replace(declaration, r#"<xsl:variable name="x">text</xsl:variable>"#),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn empty_string_when_tests_compare_each_node_independently() {
+    let input = source_numbers::input("<doc><mixed/><mixed>v</mixed><empty/><full>v</full></doc>");
+    let reads = r#"<xsl:choose><xsl:when test="$x = ''">E</xsl:when><xsl:otherwise>-</xsl:otherwise></xsl:choose><xsl:choose><xsl:when test="$x!=&quot;&quot;">N</xsl:when><xsl:otherwise>-</xsl:otherwise></xsl:choose>"#;
+    for (select, expected) in [
+        ("mixed", "EN"),
+        ("empty", "E-"),
+        ("full", "-N"),
+        ("missing", "--"),
+        ("''", "E-"),
+        ("'a'", "-N"),
+        ("1", "-N"),
+        ("contains('a','b')", "E-"),
+    ] {
+        let xml = local_comparison_sheet(select, reads);
+        for program in [
+            compiler_program(&xml, false),
+            selected(&[(PRINCIPAL, &xml)]).unwrap(),
+        ] {
+            source_arithmetic::measured_controls(
+                &program,
+                &input,
+                expected,
+                &[
+                    WorkDomain::XsltInstruction,
+                    WorkDomain::ResultNode,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+    }
+    for other in ["$x = 'a'", "'' = $x", "$unknown = ''"] {
+        let rejected = local_comparison_sheet("mixed", &reads.replace("$x = ''", other));
+        assert_eq!(
+            selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn local_wildcard_parent_selects_only_direct_unqualified_children() {
+    let input = source_numbers::input(
+        "<doc xmlns:p='urn:p'><item>3</item><p:g><p:item>3</p:item><item>1</item></p:g><g><item>2</item><g><item>3</item></g></g></doc>",
+    );
+    let reads = r#"<xsl:value-of select="$x"/>|<xsl:value-of select="$x=2"/>|<xsl:value-of select="$x=3"/>"#;
+    for (path, expected) in [("*/item", "1|true|false"), ("*/missing", "|false|false")] {
+        let sheet = local_comparison_sheet(path, reads);
+        for profile in [false, true] {
+            source_arithmetic::measured_controls(
+                &compiler_program(&sheet, profile),
+                &input,
+                expected,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::ResultNode,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+    }
+    for path in ["*/p:item", "*/item[1]", "*/item/*", "*/*", "*//item"] {
+        let xml = local_comparison_sheet(path, reads);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn descendant_text_iteration_keeps_the_proven_local_source_order() {
+    let sheet = local_comparison_sheet(
+        "*/p",
+        r#"|<xsl:for-each select="$x//text()"><xsl:value-of select="."/>;</xsl:for-each>|"#,
+    );
+    for profile in [false, true] {
+        let program = compiler_program(&sheet, profile);
+        source_arithmetic::measured_controls(
+            &program,
+            &source_numbers::input(
+                "<doc xmlns:n='urn:n'><n:g><p>A<b>B</b>C<!--skip-->D</p><n:p>skip</n:p></n:g><g><p>雪</p></g></doc>",
+            ),
+            "|A;B;C;D;雪;|",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::ResultNode,
+                WorkDomain::ResultTextByte,
+            ],
+        );
+        source_arithmetic::measured_controls(
+            &program,
+            &source_numbers::input("<doc><g><p/></g></doc>"),
+            "||",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+    }
+    for xml in [
+        sheet.replace("*/p", "g/p"),
+        sheet.replace("*/p", "'string'"),
+        sheet.replace("$x//text()", "$x//node()"),
+        sheet.replace("$x//text()", "$x//text()[1]"),
+        sheet.replace("$x//text()", "$y//text()"),
+        sheet.replace("<xsl:value-of", "<xsl:sort/><xsl:value-of"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+fn child_node_argument_sheet(path: &str, read: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="doc"><xsl:apply-templates select="a">
+        <xsl:with-param name="nodes" select="{path}"/>
+    </xsl:apply-templates></xsl:template>
+    <xsl:template match="a"><xsl:param name="nodes">fallback</xsl:param>[{read}]</xsl:template>
+    </xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn child_node_arguments_use_caller_focus_and_override_defaults() {
+    let input = source_numbers::input(
+        "<doc xmlns:n='urn:n'><n:a>skip</n:a><a>A<b>B</b><!--C--></a><a>D</a></doc>",
+    );
+    let read = r#"<xsl:value-of select="$nodes"/>"#;
+    for (path, expected) in [
+        ("a/text()", "[A][A]"),
+        ("a/b/text()", "[B][B]"),
+        ("a/comment()", "[C][C]"),
+        ("a/b/comment()", "[][]"),
+    ] {
+        let xml = child_node_argument_sheet(path, read);
+        for profile in [false, true] {
+            source_arithmetic::measured_controls(
+                &compiler_program(&xml, profile),
+                &input,
+                expected,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XsltInstruction,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+    }
+    for path in [
+        "b/text()",
+        "a//text()",
+        "a/b/c/text()",
+        "a/text()[1]",
+        "a/node()",
+    ] {
+        let xml = child_node_argument_sheet(path, read);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{path}"
+        );
+    }
+    let forward = child_node_argument_sheet("a/text()", read).replace("1.0", "2.0");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &forward)]).unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn supplied_node_iteration_distinguishes_empty_selection_from_omission() {
+    let input = source_numbers::input("<doc><a>A<b>B</b>C<!--one--></a><a>D<!--two--></a></doc>");
+    let read = r#"<xsl:for-each select="$nodes"><xsl:value-of select="."/>;</xsl:for-each>"#;
+    for (path, expected) in [
+        ("a/text()", "[A;C;D;][A;C;D;]"),
+        ("a/b/text()", "[B;][B;]"),
+        ("a/comment()", "[one;two;][one;two;]"),
+        ("a/b/comment()", "[][]"),
+    ] {
+        let xml = child_node_argument_sheet(path, read);
+        for profile in [false, true] {
+            let program = compiler_program(&xml, profile);
+            let error = execute(
+                &program,
+                &source_numbers::input("<a/>"),
+                "omitted",
+                &mut InvocationControl::unbounded(),
+            )
+            .unwrap_err();
+            assert!(error.contains("FXRT0002"), "{error}");
+            source_arithmetic::measured_controls(
+                &program,
+                &input,
+                expected,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::XsltInstruction,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+    }
+    let xml = child_node_argument_sheet("a/text()", read);
+    for rejected in [
+        xml.replace("a/text()", "'other'"),
+        xml.replace("a/text()", "a"),
+        xml.replace(
+            "</xsl:apply-templates>",
+            r#"</xsl:apply-templates><xsl:apply-templates select="a"/>"#,
+        ),
+        xml.replace("<xsl:value-of", "<xsl:sort/><xsl:value-of"),
+        xml.replace("name=\"nodes\">fallback", "name=\"other\">fallback"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn source_parameter_check_observes_compilation_limits_and_cancel() {
+    let xml = child_node_argument_sheet(
+        "a/text()",
+        r#"<xsl:for-each select="$nodes"><xsl:value-of select="."/></xsl:for-each>"#,
+    );
+    let compile = |control: &mut InvocationControl| {
+        selected_controlled(&[(PRINCIPAL, &xml)], PRINCIPAL, control)
+    };
+    let mut measured = InvocationControl::unbounded();
+    compile(&mut measured).unwrap();
+    let used = measured.consumed(WorkDomain::XdmNode);
+    let mut limits = WorkLimits::unbounded();
+    limits.xdm_nodes = used - 1;
+    let limited = compile(&mut InvocationControl::new(
+        CancellationToken::new(),
+        limits,
+    ))
+    .unwrap_err();
+    assert_eq!(limited.code, "FXCT0002");
+    let cancelled = compile(
+        &mut InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XdmNode, used - 1),
+    )
+    .unwrap_err();
+    assert_eq!(cancelled.code, "FXCT0001");
+    let mut exact = WorkLimits::unbounded();
+    exact.xdm_nodes = used;
+    compile(&mut InvocationControl::new(CancellationToken::new(), exact)).unwrap();
+}
+
+#[test]
+fn source_argument_text_uses_each_nodes_numeric_context() {
+    let input = source_numbers::input("<doc><a>11<b/>-3<!--gap-->bad</a></doc>");
+    let xml = child_node_argument_sheet(
+        "a/text()",
+        r#"<xsl:for-each select="$nodes"><xsl:value-of select=".+6"/>;</xsl:for-each>"#,
+    );
+    for profile in [false, true] {
+        source_arithmetic::measured_controls(
+            &compiler_program(&xml, profile),
+            &input,
+            "[17;3;NaN;]",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XPathOperation,
+                WorkDomain::ResultTextByte,
+            ],
+        );
+    }
+}
+
+#[test]
+fn child_equality_arguments_pass_an_existential_boolean_from_caller_focus() {
+    let read = r#"<xsl:value-of select="$nodes"/>"#;
+    let sheet = child_node_argument_sheet("a=b", read);
+    for profile in [false, true] {
+        let program = compiler_program(&sheet, profile);
+        for (source, expected) in [
+            (
+                "<doc><a>X</a><a>Y</a><b>Z</b><b>Y</b></doc>",
+                "[true][true]",
+            ),
+            ("<doc><a>01</a><b>1</b></doc>", "[false]"),
+            ("<doc><a/></doc>", "[false]"),
+        ] {
+            let input = source_numbers::input(source);
+            let mut domains = vec![WorkDomain::XPathNodeVisit, WorkDomain::ResultTextByte];
+            if source.contains("<b>") {
+                domains.push(WorkDomain::XPathOperation);
+            }
+            source_arithmetic::measured_controls(&program, &input, expected, &domains);
+        }
+    }
+    for path in ["a!=b", "a=b/c", "a=b[1]", "a=p:b", "a=b=c"] {
+        let sheet = child_node_argument_sheet(path, read);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+pub(super) fn named_attribute_sheet(path: &str, read: &str) -> String {
+    format!(
+        r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+    <xsl:output method="text"/>
+    <xsl:template match="doc"><xsl:call-template name="show">
+        <xsl:with-param name="_values" select="{path}"/>
+    </xsl:call-template></xsl:template>
+    <xsl:template name="show"><xsl:param name="_values"/>[{read}]</xsl:template>
+    </xsl:stylesheet>"#
+    )
+}
+
+#[test]
+fn named_arguments_select_rooted_attributes_in_document_order() {
+    let read = r#"<xsl:value-of select="$_values"/>"#;
+    let xml = named_attribute_sheet("/doc/item/@val", read).replace(
+        r#"name="_values"/>"#,
+        r#"name="_values">default</xsl:param>"#,
+    );
+    for profile in [false, true] {
+        let program = compiler_program(&xml, profile);
+        for (src, want) in [
+            (
+                "<doc><item val='first'/><item val='second'/></doc>",
+                "[first]",
+            ),
+            ("<doc><item/></doc>", "[]"),
+        ] {
+            source_arithmetic::measured_controls(
+                &program,
+                &source_numbers::input(src),
+                want,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::ResultTextByte,
+                    WorkDomain::XsltInstruction,
+                ],
+            );
+        }
+    }
+    for path in [
+        "/doc/@val",
+        "/doc/item/@*",
+        "/doc/item/@p:v",
+        "/doc/item[1]/@val",
+        "/doc/item/@val/more",
+        "/doc/item/@é",
+    ] {
+        let xml = named_attribute_sheet(path, read);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn named_attribute_iteration_requires_consistent_source_arguments() {
+    let xml = named_attribute_sheet(
+        "/doc/item/@val",
+        r#"<xsl:for-each select="$_values"><xsl:value-of select="position()"/>:<xsl:value-of select="."/>;</xsl:for-each>"#,
+    );
+    for profile in [false, true] {
+        let program = compiler_program(&xml, profile);
+        for (src, want) in [
+            (
+                "<doc><item val='y'/><item/><item val='x'/></doc>",
+                "[1:y;2:x;]",
+            ),
+            ("<doc><item/></doc>", "[]"),
+        ] {
+            source_arithmetic::measured_controls(
+                &program,
+                &source_numbers::input(src),
+                want,
+                &[
+                    WorkDomain::XPathNodeVisit,
+                    WorkDomain::ResultTextByte,
+                    WorkDomain::XsltInstruction,
+                ],
+            );
+        }
+    }
+    for extra in [
+        r#"<xsl:call-template name="show"/>"#,
+        r#"<xsl:call-template name="show"><xsl:with-param name="_values" select="'scalar'"/></xsl:call-template>"#,
+        r#"<xsl:apply-templates select="item"/>"#,
+    ] {
+        let bad = xml.replace(
+            "</xsl:call-template>",
+            &format!("</xsl:call-template>{extra}"),
+        );
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+    for bad in [
+        xml.replace("<xsl:value-of select=\"position()\"/>", "<xsl:sort/>"),
+        xml.replace("with-param name=\"_values\"", "with-param name=\"_other\""),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn named_arguments_cross_one_wildcard_group_only() {
+    let read = r#"<xsl:for-each select="$_values"><xsl:value-of select="position()"/>:<xsl:value-of select="."/>;</xsl:for-each>"#;
+    let sheet = named_attribute_sheet("/doc/*/item/@val", read).replace("_values", "group.values");
+    let input = source_numbers::input(
+        r#"<doc xmlns:p="urn:p"><item val="shallow"/>text<!--gap--><p:group><item val="first"/><p:item val="wrong"/><item p:val="wrong"/></p:group><g><deep><item val="deep"/></deep><item val="last"/></g></doc>"#,
+    );
+    for profile in [false, true] {
+        source_arithmetic::measured_controls(
+            &compiler_program(&sheet, profile),
+            &input,
+            "[1:first;2:last;]",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::ResultTextByte,
+                WorkDomain::XsltInstruction,
+            ],
+        );
+    }
+    for path in [
+        "/*/group/item/@val",
+        "/doc/group/*/@val",
+        "/doc/*/*/item/@val",
+        "/doc//item/@val",
+        "/doc/*/item/@*",
+        "/doc/*[1]/item/@val",
+    ] {
+        let bad = named_attribute_sheet(path, read);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

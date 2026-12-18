@@ -285,6 +285,11 @@ fn compile_selected_argument_value(
     element: NodeId,
     select: &str,
 ) -> Result<TemplateArgumentValue, CompileFailure> {
+    // A complete string literal retains its XPath type even when its contents
+    // could be folded as a number inside an arithmetic expression.
+    if let Some(value) = xpath_string_literal(select.trim_matches([' ', '\t', '\r', '\n'])) {
+        return Ok(TemplateArgumentValue::Text(value.to_owned()));
+    }
     if let Some(value) = compile_xslt10_concat_argument(document, element, select)? {
         return Ok(value);
     }
@@ -385,9 +390,6 @@ fn compile_immediate_argument_value(
 ) -> Option<TemplateArgumentValue> {
     if let Ok(value) = select.parse::<i64>() {
         return Some(TemplateArgumentValue::Integer(value));
-    }
-    if let Some(value) = xpath_string_literal(select) {
-        return Some(TemplateArgumentValue::Text(value.to_owned()));
     }
     match select.trim() {
         "true()" => Some(TemplateArgumentValue::Boolean(true)),

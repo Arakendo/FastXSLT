@@ -224,3 +224,92 @@ fn number_value_admitted(
                 && super::super::super::uses_xslt10_compatibility(document, element)
                 && compiler::effective_xpath_default_namespace(document, element).is_none()))
 }
+
+/// Only a direct, unnamed element rule proves source focus for this constructor.
+/// The shared computed attribute compiler owns number pattern lowering.
+pub(super) fn numbered_attribute(document: &Document, parent: NodeId, attribute: NodeId) -> bool {
+    let Some(template) = document.parent(parent) else {
+        return false;
+    };
+    let Some((_, number)) = attribute_instruction(document, attribute) else {
+        return false;
+    };
+    super::is_xslt_element(document, template, "template")
+        && document.attributes(template).len() == 1
+        && optional_attribute(document, template, None, "match").is_some_and(|name| {
+            plain_name(name) || super::bound_prefixed_qname(document, template, name)
+        })
+        && super::is_xslt_element(document, number, "number")
+        && document.attributes(number).len() == 2
+        && matches!(
+            optional_attribute(document, number, None, "level"),
+            Some("single" | "any")
+        )
+        && optional_attribute(document, number, None, "from")
+            .is_some_and(|name| super::bound_prefixed_qname(document, number, name))
+}
+
+fn plain_name(name: &str) -> bool {
+    name.len() <= 4096 && name.is_ascii() && is_ascii_ncname(name)
+}
+
+fn attribute_instruction(document: &Document, attribute: NodeId) -> Option<(&str, NodeId)> {
+    let name = optional_attribute(document, attribute, None, "name")?;
+    if !super::is_xslt_element(document, attribute, "attribute")
+        || document.attributes(attribute).len() != 1
+        || !plain_name(name)
+        || name == "xmlns"
+    {
+        return None;
+    }
+    match super::meaningful_children(document, attribute).as_slice() {
+        [child] if document.children(*child).is_empty() => Some((name, *child)),
+        _ => None,
+    }
+}
+
+/// The attributes use the same focus but only position depends on dispatch.
+/// The normal sequence compiler still checks and lowers both tail instructions.
+pub(super) fn number_position_pair(
+    document: &Document,
+    parent: NodeId,
+    children: &[NodeId],
+) -> bool {
+    let [first, second, tail @ ..] = children else {
+        return false;
+    };
+    let Some((a, number)) = attribute_instruction(document, *first) else {
+        return false;
+    };
+    let Some((b, position)) = attribute_instruction(document, *second) else {
+        return false;
+    };
+    let Some(template) = document.parent(parent) else {
+        return false;
+    };
+    let mode = optional_attribute(document, template, None, "mode");
+    let pattern = optional_attribute(document, template, None, "match");
+    let mode_text = pattern == Some("text()") && mode.is_some() && tail.is_empty();
+    if a == b
+        || !super::is_xslt_element(document, template, "template")
+        || !(pattern.is_some_and(plain_name) || mode_text)
+        || document.attributes(template).len() != 1 + usize::from(mode.is_some())
+        || !mode.is_none_or(plain_name)
+        || !super::is_xslt_element(document, number, "number")
+        || !document.attributes(number).is_empty()
+        || !super::is_xslt_element(document, position, "value-of")
+        || document.attributes(position).len() != 1
+        || optional_attribute(document, position, None, "select") != Some("position()")
+    {
+        return false;
+    }
+    tail.is_empty()
+        || matches!(tail, [value, dispatch]
+        if super::is_xslt_element(document,*value,"value-of")
+        && document.attributes(*value).len()==1 && document.children(*value).is_empty()
+        && optional_attribute(document,*value,None,"select").and_then(|s|s.strip_suffix("[1]")).is_some_and(plain_name)
+        && super::is_xslt_element(document,*dispatch,"apply-templates")
+        && document.attributes(*dispatch).len()==2 && document.children(*dispatch).is_empty()
+        && matches!(optional_attribute(document,*dispatch,None,"select"),Some("." | "../node()"))
+        && optional_attribute(document,*dispatch,None,"mode").is_some_and(plain_name))
+}

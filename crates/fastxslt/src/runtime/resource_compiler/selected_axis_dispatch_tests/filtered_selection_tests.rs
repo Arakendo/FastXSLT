@@ -839,12 +839,45 @@ fn selected_b39_named_child_descendant_dispatch() {
         "1/3:one;2/3:two;3/3:雪;|r",
     );
     controls(&program, &input("<r><a/><c><a><b/></a></c></r>"), "|r");
-    for excluded in ["a//b[1]", "a//b//c", "a//b/@k", "a//b\" mode=\"m"] {
+    // B42 S8 admits plain modes. The built-in mode rule reads the text only.
+    let in_mode = xml.replace("a//b", "a//b\" mode=\"m");
+    controls(
+        &selected(&[(PRINCIPAL, &in_mode)]).unwrap(),
+        &input("<r><a><b>one</b></a></r>"),
+        "one|r",
+    );
+    for excluded in [
+        "a//b[1]",
+        "a//b//c",
+        "a//b/@k",
+        "a//b\" mode=\"p:m\" xmlns:p=\"urn:m",
+    ] {
         let error = selected(&[(PRINCIPAL, &xml.replace("a//b", excluded))]).unwrap_err();
         assert_eq!(error.category, FailureCategory::Unsupported);
         assert_eq!(error.location.unwrap().resource, PRINCIPAL);
     }
     assert!(selected(&[(PRINCIPAL, &xml.replace("1.0", "2.0"))]).is_err());
+}
+
+#[test]
+fn named_mode_dispatch_visits_named_descendants_in_document_order() {
+    let source = input("<r xmlns:p='urn:p'><i>A</i><p:i>skip</p:i><g><i>B</i></g><i>C</i></r>");
+    let xml = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:apply-templates select="r//i" mode="d"/></xsl:template>
+        <xsl:template match="i" mode="d"><xsl:value-of select="."/></xsl:template>
+        <xsl:template match="i">wrong mode</xsl:template>
+    </xsl:stylesheet>"#;
+    controls(&compiler_program(xml, false), &source, "ABC");
+    controls(&selected(&[(PRINCIPAL, xml)]).unwrap(), &source, "ABC");
+    for path in ["r//i[1]", "r//g/i", "r//i|r//j"] {
+        let rejected = xml.replace("r//i", path);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{path}"
+        );
+    }
 }
 
 #[test]

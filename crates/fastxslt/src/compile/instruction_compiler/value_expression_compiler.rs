@@ -2213,7 +2213,7 @@ fn parse_boolean_comparison_variable(candidate: &str) -> Option<&str> {
         .filter(|variable| is_ascii_ncname(variable))
 }
 
-fn parse_xslt10_variable_string_variables_comparison(
+pub(super) fn parse_xslt10_variable_string_variables_comparison(
     expression: &str,
 ) -> Option<(&str, &str, bool)> {
     let (left, right, equal) = if let Some((left, right)) = expression.split_once("!=") {
