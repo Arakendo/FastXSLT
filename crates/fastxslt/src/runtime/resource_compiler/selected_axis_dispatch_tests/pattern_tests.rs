@@ -1532,3 +1532,235 @@ fn qualified_document_child_matches_expanded_name_at_root_only() {
         );
     }
 }
+
+#[test]
+fn qualified_element_unions_use_each_arms_priority() {
+    let source = input(
+        "<r xmlns:q='urn:p' xmlns:z='urn:z'><n>A</n><q:n>B</q:n><q:m>C</q:m><z:n>D</z:n></r>",
+    );
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="1.0">
+<xsl:output method="text"/>
+<xsl:template match="/"><xsl:apply-templates select="r/*" mode="v"/></xsl:template>
+<xsl:template match="n | p:n | * | p:*" mode="v">N<xsl:value-of select="."/></xsl:template>
+<xsl:template match="n | p:n | * | p:*" mode="v" priority="-.1">W<xsl:value-of select="."/></xsl:template>
+<xsl:template match="n | p:n">wrong</xsl:template>
+</xsl:stylesheet>"#;
+    for (priority, expected) in [("-.1", "NANBWCWD"), ("-.4", "NANBNCWD"), ("1", "WAWBWCWD")] {
+        controls(
+            &selected(&[(PRINCIPAL, &sheet.replace("-.1", priority))]).unwrap(),
+            &source,
+            expected,
+        );
+    }
+    assert_eq!(
+        selected(&[(PRINCIPAL, &sheet.replace("p:n", "absent:n"))])
+            .unwrap_err()
+            .category,
+        FailureCategory::Invalid
+    );
+    for bad in [
+        "p:n|@p:*",
+        "p:*|text()",
+        "p:n|a/b",
+        "p:n|n[1]",
+        "p:n|a|b|c|d",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet.replace("n | p:n | * | p:*", bad))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        selected(&[(PRINCIPAL, &sheet.replace("1.0", "2.0").replace("-.1", "1"))])
+            .unwrap_err()
+            .category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn indexed_middle_child_and_final_last_keep_separate_focus() {
+    let source =
+        input("<r><g><i>A</i></g><other/><g><i>B</i><i>C</i><other/></g><g><i>D</i></g></r>");
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+<xsl:output method="text"/>
+<xsl:template match="/"><xsl:apply-templates select="r/g[2]/i[last()]"/></xsl:template>
+<xsl:template match="r/g[((2*4) div 4)]/i[last()]">hit:<xsl:value-of select="."/></xsl:template>
+<xsl:template match="i">miss</xsl:template>
+</xsl:stylesheet>"#;
+    for (index, expected) in [("2", "hit:C"), ("1", "miss"), ("4", "")] {
+        let style = sheet.replace("g[2]", &format!("g[{index}]"));
+        for profile in [false, true] {
+            controls(&compiler_program(&style, profile), &source, expected);
+        }
+    }
+    for path in [
+        "r/g[2]/i[1]",
+        "r/g[2]/i[last()]|i",
+        "r/*[2]/i[last()]",
+        "r/g[2][1]/i[last()]",
+    ] {
+        let style = sheet.replace("r/g[((2*4) div 4)]/i[last()]", path);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{path}"
+        );
+    }
+    for style in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("g[2]", "g[1+1]"),
+        sheet.replace("g[2]", "g[0]"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn wildcard_presence_uses_attribute_namespace_independently_of_element() {
+    let source = input(
+        r#"<r xmlns:q="urn:p" xmlns:z="urn:z"><n xmlns="urn:p" up="1">A</n><n xmlns="urn:p" q:up="">B</n><n z:up="1">C</n><n q:up="1">D</n></r>"#,
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p">
+<xsl:output method="text"/><xsl:template match="/"><xsl:apply-templates select="r/*"/></xsl:template>
+<xsl:template match="*[@up]">plain:<xsl:value-of select="."/>;</xsl:template>
+<xsl:template match="*[@p:up]">bound:<xsl:value-of select="."/>;</xsl:template>
+<xsl:template match="*">other:<xsl:value-of select="."/>;</xsl:template>
+</xsl:stylesheet>"#;
+    for profile in [false, true] {
+        controls(
+            &compiler_program(sheet, profile),
+            &source,
+            "plain:A;bound:B;other:C;bound:D;",
+        );
+        controls(
+            &compiler_program(&sheet.replace("urn:p", "urn:z"), profile),
+            &source,
+            "plain:A;other:B;bound:C;other:D;",
+        );
+    }
+    let error = selected(&[(PRINCIPAL, &sheet.replace("@p:", "@absent:"))]).unwrap_err();
+    assert_eq!(error.category, FailureCategory::Invalid);
+    assert_eq!(error.code, "FXST0031");
+    assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    for bad in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("*[@p:up]", "*[@p:up]|n"),
+        sheet.replace("*[@p:up]", "*[@p:up][1]"),
+        sheet.replace("*[@p:up]", "node()[@p:up]"),
+        sheet.replace("*[@p:up]", "*[@p:up]\" priority=\"1"),
+        sheet.replace("*[@p:up]", "*[@p:up]\" mode=\"m"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn rooted_named_attribute_equality_matches_string_values_at_each_depth() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+<xsl:output method="text"/>
+<xsl:template match="//v[@id='36']">T<xsl:value-of select="."/></xsl:template>
+<xsl:template match="v">N</xsl:template></xsl:stylesheet>"#;
+    let source = input(
+        "<r xmlns:p='urn:p'><v id='36'>A</v><v id='036'/><g><v p:id='36'/><v/><v id='36'>B</v><v id=''/></g></r>",
+    );
+    for profile in [false, true] {
+        let program = compiler_program(sheet, profile);
+        controls(&program, &source, "TANNNTBN");
+        controls(&program, &input("<v id='36'>R</v>"), "TR");
+        controls(
+            &compiler_program(&sheet.replace("'36'", "&quot;36&quot;"), profile),
+            &source,
+            "TANNNTBN",
+        );
+        controls(
+            &compiler_program(&sheet.replace("'36'", "''"), profile),
+            &source,
+            "NNNNNT",
+        );
+    }
+    for bad in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("//v[", "//*["),
+        sheet.replace("36']", "36'][1]"),
+        sheet.replace("36']", "36']|a"),
+        sheet.replace("36']", "36']\" mode=\"m"),
+        sheet.replace("36']", "36']\" priority=\"1"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn position_pattern_pair_counts_per_parent_and_dispatches_overlap_once() {
+    let source = input(
+        "<r xmlns:p='urn:p'><v>A</v><g><v>B</v><p:v>P</p:v><x/><v>C</v><v>D</v></g><h><v>E</v><v>F</v></h></r>",
+    );
+    let base = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="text"/>
+    <xsl:template match="//v[1] | g/v[2]">T<xsl:value-of select="."/></xsl:template>
+    <xsl:template match="v">N</xsl:template>
+    </xsl:stylesheet>"#;
+    for (pair, expected) in [
+        ("//v[1] | g/v[2]", "TATBPTCNTEN"),
+        ("g/v[2]|//v[1]", "TATBPTCNTEN"),
+        ("//v[1]|g/v[1]", "TATBPNNTEN"),
+    ] {
+        let style = base.replace("//v[1] | g/v[2]", pair);
+        for profile in [true, false] {
+            controls(&compiler_program(&style, profile), &source, expected);
+        }
+    }
+    let priority = base.replace(r#"match="v""#, r#"match="v" priority="1""#);
+    controls(
+        &selected(&[(PRINCIPAL, &priority)]).unwrap(),
+        &source,
+        "NNPNNNN",
+    );
+    for excluded in [
+        "//v[1]|語/v[2]",
+        "//v[1]|g/w[2]",
+        "//v[1]|g/v[0]",
+        "//v[1]|g/v[last()]",
+        "//v[1]|g/v[2]|v",
+        "//v[1]|g//v[2]",
+        "//v[1]|g/v[2][1]",
+    ] {
+        let other = base.replace("//v[1] | g/v[2]", excluded);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+    for other in [
+        base.replace("1.0", "2.0"),
+        base.replace(
+            "<xsl:template match=\"//",
+            "<xsl:template priority=\"2\" match=\"//",
+        ),
+        base.replace(
+            "<xsl:template match=\"//",
+            "<xsl:template mode=\"m\" match=\"//",
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

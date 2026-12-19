@@ -143,3 +143,113 @@ fn selected_b41_key_indexes_sibling_values_under_matching_ancestors() {
         FailureCategory::Unsupported
     );
 }
+
+#[test]
+fn named_child_union_keys_deduplicate_each_owner_and_keep_document_order() {
+    let input = source_numbers::input(
+        "<r xmlns:p='urn:p'><a><b>A</b><y>v</y><x>v</x><x>v</x><z>n<c>est</c></z></a><a><b>B</b><p:y>v</p:y><g><x>v</x></g></a><a><b>C</b><x>v</x><y/></a><a><b>D</b></a></r>",
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output method="text"/><xsl:key name="k" match="a" use="x | y | z"/>
+      <xsl:template match="/"><xsl:for-each select="key('k','v')"><xsl:value-of select="b"/></xsl:for-each>|<xsl:value-of select="key('k','nest')/b"/>|<xsl:value-of select="key('k','')/b"/></xsl:template>
+    </xsl:stylesheet>"#;
+    for (usage, expected) in [
+        ("x | y | z", "AC|A|C"),
+        ("z|y|x", "AC|A|C"),
+        ("x|y", "AC||C"),
+        ("y|x|y", "AC||C"),
+    ] {
+        let style = sheet.replace("x | y | z", usage);
+        for program in [
+            compile_stylesheet(&source_numbers::input(&style)).unwrap(),
+            selected(&[(PRINCIPAL, &style)]).unwrap(),
+        ] {
+            check_key_iteration(&program, &input, expected);
+        }
+    }
+    for excluded in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("x | y | z", "x|y|z|w"),
+        sheet.replace("x | y | z", "x|@y"),
+        sheet.replace("x | y | z", "x|g/y"),
+        sheet.replace("x | y | z", "x|p:y"),
+        sheet.replace("x | y | z", "x|y[1]"),
+        sheet.replace("match=\"a\"", "match=\"a|b\""),
+        sheet.replace("match=\"a\"", "match=\"a[@allow='yes']\""),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}
+
+#[test]
+fn integer_key_iteration_preserves_numeric_conversion_and_literal_distinctions() {
+    let source = source_numbers::input(
+        "<r><a k='025'><b>padded</b></a><a k='25'><b>A</b></a><a k='25'><b>B</b></a><a k='0'><b>zero</b></a><a k='999999999999999'><b>large</b></a><empty/></r>",
+    );
+    for (argument, expected) in [
+        ("25", "1/2:A2/2:B"),
+        ("025", "1/2:A2/2:B"),
+        ("'025'", "1/1:padded"),
+        ("0", "1/1:zero"),
+        ("999999999999999", "1/1:large"),
+    ] {
+        for nested in [true, false] {
+            let expression = format!("key('k', {argument})");
+            let program = literal_key_iteration_program("1.0", "", &expression, nested).unwrap();
+            check_key_iteration(&program, &source, expected);
+        }
+    }
+    for (version, expression) in [
+        ("2.0", "key('k',25)"),
+        ("1.0", "key('k',25.0)"),
+        ("1.0", "key('k',24+1)"),
+        ("1.0", "key('k',-1)"),
+        ("1.0", "key('k',1000000000000000)"),
+        ("1.0", "key('k',25)/b"),
+        ("1.0", "key('k',25)[1]"),
+        ("1.0", "key('p:k',25)"),
+    ] {
+        let error = literal_key_iteration_program(version, "", expression, false).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Unsupported, "{expression}");
+    }
+}
+
+#[test]
+fn descendant_key_use_indexes_only_descendants_of_each_matching_owner() {
+    let source = source_numbers::input(
+        "<r xmlns:p='urn:p'><t>hit</t><a><b>A</b><g><t>h<i>it</i></t><t>hit</t></g><a><b>B</b><t>hit</t></a></a><a><b>C</b><p:t>hit</p:t></a><a><b>D</b><g><t/></g></a></r>",
+    );
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:key name="k" match="a" use=".//t"/>
+        <xsl:template match="/"><xsl:for-each select="key('k','hit')"><xsl:value-of select="b"/></xsl:for-each>|<xsl:value-of select="count(key('k',''))"/>|<xsl:value-of select="key('k','')/b"/></xsl:template>
+    </xsl:stylesheet>"#;
+    for program in [
+        compile_stylesheet(&source_numbers::input(style)).unwrap(),
+        selected(&[(PRINCIPAL, style)]).unwrap(),
+    ] {
+        check_key_iteration(&program, &source, "AB|1|D");
+        let other = source_numbers::input("<r><a><b>Z</b><t>hit</t></a></r>");
+        check_key_iteration(&program, &other, "Z|0|");
+    }
+    for excluded in [
+        style.replace("1.0", "2.0"),
+        style.replace(".//t", "//t"),
+        style.replace(".//t", ".//*"),
+        style.replace(".//t", ".//p:t"),
+        style.replace(".//t", ".//語"),
+        style.replace(".//t", ".//t/i"),
+        style.replace(".//t", ".//t[1]"),
+        style.replace(".//t", ".//t|b"),
+        style.replace("match=\"a\"", "match=\"a|b\""),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &excluded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{excluded}"
+        );
+    }
+}

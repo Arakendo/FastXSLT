@@ -2050,13 +2050,18 @@ fn selected_b32_context_name_avt() {
             r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="{version}"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:template match="/"><out root="{{name(.)}}"><xsl:for-each select="r/*"><n name="{{name(.)}}"><xsl:for-each select="@*"><a name="{{name(.)}}"/></xsl:for-each></n></xsl:for-each></out></xsl:template></xsl:stylesheet>"#
         );
         let program = selected(&[(PRINCIPAL, &style)]).unwrap();
-        controls(
-            &program,
-            &source,
-            r#"<out root=""><n name="p:n"><a name="p:a"></a></n><n name="n"><a name="a"></a></n></out>"#,
-        );
+        let expected = r#"<out root=""><n name="p:n"><a name="p:a"></a></n><n name="n"><a name="a"></a></n></out>"#;
+        controls(&program, &source, expected);
+        let implicit = style.replace("{name(.)}", "{name()}");
+        let result = selected(&[(PRINCIPAL, &implicit)]);
+        if version == "1.0" {
+            controls(&result.unwrap(), &source, expected);
+        } else {
+            assert_eq!(result.unwrap_err().category, FailureCategory::Unsupported);
+        }
         for excluded in [
-            "{name()}",
+            "{name(..)}",
+            "prefix{name()}",
             "prefix{name(.)}",
             "{local-name(.)}",
             "{count(child::*)}",

@@ -111,3 +111,135 @@ fn wildcard_union_keeps_namespace_fixup_and_excludes_adjacent_shapes() {
     }
     assert_eq!(program("1.0", "*|@*", false).unwrap_err().code, "FXAR0031");
 }
+
+#[test]
+fn overlapping_children_copy_once_in_document_order_across_parents() {
+    let source = input(
+        "<r><g><b>B</b>text<a>A</a><!--skip--><b>C</b></g><h><a>skip</a></h><g><c>D</c></g></r>",
+    );
+    let caller = "<out><xsl:apply-templates/></out>";
+    for select in ["g/* | g/a | g/b", "g/b|g/a|g/*", "g/b|g/*|g/b", "g/*|g/c"] {
+        let sheet = style(select, caller);
+        for profile in [false, true] {
+            let compiled = compiler_program(&sheet, profile);
+            let run =
+                |control: &mut InvocationControl| execute(&compiled, &source, "overlap", control);
+            let mut measured = InvocationControl::unbounded();
+            let expected = "<out><b>B</b><a>A</a><b>C</b><c>D</c></out>";
+            assert_eq!(run(&mut measured).unwrap(), expected);
+            let nodes = measured.consumed(WorkDomain::ResultNode);
+            for limit in [nodes - 1, nodes] {
+                let mut limits = WorkLimits::unbounded();
+                limits.result_nodes = limit;
+                let value = run(&mut InvocationControl::new(
+                    CancellationToken::new(),
+                    limits,
+                ));
+                if limit == nodes {
+                    assert_eq!(value.unwrap(), expected);
+                } else {
+                    assert!(value.unwrap_err().contains("FXCT0002"));
+                }
+            }
+            let mut cancelled =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XPathNodeVisit, 1);
+            assert!(run(&mut cancelled).unwrap_err().contains("FXCT0001"));
+            assert_eq!(run(&mut InvocationControl::unbounded()).unwrap(), expected);
+        }
+    }
+    for path in [
+        "g/*|h/a",
+        "g/*|g/@a",
+        "g/*|g/a[1]",
+        "g/*|g/a|g/b|g/c",
+        "g/*|g/*",
+        "g/a|g/b",
+        "g/*|g//a",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style(path, caller))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{path}"
+        );
+    }
+    let forward = style("g/*|g/a", caller).replace("1.0", "2.0");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &forward)]).unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn positioned_sibling_union_filters_before_document_order_and_deduplication() {
+    let source = input(
+        "<r><wrap><g><b>N</b></g></wrap><g><a>A</a><b>B</b></g><s><c>C</c></s>text<!--skip--><t><d>D</d></t><z/></r>",
+    );
+    let caller = "<out><xsl:apply-templates/></out>";
+    for (position, tail) in [(1, "<d>D</d>"), (2, "<c>C</c>"), (3, ""), (99, "")] {
+        let reverse = format!("z/preceding-sibling::*[{position}]/*");
+        let expected = format!("<out><b>N</b><a>A</a><b>B</b>{tail}</out>");
+        for select in [
+            format!("//g/b | {reverse} | g/a | g/*"),
+            format!("g/*|g/a|{reverse}|//g/b"),
+        ] {
+            let sheet = style(&select, caller);
+            for profile in [true, false] {
+                let compiled = compiler_program(&sheet, profile);
+                let run = |control: &mut InvocationControl| {
+                    execute(&compiled, &source, "reverse", control)
+                };
+                let mut measured = InvocationControl::unbounded();
+                assert_eq!(run(&mut measured).unwrap(), expected);
+                let visits = measured.consumed(WorkDomain::XPathNodeVisit);
+                let limited = |xpath_node_visits| {
+                    InvocationControl::new(
+                        CancellationToken::new(),
+                        WorkLimits {
+                            xpath_node_visits,
+                            ..WorkLimits::unbounded()
+                        },
+                    )
+                };
+                assert!(
+                    run(&mut limited(visits - 1))
+                        .unwrap_err()
+                        .contains("FXCT0002")
+                );
+                let mut cancelled = InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::XPathNodeVisit, visits / 2);
+                assert!(run(&mut cancelled).unwrap_err().contains("FXCT0001"));
+                assert_eq!(run(&mut limited(visits)).unwrap(), expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn positioned_sibling_union_rejects_adjacent_forms() {
+    let caller = "<out><xsl:apply-templates/></out>";
+    let path = "//g/b|z/preceding-sibling::*[2]/*|g/a|g/*";
+    for select in [
+        path.replace("[2]", "[0]"),
+        path.replace("[2]", "[last()]"),
+        path.replace("[2]", "[4294967296]"),
+        path.replace("preceding-", "following-"),
+        path.replace("g/a", "h/a"),
+        path.replace("g/a", "g/*"),
+        path.replace("g/a", "g/@a"),
+        path.replace("//g/b", "g/b"),
+        path.replace("z/", "document('other.xml')/z/"),
+        format!("{path}|g/c"),
+        format!("{path}{}", " ".repeat(4096)),
+    ] {
+        let error = selected(&[(PRINCIPAL, &style(&select, caller))]).unwrap_err();
+        assert_eq!(error.code, "FXAR0031", "{select}");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+    let forward = style(path, caller).replace("1.0", "2.0");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &forward)]).unwrap_err().category,
+        FailureCategory::Unsupported
+    );
+}

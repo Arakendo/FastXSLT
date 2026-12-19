@@ -49,7 +49,7 @@ pub(super) fn validate_declaration(
         && pattern.len() <= 4096
         && pattern.is_ascii()
         && super::value_admission::child_attribute_equality(pattern);
-    if !filtered && !declaration_match(pattern) {
+    if !filtered && !is_ascii_ncname(pattern) && !named_child_union(pattern) {
         return Err(refusal(document, element));
     }
     let usage = required_attribute(document, element, None, "use")?;
@@ -73,11 +73,17 @@ pub(super) fn validate_declaration(
     if filtered && !child_pair {
         return Err(refusal(document, element));
     }
+    let standalone_path = standalone
+        && simple_key
+        && !filtered
+        && matches!(version, LocalVersion::LegacyNormal)
+        && (named_child_union(usage) || usage.strip_prefix(".//").is_some_and(is_ascii_ncname));
     let scalar = simple_key
         && (xpath_string_literal(usage).is_some()
             || crate::xpath::constant_numeric_experiment::number_function_call(usage)
                 .is_some_and(is_ascii_ncname));
     if !direct_text
+        && !standalone_path
         && !child_pair
         && !scalar
         && !is_ascii_ncname(usage.strip_prefix('@').unwrap_or(usage))
@@ -87,12 +93,11 @@ pub(super) fn validate_declaration(
     ensure_no_meaningful_children(document, element, "xsl:key")
 }
 
-fn declaration_match(pattern: &str) -> bool {
-    is_ascii_ncname(pattern)
-        || (pattern.len() <= 4096
-            && pattern.is_ascii()
-            && (2..=3).contains(&pattern.split('|').count())
-            && pattern.split('|').all(|arm| is_ascii_ncname(arm.trim())))
+fn named_child_union(value: &str) -> bool {
+    value.len() <= 4096
+        && value.is_ascii()
+        && (2..=3).contains(&value.split('|').count())
+        && value.split('|').all(|arm| is_ascii_ncname(arm.trim()))
 }
 
 pub(super) fn lookup(
@@ -374,8 +379,12 @@ pub(super) fn iteration(
         .strip_prefix("key(")
         .and_then(|call| call.strip_suffix(')'))
         .and_then(named_arguments)
-        .is_some_and(|(_, value)| {
+        .is_some_and(|(name, value)| {
             xpath_string_literal(value).is_some()
+                || (matches!(version, LocalVersion::LegacyNormal)
+                    && name.is_ascii()
+                    && (1..=15).contains(&value.len())
+                    && value.bytes().all(|b| b.is_ascii_digit()))
                 || (expression.is_ascii()
                     && matches!(scope.iteration_variable(value, version), Some((_, 1)))
                     && !document

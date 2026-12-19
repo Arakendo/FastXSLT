@@ -1031,3 +1031,42 @@ fn selected_literal_wrapped_parameter_concat() {
         assert_eq!(error.code, "FXAR0031");
     }
 }
+
+#[test]
+fn context_substring_uses_each_key_hits_string_value_and_unicode_positions() {
+    let source =
+        source_numbers::input("<r><p>A<term>hit</term></p><p>雪😀X<term>hit</term></p></r>");
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/><xsl:key name="k" match="p" use=".//term"/>
+        <xsl:template match="/"><xsl:for-each select="key('k','hit')"><xsl:value-of select="substring(., 2, 2)"/></xsl:for-each></xsl:template>
+    </xsl:stylesheet>"#;
+    for compiled in [
+        compile_stylesheet(&source_numbers::input(style)).unwrap(),
+        selected(&[(PRINCIPAL, style)]).unwrap(),
+    ] {
+        source_arithmetic::measured_controls(
+            &compiled,
+            &source,
+            "hi😀X",
+            &[
+                WorkDomain::XPathNodeVisit,
+                WorkDomain::XdmStringValueNode,
+                WorkDomain::XPathOperation,
+                WorkDomain::ResultNode,
+            ],
+        );
+    }
+    for version in ["2.0", "3.0"] {
+        assert_eq!(
+            program(version, "substring(.,1,34)").unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+    excluded(&[
+        "substring(.,2)",
+        "substring(.,1.5,2)",
+        "substring(.,1,@n)",
+        "substring(.,-1,2)",
+        "substring(.,1,1000000000000000)",
+    ]);
+}

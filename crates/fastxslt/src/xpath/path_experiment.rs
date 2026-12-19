@@ -133,6 +133,28 @@ impl LocationPath {
             && self.step_position_predicates.iter().all(Vec::is_empty)
     }
 
+    pub(crate) fn has_fixed_middle_and_last_child_positions(&self) -> bool {
+        self.origin == PathOrigin::Relative
+            && matches!(
+                self.steps.as_slice(),
+                [
+                    PathStep::ChildNamed(_),
+                    PathStep::ChildNamed(_),
+                    PathStep::ChildNamed(_)
+                ]
+            )
+            && self.final_predicate.is_none()
+            && self.final_boolean_predicate.is_none()
+            && self.final_context_predicate.is_none()
+            && self.sequence_position_predicate.is_none()
+            && self.step_boolean_predicates.iter().all(Option::is_none)
+            && self.step_axis_predicates.iter().all(Option::is_none)
+            && matches!(self.step_position_predicates.as_slice(), [first, middle, last]
+                if first.is_empty()
+                    && matches!(middle.as_slice(), [StepPredicate::Position(PositionPredicate::Select(1..))])
+                    && matches!(last.as_slice(), [StepPredicate::Position(PositionPredicate::Last)]))
+    }
+
     pub(crate) fn is_bounded_descendant_named_match_path(&self) -> bool {
         if self.origin != PathOrigin::Descendant
             || !matches!(
@@ -2360,7 +2382,15 @@ pub(crate) fn evaluate_location_path_controlled(
         for node in current {
             let candidates = step_candidates(document, node, step, control)?;
             let mut named_candidates = Vec::new();
-            for &child in candidates.iter() {
+            // Borrow sibling ranges in document order but apply proximity
+            // predicates in axis order before normalizing the result.
+            let mut remaining = candidates.iter();
+            let reverse = step.uses_preceding_sibling_axis();
+            while let Some(&child) = if reverse {
+                remaining.next_back()
+            } else {
+                remaining.next()
+            } {
                 if !step.uses_descendant_axis()
                     && !step.uses_descendant_or_self_axis()
                     && !step.uses_following_axis()
@@ -2681,6 +2711,10 @@ fn step_candidates<'a>(
     if step.uses_following_sibling_axis() {
         return following_siblings(document, node, control).map(Cow::Borrowed);
     }
+    if step.uses_preceding_sibling_axis() {
+        let (before, _) = sibling_ranges(document, node, control)?;
+        return Ok(Cow::Borrowed(before));
+    }
     if step.uses_attribute_axis() {
         return Ok(Cow::Borrowed(document.attributes(node)));
     }
@@ -2700,8 +2734,6 @@ fn step_candidates<'a>(
         following_nodes(document, node, control)
     } else if step.uses_preceding_axis() {
         preceding_nodes(document, node, control)
-    } else if step.uses_preceding_sibling_axis() {
-        Ok(preceding_siblings(document, node))
     } else {
         return Ok(Cow::Borrowed(document.children(node)));
     }?;
@@ -2862,24 +2894,33 @@ fn following_siblings<'a>(
     context: NodeId,
     control: &InvocationControl,
 ) -> Result<&'a [NodeId], ControlFailure> {
+    let (_, after) = sibling_ranges(document, context, control)?;
+    Ok(after)
+}
+
+fn sibling_ranges<'a>(
+    document: &'a Document,
+    context: NodeId,
+    control: &InvocationControl,
+) -> Result<(&'a [NodeId], &'a [NodeId]), ControlFailure> {
+    const WINDOW: usize = 256;
     if document.kind(context) == NodeKind::Attribute {
-        return Ok(&[]);
+        return Ok((&[], &[]));
     }
     let Some(parent) = document.parent(context) else {
-        return Ok(&[]);
+        return Ok((&[], &[]));
     };
-    let mut children = document.children(parent);
-    while !children.is_empty() {
-        // Locating the context is navigation overhead. Candidate visits are
-        // charged by the caller only when it consumes the returned siblings.
+    let children = document.children(parent);
+    // Locating the context is navigation overhead. The caller charges visits
+    // only for the candidates it consumes.
+    for (block, chunk) in children.chunks(WINDOW).enumerate() {
         control.poll_cancellation(WorkDomain::XPathNodeVisit)?;
-        let (chunk, rest) = children.split_at(children.len().min(256));
-        if let Some(index) = chunk.iter().position(|&child| child == context) {
-            return Ok(&children[index + 1..]);
+        if let Some(offset) = chunk.iter().position(|&child| child == context) {
+            let index = block * WINDOW + offset;
+            return Ok((&children[..index], &children[index + 1..]));
         }
-        children = rest;
     }
-    Ok(&[])
+    Ok((&[], &[]))
 }
 
 fn ancestor_nodes(document: &Document, context: NodeId, include_self: bool) -> Vec<NodeId> {
@@ -2910,17 +2951,6 @@ fn following_nodes(
         document.document_order(*candidate) > context_order && !descendants.contains(candidate)
     });
     Ok(following)
-}
-
-fn preceding_siblings(document: &Document, context: NodeId) -> Vec<NodeId> {
-    let Some(parent) = document.parent(context) else {
-        return Vec::new();
-    };
-    let siblings = document.children(parent);
-    let Some(position) = siblings.iter().position(|candidate| *candidate == context) else {
-        return Vec::new();
-    };
-    siblings[..position].iter().rev().copied().collect()
 }
 
 fn preceding_nodes(

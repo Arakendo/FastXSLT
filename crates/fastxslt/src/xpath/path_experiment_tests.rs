@@ -3107,7 +3107,7 @@ mod sibling_string_control;
 mod sequence_position;
 
 #[test]
-fn following_sibling_controlled_axis_and_named_predicate() {
+fn sibling_controlled_axes_and_named_predicate() {
     use crate::execution_control_experiment::{CancellationToken, ControlFailure, WorkLimits};
 
     let document = Document::from_parsed(
@@ -3159,6 +3159,9 @@ fn following_sibling_controlled_axis_and_named_predicate() {
         assert_eq!(evaluate(&mut exact).unwrap(), expected, "{expression}");
         assert_eq!(exact.consumed(visits), cost);
     };
+    check(children[7], "preceding-sibling::node()", &children[..7], 7);
+    check(children[7], "preceding-sibling::hit[1]", &children[6..7], 7);
+    check(children[7], "preceding-sibling::*[3]", &children[2..3], 7);
     check(first, "following-sibling::node()", &children[1..], 7);
     check(children[3], "following-sibling::node()", &children[4..], 4);
     check(first, "following-sibling::hit[2]", &children[6..7], 7);
@@ -3217,6 +3220,24 @@ fn following_sibling_controlled_late_context_lookup() {
     let children = document.children(root);
     let last = *children.last().unwrap();
     let axis = parse_xslt10_location_path("following-sibling::node()", location()).unwrap();
+
+    let preceding = parse_xslt10_location_path("preceding-sibling::*[1]", location()).unwrap();
+    for index in [256, 257, 4095] {
+        assert_eq!(
+            evaluate_location_path(&document, children[index], &preceding),
+            [children[index - 1]]
+        );
+    }
+    let token = CancellationToken::new();
+    token.cancel();
+    let mut stop = InvocationControl::new(token, WorkLimits::unbounded());
+    assert_eq!(
+        evaluate_location_path_controlled(&document, children[0], &preceding, &mut stop),
+        Err(ControlFailure::Cancelled {
+            domain: WorkDomain::XPathNodeVisit
+        })
+    );
+    assert_eq!(stop.consumed(WorkDomain::XPathNodeVisit), 0);
 
     // The last node has no suffix, so a cancellation observed here happens
     // while locating it, before any candidate visit can observe the token.

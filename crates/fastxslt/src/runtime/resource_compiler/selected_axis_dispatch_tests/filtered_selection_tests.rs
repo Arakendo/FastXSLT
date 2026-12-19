@@ -1071,3 +1071,50 @@ fn wildcard_template_separates_source_names_from_namespace_focus() {
         );
     }
 }
+
+#[test]
+fn named_mode_descendant_union_uses_expanded_names_and_combined_focus() {
+    let source = input(
+        "<r xmlns:q='urn:p' xmlns:t='urn:t'><q:i>A</q:i><g><i>B</i><t:i>skip</t:i></g><q:i>C</q:i></r>",
+    );
+    let xml = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p" version="1.0">
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:apply-templates select="//i | //p:i" mode="d"/></xsl:template>
+        <xsl:template match="*" mode="d"><xsl:value-of select="position()"/>/<xsl:value-of select="last()"/>:<xsl:value-of select="."/>;</xsl:template>
+        <xsl:template match="i">wrong mode</xsl:template>
+    </xsl:stylesheet>"#;
+    for path in ["//i | //p:i", "//p:i|//i"] {
+        let sheet = xml.replace("//i | //p:i", path);
+        for profile in [false, true] {
+            controls(
+                &compiler_program(&sheet, profile),
+                &source,
+                "1/3:A;2/3:B;3/3:C;",
+            );
+        }
+    }
+    for path in [
+        "//i|//p:*",
+        "//i|//p:i[1]",
+        "//p:i|//i|//n",
+        "//missing:i|//i",
+        "//p:i|i",
+        "//p:i|//p:n",
+    ] {
+        let sheet = xml.replace("//i | //p:i", path);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &sheet)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{path}"
+        );
+    }
+    for bad in [
+        xml.replace("1.0", "2.0"),
+        xml.replacen(" mode=\"d\"", "", 1),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

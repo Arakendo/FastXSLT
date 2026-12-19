@@ -18,10 +18,13 @@ fn selected_decimal_number_format(format: &str) -> bool {
 
 fn formatted_fraction(value: &str, format: Option<&str>) -> bool {
     // Keep even a rounded-up value in the shared Roman formatter's range.
-    matches!(format, Some("1" | "01" | "A" | "a" | "I" | "i"))
-        && value.len() <= 16
+    matches!(format, Some("1" | "01" | "A" | "a" | "I" | "i")) && positive_fraction(value, 3)
+}
+
+fn positive_fraction(value: &str, whole_digits: usize) -> bool {
+    value.len() <= 16
         && value.split_once('.').is_some_and(|(whole, fraction)| {
-            whole.len() <= 3
+            whole.len() <= whole_digits
                 && selected_positive_integer_literal(whole)
                 && (1..=12).contains(&fraction.len())
                 && fraction.bytes().all(|digit| digit.is_ascii_digit())
@@ -37,6 +40,35 @@ fn alphabetic_sequence(format: &str) -> bool {
         && format
             .split(['.', '+', '-'])
             .all(|token| matches!(token, "A" | "a"))
+}
+
+fn qualified_count_union(pattern: &str) -> bool {
+    pattern.len() <= 4096
+        && pattern.is_ascii()
+        && pattern.contains(':')
+        && (2..=4).contains(&pattern.split('|').count())
+        && pattern
+            .split('|')
+            .map(str::trim)
+            .all(|arm| is_ascii_ncname(arm) || super::selected_qualified_element_pattern(arm))
+}
+
+fn qualified_document_union(pattern: &str) -> bool {
+    if pattern.len() > 4096 || !pattern.is_ascii() || !pattern.contains(':') {
+        return false;
+    }
+    let mut document_seen = false;
+    for (index, arm) in pattern.split('|').map(str::trim).enumerate() {
+        if index >= 7 {
+            return false;
+        }
+        match arm {
+            "/" if !document_seen => document_seen = true,
+            name if is_ascii_ncname(name) || super::selected_qualified_element_pattern(name) => {}
+            _ => return false,
+        }
+    }
+    document_seen
 }
 
 fn selected_number_names(pattern: &str) -> bool {
@@ -94,17 +126,41 @@ fn selected_any_format(document: &Document, element: NodeId, format: &str) -> bo
         && static_token(format) == Some("1")
 }
 
-pub(super) fn compile(
+fn unformatted_count_pattern(level: &str, count: &str, from: Option<&str>) -> bool {
+    let plain_name = |name: &str| name.len() <= 4096 && name.is_ascii() && is_ascii_ncname(name);
+    match level {
+        "single" => {
+            qualified_count_union(count)
+                && from.is_none_or(|name| {
+                    name.is_ascii() && super::selected_qualified_element_pattern(name)
+                })
+        }
+        "multiple" => qualified_document_union(count) && from.is_none_or(plain_name),
+        "any" => {
+            (count == "*" && from.is_none_or(plain_name))
+                || (from == Some("*") && plain_name(count))
+        }
+        _ => false,
+    }
+}
+
+fn number_level_admitted(
     document: &Document,
     element: NodeId,
     version: super::LocalVersion,
-    bindings: &[String],
-) -> Result<Instruction, CompileFailure> {
-    let format = optional_attribute(document, element, None, "format");
-    let level = optional_attribute(document, element, None, "level");
+    level: Option<&str>,
+    format: Option<&str>,
+) -> bool {
     let from = optional_attribute(document, element, None, "from");
     let count = optional_attribute(document, element, None, "count");
-    let admitted_level = match (level, from, count) {
+    match (level, from, count) {
+        (Some(level), boundary, Some(pattern))
+            if matches!(version, super::LocalVersion::LegacyNormal)
+                && unformatted_count_pattern(level, pattern, boundary) =>
+        {
+            document.attributes(element).len() == 2 + usize::from(boundary.is_some())
+                && compiler::effective_xpath_default_namespace(document, element).is_none()
+        }
         (Some("multiple"), Some("/"), None) => {
             matches!(version, super::LocalVersion::LegacyNormal)
                 && document.attributes(element).len() == 2
@@ -170,8 +226,20 @@ pub(super) fn compile(
                 }
         }
         _ => false,
-    };
-    if !admitted_level && !number_value_admitted(document, element, version, level, format) {
+    }
+}
+
+pub(super) fn compile(
+    document: &Document,
+    element: NodeId,
+    version: super::LocalVersion,
+    bindings: &[String],
+) -> Result<Instruction, CompileFailure> {
+    let format = optional_attribute(document, element, None, "format");
+    let level = optional_attribute(document, element, None, "level");
+    if !number_level_admitted(document, element, version, level, format)
+        && !number_value_admitted(document, element, version, level, format)
+    {
         require_probe_attribute_set(document, element, "format")?;
     }
     let instruction = number_compiler::compile_with_format_compatibility(document, element, true)?;
@@ -214,9 +282,25 @@ fn number_value_admitted(
             && value == "position()"
             && attributes == 2 + usize::from(format.is_some());
     }
+    let literal = if legacy && attributes == 1 && value.len() <= 18 {
+        crate::xpath::static_string_experiment::quoted_literal(value).unwrap_or(value)
+    } else {
+        value
+    };
     attributes == 1 + usize::from(format.is_some())
         && (matches!(value, "position()" | ".")
-            || selected_positive_integer_literal(value)
+            || selected_positive_integer_literal(literal)
+            || (legacy
+                && attributes == 1
+                && value
+                    .strip_prefix('-')
+                    .is_some_and(selected_positive_integer_literal))
+            || (legacy && attributes == 1 && positive_fraction(literal, 14))
+            || (legacy
+                && attributes == 1
+                && value.strip_prefix('.').is_some_and(|digits| {
+                    (1..=32).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit())
+                }))
             || (legacy
                 && value.len() <= 4096
                 && value.is_ascii()

@@ -480,3 +480,136 @@ fn source_attribute_avts_charge_retained_utf8_before_allocation() {
         );
     }
 }
+
+#[test]
+fn source_path_avts_visit_and_retain_only_the_first_selected_string() {
+    let doc = |xml: &str| {
+        Document::from_parsed(parse_document("urn:test", xml.as_bytes(), XML_LIMITS).unwrap())
+            .unwrap()
+    };
+    let source = doc("<doc><v>西<x>β</x></v><v>ignored</v><w>last</w></doc>");
+    for (avt, expected, visits) in [
+        ("α{v}雪", "α西β雪", 4),
+        ("α{missing}雪", "α雪", 0),
+        ("{v}:{w|v}", "西β:西β", 8),
+        ("{v}-{1 + 2}", "西β-3", 4),
+    ] {
+        assert_path_attribute(&source, &format!(r#"<out z="{avt}"/>"#), expected, visits);
+    }
+}
+
+#[test]
+fn path_avt_pi_target_is_charged_only_by_its_constructor() {
+    let doc = |xml: &str| {
+        Document::from_parsed(parse_document("urn:test", xml.as_bytes(), XML_LIMITS).unwrap())
+            .unwrap()
+    };
+    let source = doc("<doc><v>target</v></doc>");
+    let sheet = doc(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/><xsl:template match="doc"><xsl:processing-instruction name="{v}"/></xsl:template></xsl:stylesheet>"#,
+    );
+    let program = crate::compile::golden_stylesheet_experiment::compile_stylesheet(&sheet).unwrap();
+    let mut limits = WorkLimits::unbounded();
+    limits.result_text_bytes = "target".len();
+    let mut exact = InvocationControl::new(CancellationToken::new(), limits);
+    let output =
+        execute_compiled_stylesheet_controlled_for_test(&program, &source, "pi", &mut exact)
+            .unwrap();
+    assert_eq!(output, "<?target?>");
+    assert_eq!(exact.consumed(WorkDomain::ResultTextByte), "target".len());
+    assert_eq!(exact.consumed(WorkDomain::XdmStringValueNode), 2);
+}
+
+#[test]
+fn attribute_iteration_and_path_comparison_charge_visits_and_retained_bytes() {
+    let doc = |xml: &str| {
+        Document::from_parsed(parse_document("urn:test", xml.as_bytes(), XML_LIMITS).unwrap())
+            .unwrap()
+    };
+    let source = doc("<doc><v>西<x>β</x></v><v>last</v></doc>");
+    for (body, expected, visits) in [
+        (
+            r#"<out><xsl:attribute name="z"><xsl:for-each select="v"><xsl:value-of select="."/></xsl:for-each></xsl:attribute></out>"#,
+            "西βlast",
+            6,
+        ),
+        (r#"<out z="{v='西β'}"/>"#, "true", 4),
+        (r#"<out z="{v!='西β'}"/>"#, "true", 6),
+        (r#"<out z="{v='西'}"/>"#, "false", 6),
+        (r#"<out z="{missing!='anything'}"/>"#, "false", 0),
+    ] {
+        assert_path_attribute(&source, body, expected, visits);
+    }
+}
+
+fn assert_path_attribute(source: &Document, body: &str, expected: &str, visits: usize) {
+    let sheet = format!(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/><xsl:template match="doc">{body}</xsl:template></xsl:stylesheet>"#
+    );
+    let document =
+        Document::from_parsed(parse_document("urn:sheet", sheet.as_bytes(), XML_LIMITS).unwrap())
+            .unwrap();
+    let program =
+        crate::compile::golden_stylesheet_experiment::compile_stylesheet(&document).unwrap();
+    let run = |control: &mut InvocationControl| {
+        execute_compiled_stylesheet_controlled_for_test(&program, source, "avt", control)
+    };
+    let mut limits = WorkLimits::unbounded();
+    limits.result_text_bytes = expected.len() - 1;
+    assert!(
+        run(&mut InvocationControl::new(
+            CancellationToken::new(),
+            limits
+        ))
+        .unwrap_err()
+        .contains("FXCT0002")
+    );
+    limits.result_text_bytes += 1;
+    if visits > 0 {
+        limits.xdm_string_value_nodes = visits - 1;
+        assert!(
+            run(&mut InvocationControl::new(
+                CancellationToken::new(),
+                limits
+            ))
+            .unwrap_err()
+            .contains("FXCT0002")
+        );
+        let mut cancelled =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XdmStringValueNode, 2);
+        assert!(run(&mut cancelled).unwrap_err().contains("FXCT0001"));
+    }
+    limits.xdm_string_value_nodes = visits;
+    let mut exact = InvocationControl::new(CancellationToken::new(), limits);
+    assert_eq!(
+        run(&mut exact).unwrap(),
+        format!(r#"<out z="{expected}"></out>"#)
+    );
+    assert_eq!(exact.consumed(WorkDomain::ResultTextByte), expected.len());
+    assert_eq!(exact.consumed(WorkDomain::XdmStringValueNode), visits);
+}
+
+#[test]
+fn context_name_pi_target_charges_only_the_final_copy() {
+    let doc = |xml: &str| {
+        Document::from_parsed(parse_document("urn:test", xml.as_bytes(), XML_LIMITS).unwrap())
+            .unwrap()
+    };
+    let source = doc("<target/>");
+    let sheet = doc(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/><xsl:template match="target"><xsl:processing-instruction name="{name()}"/></xsl:template></xsl:stylesheet>"#,
+    );
+    let program = crate::compile::golden_stylesheet_experiment::compile_stylesheet(&sheet).unwrap();
+    let mut limits = WorkLimits::unbounded();
+    limits.result_text_bytes = "target".len();
+    let mut exact = InvocationControl::new(CancellationToken::new(), limits);
+    assert_eq!(
+        execute_compiled_stylesheet_controlled_for_test(&program, &source, "pi", &mut exact)
+            .unwrap(),
+        "<?target?>"
+    );
+    assert_eq!(exact.consumed(WorkDomain::ResultTextByte), "target".len());
+}

@@ -271,3 +271,61 @@ fn qualified_attribute_refusal_allocation_is_independent_of_owner_width() {
     }
     assert_eq!(observations[0], observations[1]);
 }
+
+#[test]
+fn preceding_sibling_refusal_allocation_is_independent_of_parent_width() {
+    let path = parse_xslt10_location_path("preceding-sibling::*[1]", location()).unwrap();
+    let visits = WorkDomain::XPathNodeVisit;
+    let mut observations = Vec::new();
+    for width in [64, 65_536] {
+        let xml = format!("<r>{}</r>", "<s/>".repeat(width));
+        let document = Document::from_parsed(
+            parse_document(
+                "memory:siblings",
+                xml.as_bytes(),
+                ParseLimits {
+                    max_events: 4 * width + 16,
+                    max_depth: 4,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let root = document.children(document.document_node())[0];
+        let context = document.children(root)[width - 1];
+        let mut peaks = Vec::new();
+        for cancel in [false, true] {
+            let token = CancellationToken::new();
+            let expected = if cancel {
+                token.cancel();
+                ControlFailure::Cancelled { domain: visits }
+            } else {
+                ControlFailure::BudgetExhausted {
+                    domain: visits,
+                    limit: 0,
+                    consumed: 0,
+                    attempted: 1,
+                }
+            };
+            let mut control = InvocationControl::new(
+                token,
+                WorkLimits {
+                    xpath_node_visits: 0,
+                    ..WorkLimits::unbounded()
+                },
+            );
+            let stats = allocation_counter::measure(|| {
+                assert_eq!(
+                    evaluate_location_path_controlled(&document, context, &path, &mut control),
+                    Err(expected)
+                );
+            });
+            assert_eq!(control.consumed(visits), 0);
+            assert_eq!(stats.bytes_current, 0);
+            peaks.push(stats.bytes_max);
+        }
+        println!("preceding width={width} peaks={peaks:?}");
+        observations.push(peaks);
+    }
+    assert_eq!(observations[0], observations[1]);
+}

@@ -198,6 +198,10 @@ fn compile_dispatch_selection(
                     .and_then(|s| s.strip_suffix(']'))
                     .is_some_and(is_ascii_ncname))
             || selection_admission::ancestor_depth_grandparents(select)
+            || super::indexed_last_child_position(select).is_some_and(|position| {
+                position.parse::<u32>().is_ok_and(|n| n > 0)
+                    && position.bytes().all(|b| b.is_ascii_digit())
+            })
             || selection_admission::branching_ancestor_children(select)
             || selection_admission::grouped_sibling_outermost_last_child(select)
             || selection_admission::indexed_preceding_descendant_sibling(select)
@@ -215,7 +219,9 @@ fn compile_dispatch_selection(
     let upward_node = matches!(select, "parent::node()" | "ancestor::node()");
     let named_root = select == "/" && optional_attribute(document, element, None, "mode").is_some();
     let named_mode_path = matches!(version, LocalVersion::LegacyNormal)
-        && (select == "../node()" || super::value_admission::named_child_descendants(select))
+        && (select == "../node()"
+            || super::value_admission::named_child_descendants(select)
+            || selection_admission::mode_descendant_pair(document, element, select))
         && document.attributes(element).len() == 2
         && optional_attribute(document, element, None, "mode")
             .is_some_and(|mode| mode.len() <= 4096 && mode.is_ascii() && is_ascii_ncname(mode));

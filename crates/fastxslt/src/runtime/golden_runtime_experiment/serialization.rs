@@ -2,8 +2,8 @@
 
 #[cfg(any(test, feature = "workbench"))]
 use super::byte_encoding::{
-    encode_bounded_legacy, encode_iso_8859_1_text, encode_iso_8859_1_xml, encode_iso_8859_2_text,
-    encode_iso_8859_2_xml, encode_us_ascii_cdata, is_bounded_legacy_encoding, serialize_utf16_be,
+    encode_bounded_legacy, encode_iso_8859_1_text, encode_iso_8859_2_text, encode_reference_xml,
+    is_bounded_legacy_encoding, serialize_utf16_be,
 };
 use super::{
     ExecutionFailure, FailureCategory, ResultAttribute, ResultNode, SemanticResult,
@@ -1389,16 +1389,19 @@ fn serialize_single_byte_bytes(
     let body_len = body.len();
     let encoded_body = if bounded_legacy {
         encode_bounded_legacy(&body, request_id, encoding)?
-    } else if us_ascii {
-        encode_us_ascii_cdata(&body, request_id)?.into_bytes()
-    } else if iso_8859_2 && matches!(settings.method.as_deref(), Some("text")) {
-        encode_iso_8859_2_text(&body, request_id)?
+    } else if us_ascii || settings.method.as_deref() != Some("text") {
+        return encode_reference_xml(
+            &body,
+            request_id,
+            encoding,
+            declaration,
+            byte_limit,
+            control,
+        );
     } else if iso_8859_2 {
-        encode_iso_8859_2_xml(&body, request_id)?
-    } else if matches!(settings.method.as_deref(), Some("text")) {
-        encode_iso_8859_1_text(&body, request_id)?
+        encode_iso_8859_2_text(&body, request_id)?
     } else {
-        encode_iso_8859_1_xml(&body, request_id)?
+        encode_iso_8859_1_text(&body, request_id)?
     };
     let expansion_bytes = encoded_body.len().saturating_sub(body_len);
     if expansion_bytes > 0 {

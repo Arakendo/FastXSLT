@@ -1225,3 +1225,9 @@ fn namespace_alias_remains_guarded_in_module_graphs() {
         }
     }
 }
+
+#[path = "selected_qualified_literal_tests.rs"]
+mod selected_qualified_literal_tests;
+
+#[path = "selected_child_avt_tests.rs"]
+mod selected_child_avt_tests;

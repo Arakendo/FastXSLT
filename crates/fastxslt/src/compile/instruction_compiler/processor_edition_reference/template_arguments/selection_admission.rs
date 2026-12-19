@@ -487,6 +487,27 @@ fn named_sibling_union(select: &str) -> bool {
         })
 }
 
+pub(super) fn mode_descendant_pair(
+    document: &super::Document,
+    element: super::NodeId,
+    select: &str,
+) -> bool {
+    if select.len() > 4096 {
+        return false;
+    }
+    let Some((left, right)) = select.split_once('|') else {
+        return false;
+    };
+    let (Some(left), Some(right)) = (
+        left.trim().strip_prefix("//"),
+        right.trim().strip_prefix("//"),
+    ) else {
+        return false;
+    };
+    let qualified = |name| super::super::bound_prefixed_qname(document, element, name);
+    (is_ascii_ncname(left) && qualified(right)) || (qualified(left) && is_ascii_ncname(right))
+}
+
 fn named_root_descendant_selection(select: &str) -> bool {
     if select.len() > 4096 {
         return false;

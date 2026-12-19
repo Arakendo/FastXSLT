@@ -547,7 +547,7 @@ fn selected_constant_attributes_do_not_admit_general_avts_or_xslt_controls() {
         "a=\"{1+1}\"",
         "a=\"{{{1+1}}}\"",
         "xsl:use-attribute-sets=\"n\"",
-        "xmlns:p=\"urn:p\" p:a=\"constant\"",
+        "xmlns:p=\"urn:p\" p:a=\"{@value}\"",
     ] {
         assert!(
             compile(
@@ -562,6 +562,18 @@ fn selected_constant_attributes_do_not_admit_general_avts_or_xslt_controls() {
             "{attribute}"
         );
     }
+    let qualified = sheet(
+        "1.0",
+        r#"<xsl:template match="/"><out xmlns:p="urn:p" p:a="constant"/></xsl:template>"#,
+    );
+    assert!(
+        compile(
+            &qualified,
+            Edition::Legacy,
+            &mut InvocationControl::unbounded()
+        )
+        .is_ok()
+    );
     let style = sheet(
         "1.0",
         "<xsl:template match=\"/\"><out a=\"Ω&amp;&quot;\" empty=\"\" braces=\"{{literal}}\"/></xsl:template>",

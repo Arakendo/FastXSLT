@@ -365,3 +365,125 @@ fn multiple_document_boundary_excludes_the_root_itself() {
         );
     }
 }
+
+#[test]
+fn single_count_qualified_union_resolves_prefixes_and_from_boundary() {
+    let source = super::source_numbers::input(
+        "<r xmlns:q='urn:p' xmlns:z='urn:z'><a><x/></a><q:a><x/></q:a><z:a><x/></z:a><q:b><x/></q:b></r>",
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p">
+<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:for-each select="x">
+<xsl:number level="single" count="a | p:a | b | p:b"/>:<xsl:number level="single" count="a | p:a" from="p:a"/>;
+</xsl:for-each></xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    for profile in [false, true] {
+        super::source_arithmetic::measured_controls(
+            &compiler_program(sheet, profile),
+            &source,
+            "1:;\n2:2;\n:;\n3:;\n",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+    }
+    for bad in [
+        sheet.replace("p:b", "bad:b"),
+        sheet.replace("from=\"p:a", "from=\"bad:a"),
+    ] {
+        let error = selected(&[(PRINCIPAL, &bad)]).unwrap_err();
+        assert_eq!(error.category, FailureCategory::Invalid);
+        assert_eq!(error.code, "FXST0038");
+        assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    }
+    for bad in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("single", "multiple"),
+        sheet.replace("single", "any"),
+        sheet.replace(" level=\"single\"", ""),
+        sheet.replace("p:b", "p:*"),
+        sheet.replace("p:b", "p:b|c"),
+        sheet.replace("p:b", "/"),
+        sheet.replace("p:b", "a/b"),
+        sheet.replace("p:b", "p:b[1]"),
+        sheet.replace("p:b", "p:b\" format=\"01"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn multiple_qualified_count_includes_document_until_from_boundary() {
+    let source = super::source_numbers::input(
+        "<r xmlns:q='urn:p' xmlns:z='urn:z'><a/><z:a/><q:a><x/></q:a></r>",
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p">
+<xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="r/*"><xsl:for-each select="x">
+<xsl:number level="multiple" count="/ | r | a | p:a | x"/>:<xsl:number level="multiple" count="a|p:a|b|p:b|x|r|/" from="r"/>:<xsl:number level="multiple" count="r|/|a|p:a|x" from="missing"/>
+</xsl:for-each></xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    for profile in [false, true] {
+        super::source_arithmetic::measured_controls(
+            &compiler_program(sheet, profile),
+            &source,
+            "1.1.2.1:2.1:1.1.2.1",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+    }
+    let error = selected(&[(PRINCIPAL, &sheet.replace("p:a", "bad:a"))]).unwrap_err();
+    assert_eq!(error.category, FailureCategory::Invalid);
+    assert_eq!(error.code, "FXST0038");
+    assert_eq!(error.location.unwrap().resource, PRINCIPAL);
+    for bad in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("multiple", "single"),
+        sheet.replace("multiple", "any"),
+        sheet.replace("p:a", "p:*"),
+        sheet.replace("a|p:a|b", "a|p:a|c|b"),
+        sheet.replace("/ | r", "/ | /"),
+        sheet.replace("/ | r", "a/b | r"),
+        sheet.replace("p:a", "@p:a"),
+        sheet.replace("p:a", "p:a[1]"),
+        sheet.replace("from=\"r\"", "from=\"p:r\""),
+        sheet.replace("level=", "format='1' level="),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn any_element_wildcard_counts_elements_and_resets_before_counting() {
+    let source = super::source_numbers::input(
+        "<r xmlns:q='urn:p'><a n='1'>text<!--c--><?pi v?><x/></a><q:y/><x/></r>",
+    );
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+<xsl:output method="text"/><xsl:template match="x">
+<xsl:number level="any" count="*"/>:<xsl:number level="any" count="*" from="a"/>:<xsl:number level="any" count="*" from="missing"/>:<xsl:number level="any" count="x" from="*"/>;</xsl:template>
+<xsl:template match="text()"/></xsl:stylesheet>"#;
+    for profile in [false, true] {
+        super::source_arithmetic::measured_controls(
+            &compiler_program(sheet, profile),
+            &source,
+            "3:1:3:;5:3:5:;",
+            &[WorkDomain::XPathNodeVisit, WorkDomain::ResultNode],
+        );
+    }
+    for bad in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("any", "single"),
+        sheet.replace("any", "multiple"),
+        sheet.replace("from=\"a\"", "from=\"*\""),
+        sheet.replace("from=\"a\"", "from=\"a|b\""),
+        sheet.replace("count=\"*\"", "count=\"@*\""),
+        sheet.replace("level=", "format='1' level="),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}

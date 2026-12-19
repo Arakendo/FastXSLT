@@ -83,7 +83,7 @@ fn source_string_operand(path: &str) -> bool {
         })
 }
 
-pub(super) fn substring(expression: &str) -> bool {
+pub(super) fn substring(expression: &str, allow_context: bool) -> bool {
     if expression.len() > 4096 {
         return false;
     }
@@ -97,6 +97,12 @@ pub(super) fn substring(expression: &str) -> bool {
     let Some(arguments) = crate::xpath::static_string_experiment::split_arguments(body, 3) else {
         return false;
     };
+    if let [".", start, length] = arguments.as_slice() {
+        return allow_context
+            && [start, length].iter().all(|digits| {
+                (1..=15).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit())
+            });
+    }
     if (2..=3).contains(&arguments.len())
         && xpath_string_literal(arguments[0]).is_some()
         && arguments[1..].iter().all(|argument| {
@@ -2230,4 +2236,16 @@ fn filtered_namespace_scalar(expression: &str) -> bool {
                     .and_then(xpath_string_literal)
                     .is_some_and(|literal| literal.len() <= 128)
             })
+}
+
+pub(super) fn namespace_name_by_uri(expression: &str) -> bool {
+    expression.len() <= 4096
+        && expression
+            .strip_prefix("local-name(")
+            .or_else(|| expression.strip_prefix("namespace-uri("))
+            .and_then(|s| s.strip_prefix("namespace::*[string()="))
+            .and_then(|s| s.strip_suffix("])"))
+            .and_then(crate::xpath::static_string_experiment::quoted_literal)
+            // The shared axis splitter treats this sequence as a path boundary.
+            .is_some_and(|uri| uri.len() <= 128 && !uri.contains("/namespace::"))
 }

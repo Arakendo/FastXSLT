@@ -1542,9 +1542,9 @@ fn selected_positive_literal_number_refuses_adjacent_shapes() {
         "value='0000000000000001'",
         "value='1000000000000000'",
         "value='+1'",
-        "value='-1'",
-        "value='&apos;1&apos;'",
-        "value='1.0'",
+        "value='-1' format='1'",
+        "value='&apos;1&apos;' format='1'",
+        "value='1.0' format='(1)'",
         "value='1e1'",
         "value='１'",
         "value='1 + 1'",
@@ -2001,6 +2001,129 @@ fn named_any_roman_count_keeps_prior_matches_and_decimal_fallback() {
             selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
             FailureCategory::Unsupported,
             "{attrs}"
+        );
+    }
+}
+
+#[test]
+fn selected_unformatted_decimal_numbers_round_at_half() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:number value="1.0"/></xsl:template></xsl:stylesheet>"#;
+    let source = input("<r/>");
+    for (value, expected) in [
+        ("1.0", "1"),
+        ("-1", "-1"),
+        ("-0002", "-2"),
+        ("-2147483648", "-2147483648"),
+        ("-999999999999999", "-999999999999999"),
+        (".0", "0"),
+        (".499999", "0.499999"),
+        (".5", "1"),
+        (
+            ".00000000000000000000000000001",
+            "0.00000000000000000000000000001",
+        ),
+        (".50000000000000000000000000000000", "1"),
+        ("1999.499999999", "1999"),
+        ("1999.5", "2000"),
+        ("999.999999999999", "1000"),
+        ("99999999999999.5", "100000000000000"),
+    ] {
+        let style = sheet.replace("value=\"1.0", &format!("value=\"{value}"));
+        for profile in [false, true] {
+            super::source_arithmetic::measured_controls(
+                &compiler_program(&style, profile),
+                &source,
+                expected,
+                &[
+                    WorkDomain::XPathOperation,
+                    WorkDomain::ResultNode,
+                    WorkDomain::ResultTextByte,
+                ],
+            );
+        }
+    }
+    for value in [
+        "1.0000000000000",
+        "100000000000000.1",
+        "-1.2",
+        "-0",
+        "- 1",
+        "-1000000000000000",
+        "'-1'",
+        "0.5",
+        ".500000000000000000000000000000000",
+        ".5e1",
+        ".５",
+        "-.5",
+        ".5.5",
+        "2.",
+        "1.0e3",
+        "'1.5x'",
+        "1.５",
+    ] {
+        let style = sheet.replace("value=\"1.0", &format!("value=\"{value}"));
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{value}"
+        );
+    }
+    for version in ["2.0", "3.0"] {
+        for value in [".5", "1.0", "-1"] {
+            let style = sheet
+                .replacen("1.0", version, 1)
+                .replace("value=\"1.0", &format!("value=\"{value}"));
+            assert_eq!(
+                selected(&[(PRINCIPAL, &style)]).unwrap_err().category,
+                FailureCategory::Unsupported
+            );
+        }
+    }
+}
+
+#[test]
+fn selected_quoted_number_literals_use_shared_numeric_conversion() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:number value="'1999'"/></xsl:template></xsl:stylesheet>"#;
+    let source = input("<r/>");
+    for (value, expected) in [
+        ("'1999'", "1999"),
+        ("'1999.5'", "2000"),
+        ("&quot;0001&quot;", "1"),
+        ("'1.5'", "2"),
+        ("'999.499999999999'", "999"),
+    ] {
+        let style = sheet.replace("'1999'", value);
+        for profile in [false, true] {
+            super::source_arithmetic::measured_controls(
+                &compiler_program(&style, profile),
+                &source,
+                expected,
+                &[WorkDomain::XPathOperation, WorkDomain::ResultNode],
+            );
+        }
+    }
+    for value in [
+        "' 1'",
+        "'+1'",
+        "'0'",
+        "'.1'",
+        "'1e3'",
+        "'1' + '2'",
+        "'1234567890123456'",
+        "'1.0000000000000'",
+    ] {
+        let style = sheet.replace("'1999'", value);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{value}"
+        );
+    }
+    for version in ["2.0", "3.0"] {
+        let style = sheet.replacen("1.0", version, 1);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style)]).unwrap_err().category,
+            FailureCategory::Unsupported
         );
     }
 }

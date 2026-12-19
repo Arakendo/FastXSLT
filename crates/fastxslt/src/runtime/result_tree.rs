@@ -28,7 +28,10 @@ use super::{
 
 #[path = "result_tree/namespace_attachment.rs"]
 mod namespace_attachment;
+#[path = "result_tree/path_avt.rs"]
+mod path_avt;
 pub(super) use namespace_attachment::attach_namespaces;
+use path_avt::{materialize_source_path_avt, multi_path_avt};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum ResultNode {
@@ -657,6 +660,10 @@ fn materialize_attribute(
     charge_result_node(control, context.request_id)?;
     // Charge the retained copy here. The value helper also evaluates PI targets.
     let retained = match value {
+        LiteralAttributeValue::Xslt10ContextNamespaceCount(path) => {
+            let count = xslt10_context_namespace_count(context, path, control)?;
+            return retain_decimal_attribute(name, count, context.request_id, control);
+        }
         LiteralAttributeValue::ContextPosition => {
             return retain_decimal_attribute(
                 name,
@@ -824,7 +831,7 @@ fn materialize_text_avt(
             prefix,
             path,
             suffix,
-        } => materialize_source_path_avt(prefix, path, suffix, location, context, control),
+        } => materialize_source_path_avt(&[prefix], path, suffix, location, context, control),
         LiteralAttributeValue::Xslt10TextAndNormalizedPath {
             prefix,
             path,
@@ -1001,11 +1008,7 @@ fn materialize_for_each_path_string_value(
         control
             .charge(WorkDomain::XsltInstruction, 1)
             .map_err(|failure| control_failure(failure, context.request_id))?;
-        value.push_str(
-            &source
-                .string_value_controlled(selected, control)
-                .map_err(|failure| control_failure(failure, context.request_id))?,
-        );
+        path_avt::append_node(&mut value, source, selected, context, control)?;
     }
     Ok(value)
 }
@@ -1038,72 +1041,19 @@ fn materialize_path_string_literal_comparison(
     };
     let selected = evaluate_location_path_controlled(source, node, path, control)
         .map_err(|failure| control_failure(failure, context.request_id))?;
+    let mut result = "false";
     for selected in selected {
         control
             .charge(WorkDomain::XPathOperation, 1)
             .map_err(|failure| control_failure(failure, context.request_id))?;
-        if (source.string_value(selected) == expected) == equal {
-            return Ok("true".to_owned());
+        if path_avt::node_equals(source, selected, expected, context, control)? == equal {
+            result = "true";
+            break;
         }
     }
-    Ok("false".to_owned())
-}
-
-fn multi_path_avt(
-    expression: &Xslt10AvtExpression,
-    location: &crate::xdm::owned_tree_experiment::SourceLocation,
-    context: &AttributeContext<'_>,
-    control: &mut InvocationControl,
-) -> Result<String, ExecutionFailure> {
-    let mut value = String::new();
-    for part in &expression.parts {
-        match part {
-            Xslt10AvtPart::Text(text) => value.push_str(text),
-            Xslt10AvtPart::Path(path) => value.push_str(&materialize_source_path_avt(
-                "", path, "", location, context, control,
-            )?),
-            Xslt10AvtPart::PathUnion(alternatives) => value.push_str(
-                &materialize_source_path_union_avt(alternatives, location, context, control)?,
-            ),
-            Xslt10AvtPart::Numeric(expression) => {
-                let node = context.source_focus.map(|(_, node)| node);
-                value.push_str(&evaluate_binary_numeric_value(
-                    context.inputs,
-                    node,
-                    Some(super::SequenceFocus {
-                        position: context.focus_position,
-                        size: context.focus_size,
-                    }),
-                    expression,
-                    context.variables,
-                    control,
-                )?);
-            }
-        }
-    }
+    let mut value = source_attribute_avt_buffer(result.len(), context, control)?;
+    value.push_str(result);
     Ok(value)
-}
-
-fn materialize_source_path_union_avt(
-    alternatives: &[LocationPath],
-    location: &crate::xdm::owned_tree_experiment::SourceLocation,
-    context: &AttributeContext<'_>,
-    control: &mut InvocationControl,
-) -> Result<String, ExecutionFailure> {
-    let Some((source, node)) = context.source_focus else {
-        return Err(failure_at(
-            "XPDY0002",
-            FailureCategory::Invalid,
-            Some(context.request_id),
-            location.clone(),
-            "the source-path union attribute expression requires a source-node context",
-        ));
-    };
-    let selected = evaluate_location_path_union_controlled(source, node, alternatives, control)
-        .map_err(|failure| control_failure(failure, context.request_id))?;
-    Ok(selected
-        .first()
-        .map_or_else(String::new, |selected| source.string_value(*selected)))
 }
 
 fn context_local_name(
@@ -1113,9 +1063,8 @@ fn context_local_name(
     if context.namespace_focus.is_some() {
         return context_lexical_name(context, control);
     }
-    Ok(context
-        .context_name
-        .map_or_else(String::new, |name| name.local.clone()))
+    let local = context.context_name.map_or("", |name| name.local.as_str());
+    context_name_value(None, local, context, control)
 }
 
 fn context_lexical_name(
@@ -1126,23 +1075,35 @@ fn context_lexical_name(
         .charge(WorkDomain::XPathNodeVisit, 1)
         .map_err(|failure| control_failure(failure, context.request_id))?;
     if let Some(namespace) = context.namespace_focus {
-        control
-            .charge(WorkDomain::ResultTextByte, namespace.prefix().len())
-            .map_err(|failure| control_failure(failure, context.request_id))?;
-        return Ok(namespace.prefix().to_owned());
+        return context_name_value(None, namespace.prefix(), context, control);
     }
     let Some((source, node)) = context.source_focus else {
-        return Ok(context
-            .context_name
-            .map_or_else(String::new, |name| name.local.clone()));
+        let local = context.context_name.map_or("", |name| name.local.as_str());
+        return context_name_value(None, local, context, control);
     };
     let Some(name) = source.name(node) else {
         return Ok(String::new());
     };
-    Ok(source.prefix(node).map_or_else(
-        || name.local.clone(),
-        |prefix| format!("{prefix}:{}", name.local),
-    ))
+    context_name_value(source.prefix(node), &name.local, context, control)
+}
+
+fn context_name_value(
+    prefix: Option<&str>,
+    local: &str,
+    context: &AttributeContext<'_>,
+    control: &mut InvocationControl,
+) -> Result<String, ExecutionFailure> {
+    let bytes = prefix.map_or(0, |p| p.len() + 1) + local.len();
+    if bytes == 0 {
+        return Ok(String::new());
+    }
+    let mut result = source_attribute_avt_buffer(bytes, context, control)?;
+    if let Some(prefix) = prefix {
+        result.push_str(prefix);
+        result.push(':');
+    }
+    result.push_str(local);
+    Ok(result)
 }
 
 fn materialize_normalized_source_path_avt(
@@ -1241,10 +1202,14 @@ fn materialize_variable_and_path_avt(
     control: &mut InvocationControl,
 ) -> Result<String, ExecutionFailure> {
     let variable = attribute_variable_string(variable, location, context, control)?;
-    let mut prefix = String::with_capacity(variable.len() + separator.len());
-    prefix.push_str(&variable);
-    prefix.push_str(separator);
-    materialize_source_path_avt(&prefix, path, "", location, context, control)
+    materialize_source_path_avt(
+        &[&variable, separator],
+        path,
+        "",
+        location,
+        context,
+        control,
+    )
 }
 
 fn attribute_variable_string(
@@ -1292,35 +1257,6 @@ fn materialize_context_integer_increment(
             )
         })
         .map(|value| value.to_string())
-}
-
-fn materialize_source_path_avt(
-    prefix: &str,
-    path: &LocationPath,
-    suffix: &str,
-    location: &crate::xdm::owned_tree_experiment::SourceLocation,
-    context: &AttributeContext<'_>,
-    control: &mut InvocationControl,
-) -> Result<String, ExecutionFailure> {
-    let Some((source, node)) = context.source_focus else {
-        return Err(failure_at(
-            "XPDY0002",
-            FailureCategory::Invalid,
-            Some(context.request_id),
-            location.clone(),
-            "the source-path attribute expression requires a source-node context",
-        ));
-    };
-    let selected = evaluate_location_path_controlled(source, node, path, control)
-        .map_err(|failure| control_failure(failure, context.request_id))?;
-    let selected_value = selected
-        .first()
-        .map_or_else(String::new, |selected| source.string_value(*selected));
-    let mut result = String::with_capacity(prefix.len() + selected_value.len() + suffix.len());
-    result.push_str(prefix);
-    result.push_str(&selected_value);
-    result.push_str(suffix);
-    Ok(result)
 }
 
 fn source_attribute_avt_buffer(

@@ -1263,3 +1263,40 @@ fn root_template_preserves_whitespace_only_in_its_own_constructor() {
         );
     }
 }
+
+#[test]
+fn matched_namespace_names_filter_on_binding_value() {
+    let sheet = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0" xmlns:t="urn:t">
+<xsl:output method="text"/>
+<xsl:template match="/t:a"><xsl:value-of select="local-name(namespace::*[string()='http://example/p'])"/>|<xsl:value-of select="namespace-uri(namespace::*[string()='http://example/p'])"/>|<xsl:value-of select="local-name(namespace::*[string()='urn:t'])"/>|<xsl:value-of select="local-name(namespace::*[string()='missing'])"/></xsl:template>
+</xsl:stylesheet>"#;
+    let input = source_numbers::input(
+        r#"<a xmlns="urn:t" xmlns:z="http://example/p" xmlns:b="http://example/p"/>"#,
+    );
+    for profile in [false, true] {
+        source_arithmetic::measured_controls(
+            &compiler_program(sheet, profile),
+            &input,
+            "b|||",
+            &[
+                WorkDomain::XdmStringValueNode,
+                WorkDomain::ResultTextByte,
+                WorkDomain::XsltInstruction,
+            ],
+        );
+    }
+    for bad in [
+        sheet.replace("local-name(", "count("),
+        sheet.replace("string()=", "string()!="),
+        sheet.replace("missing", "missing'][string()='x"),
+        sheet.replace("missing", "urn:x/namespace::y"),
+        sheet.replace("missing", &"a".repeat(129)),
+        sheet.replace("1.0", "2.0"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}

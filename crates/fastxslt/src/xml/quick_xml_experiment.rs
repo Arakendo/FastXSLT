@@ -509,7 +509,7 @@ fn parse_bytes(
                 let (attributes, default_namespaces) = resolve_attributes(
                     &reader,
                     &element,
-                    start,
+                    &span,
                     internal_entities.as_ref(),
                     control,
                 )?;
@@ -554,7 +554,7 @@ fn parse_bytes(
                 let (attributes, default_namespaces) = resolve_attributes(
                     &reader,
                     &element,
-                    start,
+                    &span,
                     internal_entities.as_ref(),
                     control,
                 )?;
@@ -790,10 +790,11 @@ fn resolve_end_name(
 fn resolve_attributes(
     reader: &NsReader<&[u8]>,
     element: &BytesStart<'_>,
-    offset: usize,
+    tag_span: &Range<usize>,
     entities: Option<&InternalEntities>,
     control: &mut InvocationControl,
 ) -> Result<(Vec<XmlAttribute>, Vec<NamespaceBinding>), ParseFailure> {
+    let offset = tag_span.start;
     let mut names = Vec::new();
     let mut default_namespaces = Vec::new();
     let mut expanded_names = HashSet::new();
@@ -834,26 +835,20 @@ fn resolve_attributes(
             prefix,
             value,
             is_id: declared_type == Some(DeclaredAttributeType::Id),
-            span: offset..usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX),
+            span: tag_span.clone(),
         });
     }
     if let Some(entities) = entities {
         for attribute in entities
             .default_attributes(&lexical_element_name, &lexical_names)
-            .map_err(|failure| {
-                map_dtd_failure(
-                    failure,
-                    offset..usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX),
-                    offset,
-                )
-            })?
+            .map_err(|failure| map_dtd_failure(failure, tag_span.clone(), offset))?
         {
             if attribute.name == "xmlns" || attribute.name.starts_with("xmlns:") {
                 default_namespaces.push(redundant_dtd_namespace_binding(
                     reader,
                     &attribute.name,
                     &attribute.value,
-                    offset,
+                    tag_span,
                 )?);
                 continue;
             }
@@ -874,7 +869,7 @@ fn resolve_attributes(
                     .map(|(prefix, _)| prefix.to_owned()),
                 value: attribute.value,
                 is_id: attribute.declared_type == DeclaredAttributeType::Id,
-                span: offset..usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX),
+                span: tag_span.clone(),
             });
         }
     }
@@ -885,8 +880,9 @@ fn redundant_dtd_namespace_binding(
     reader: &NsReader<&[u8]>,
     name: &str,
     value: &str,
-    offset: usize,
+    tag_span: &Range<usize>,
 ) -> Result<NamespaceBinding, ParseFailure> {
+    let offset = tag_span.start;
     let prefix = if name == "xmlns" {
         None
     } else {
@@ -895,7 +891,7 @@ fn redundant_dtd_namespace_binding(
         };
         if prefix.is_empty() || prefix.contains(':') {
             return Err(ParseFailure::DtdUnsupported {
-                span: offset..usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX),
+                span: tag_span.clone(),
                 detail: "malformed DTD-derived namespace declaration remains unsupported"
                     .to_owned(),
             });
@@ -919,7 +915,7 @@ fn redundant_dtd_namespace_binding(
     let unused_prefixed_binding = prefix.is_some() && current.is_none();
     if !equivalent && !unused_prefixed_binding {
         return Err(ParseFailure::DtdUnsupported {
-            span: offset..usize::try_from(reader.buffer_position()).unwrap_or(usize::MAX),
+            span: tag_span.clone(),
             detail: "DTD-derived default namespaces or prefixed declarations that change an existing binding require pre-tokenization namespace semantics"
                 .to_owned(),
         });
@@ -1285,6 +1281,67 @@ mod tests {
                 matches!(event, OwnedXmlEvent::Text { value, .. } if value == "olé")
             }));
         }
+    }
+
+    #[test]
+    fn attribute_spans_use_original_bytes_for_both_start_tag_forms() {
+        let xml = r#"<!DOCTYPE root [<!ELEMENT root (item,item)><!ELEMENT item EMPTY><!ATTLIST item extra CDATA "default">]><root><!--é😀--><item a="ß"></item><item b="2"/></root>"#;
+        for bytes in [
+            xml.as_bytes().to_vec(),
+            [0xff, 0xfe]
+                .into_iter()
+                .chain(xml.encode_utf16().flat_map(u16::to_le_bytes))
+                .collect(),
+            [0xfe, 0xff]
+                .into_iter()
+                .chain(xml.encode_utf16().flat_map(u16::to_be_bytes))
+                .collect(),
+        ] {
+            let doc =
+                parse_document_with_internal_subset("memory:attrs", &bytes, LIMITS, DTD_LIMITS)
+                    .unwrap();
+            let mut tags = [r#"<item a="ß">"#, r#"<item b="2"/>"#].into_iter();
+            for event in doc.events {
+                if let OwnedXmlEvent::Start {
+                    attributes, span, ..
+                } = event
+                    && !attributes.is_empty()
+                {
+                    let tag = tags.next().unwrap();
+                    let start = xml.find(tag).unwrap();
+                    let offset = |i| {
+                        if bytes == xml.as_bytes() {
+                            i
+                        } else {
+                            2 + 2 * xml[..i].encode_utf16().count()
+                        }
+                    };
+                    assert_eq!(span, offset(start)..offset(start + tag.len()));
+                    assert_eq!(attributes.len(), 2);
+                    for attribute in attributes {
+                        assert_eq!(attribute.span, span);
+                    }
+                }
+            }
+            assert_eq!(tags.next(), None);
+        }
+    }
+
+    #[test]
+    fn rejected_namespace_default_reports_original_utf16_tag() {
+        let xml = r#"<!DOCTYPE root [<!ELEMENT root (item)><!ELEMENT item EMPTY><!ATTLIST item xmlns:x CDATA #FIXED "urn:changed">]><root xmlns:x="urn:x"><item/></root>"#;
+        let bytes: Vec<_> = [0xff, 0xfe]
+            .into_iter()
+            .chain(xml.encode_utf16().flat_map(u16::to_le_bytes))
+            .collect();
+        let err =
+            parse_document_with_internal_subset("memory:conflict", &bytes, LIMITS, DTD_LIMITS)
+                .unwrap_err();
+        let ParseFailure::DtdUnsupported { span, .. } = err.failure else {
+            panic!("expected namespace conflict")
+        };
+        let start = 2 + 2 * xml.find("<item/>").unwrap();
+        assert_eq!(span, start..start + 2 * "<item/>".len());
     }
 
     #[test]
