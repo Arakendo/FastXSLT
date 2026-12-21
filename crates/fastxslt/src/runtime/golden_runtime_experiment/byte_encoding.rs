@@ -10,7 +10,7 @@ use super::{ExecutionFailure, FailureCategory, SemanticResult, control_failure, 
 
 #[path = "reference_encoding.rs"]
 mod reference_encoding;
-pub(super) use reference_encoding::encode_reference_xml;
+pub(super) use reference_encoding::{encode_reference_xml, encode_us_ascii_text};
 
 pub(super) fn encode_iso_8859_1_text(
     value: &str,

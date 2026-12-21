@@ -345,6 +345,27 @@ fn literal_key_with_named_tail(expression: &str, separator: &str) -> bool {
         })
 }
 
+pub(super) fn descendant_match_pattern(
+    expression: &str,
+    pattern: &crate::xslt::golden_semantics_experiment::MatchPattern,
+) -> bool {
+    use crate::xslt::golden_semantics_experiment::MatchPattern;
+    let MatchPattern::Xslt10KeyLookup(lookup) = pattern else {
+        return false;
+    };
+    expression.len() <= 4096
+        && expression.is_ascii()
+        && lookup.predicate.is_none()
+        && lookup.tail.as_ref().is_some_and(|path| {
+            expression.rsplit_once("//").is_some_and(|(call, tail)| {
+                literal_key(call)
+                    && (path.is_named_descendant_with_child_attribute_prefix()
+                        || path.is_descendant_pair_with_child_attribute_then_child_value()
+                        || (path.has_no_predicates() && named_child_pair(tail)))
+            })
+        })
+}
+
 pub(super) fn static_pattern(
     expression: &str,
     pattern: &crate::xslt::golden_semantics_experiment::MatchPattern,

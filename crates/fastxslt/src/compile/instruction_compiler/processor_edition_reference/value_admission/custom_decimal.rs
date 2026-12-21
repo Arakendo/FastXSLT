@@ -11,7 +11,8 @@ enum Symbols {
 }
 
 fn symbols(document: &Document, element: NodeId) -> Option<Symbols> {
-    if document.attributes(element).len() != 2 {
+    let named = optional_attribute(document, element, None, "name").is_some();
+    if document.attributes(element).len() != 2 + usize::from(named) {
         return None;
     }
     let symbol = |name| {
@@ -19,7 +20,7 @@ fn symbols(document: &Document, element: NodeId) -> Option<Symbols> {
             .parse::<char>()
             .ok()
     };
-    if let Some(digit) = symbol("digit") {
+    if !named && let Some(digit) = symbol("digit") {
         let separator = symbol("pattern-separator")?;
         return (digit != separator
             && passive_negative_prefix(digit)
@@ -54,7 +55,13 @@ fn declaration(document: &Document) -> Option<NodeId> {
         .find(|n| is_xslt_element(document, *n, "decimal-format"))
 }
 
-fn named_minus_picture(document: &Document, expression: &str) -> Option<bool> {
+fn separator_picture(picture: &str, decimal: char, grouping: char) -> bool {
+    picture
+        .chars()
+        .all(|c| matches!(c, '0' | '#') || c == decimal || c == grouping)
+}
+
+fn named_picture(document: &Document, expression: &str) -> Option<bool> {
     let body = expression
         .strip_prefix("format-number(")?
         .strip_suffix(')')?;
@@ -65,11 +72,29 @@ fn named_minus_picture(document: &Document, expression: &str) -> Option<bool> {
     let picture = xpath_string_literal(picture)?;
     let name = xpath_string_literal(name)?;
     let element = declaration(document)?;
+    if optional_attribute(document, element, None, "name") != Some(name)
+        || !(1..=128).contains(&picture.len())
+    {
+        return Some(false);
+    }
+    if let Some(Symbols::DecimalAndGrouping(decimal, grouping)) = symbols(document, element) {
+        return Some(
+            format_numeric_literal(number) && separator_picture(picture, decimal, grouping),
+        );
+    }
     let sign = optional_attribute(document, element, None, "minus-sign")?;
+    if optional_attribute(document, element, None, "infinity").is_some() {
+        return Some(
+            numeric_shape(picture)
+                && number.split_once(" div ").is_some_and(|(left, right)| {
+                    let left = left.trim();
+                    !left.starts_with('+') && left.parse::<i32>().is_ok() && right.trim() == "0"
+                }),
+        );
+    }
     let product = format_literal_product(number);
     Some(
         (format_numeric_literal(number) || product)
-            && (1..=128).contains(&picture.len())
             && (numeric_shape(picture)
                 || (!product
                     && picture
@@ -79,8 +104,7 @@ fn named_minus_picture(document: &Document, expression: &str) -> Option<bool> {
                 || (product
                     && picture.split_once(';').is_some_and(|(positive, negative)| {
                         numeric_shape(positive) && numeric_shape(negative)
-                    })))
-            && optional_attribute(document, element, None, "name") == Some(name),
+                    }))),
     )
 }
 
@@ -88,7 +112,7 @@ pub(in super::super) fn custom_decimal_picture(document: &Document, expression: 
     if expression.len() > 4096 {
         return false;
     }
-    if let Some(admitted) = named_minus_picture(document, expression) {
+    if let Some(admitted) = named_picture(document, expression) {
         return admitted;
     }
     let Some((number, picture)) = expression
@@ -107,14 +131,15 @@ pub(in super::super) fn custom_decimal_picture(document: &Document, expression: 
     if picture.strip_prefix('-').is_some_and(numeric_shape) {
         return true;
     }
-    let Some(pair) = declaration(document).and_then(|n| symbols(document, n)) else {
+    let Some(pair) = declaration(document)
+        .filter(|&n| optional_attribute(document, n, None, "name").is_none())
+        .and_then(|n| symbols(document, n))
+    else {
         return false;
     };
     let (digit, separator) = match pair {
         Symbols::DecimalAndGrouping(decimal, grouping) => {
-            return picture
-                .chars()
-                .all(|c| matches!(c, '0' | '#') || c == decimal || c == grouping);
+            return separator_picture(picture, decimal, grouping);
         }
         Symbols::DigitAndPattern(digit, separator) => (digit, separator),
     };

@@ -487,3 +487,40 @@ fn any_element_wildcard_counts_elements_and_resets_before_counting() {
         );
     }
 }
+
+#[test]
+fn multiple_affixed_alphabetic_token_keeps_empty_list_affixes() {
+    let xml = "<r><x/><g><x/><h/><g><x/><h><g/><g><x/></g></h></g></g></r>";
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="x"><xsl:number level="multiple" count="g|h" format="A."/>;</xsl:template>
+        </xsl:stylesheet>"#;
+    check(xml, sheet, ".;A.;A.B.;A.B.A.B.;");
+    check(
+        xml,
+        &sheet.replace("A.", "*%A|+"),
+        "*%|+;*%A|+;*%A.B|+;*%A.B.A.B|+;",
+    );
+    let suffix = " ".repeat(63);
+    check(
+        xml,
+        &sheet.replace("A.", &format!("A{suffix}")),
+        &format!("{suffix};A{suffix};A.B{suffix};A.B.A.B{suffix};"),
+    );
+    for guarded in [
+        sheet.replace("A.", "A"),
+        sheet.replace("A.", "a."),
+        sheet.replace("A.", "(A.A)"),
+        sheet.replace("A.", "A{1}"),
+        sheet.replace("A.", &format!("A{suffix}.")),
+        sheet.replace("count=", "from='r' count="),
+        sheet.replace("count=", "grouping-size='3' count="),
+        sheet.replace("1.0", "2.0"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &guarded)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{guarded}"
+        );
+    }
+}

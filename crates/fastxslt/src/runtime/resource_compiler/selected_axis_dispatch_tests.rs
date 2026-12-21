@@ -899,3 +899,202 @@ fn selected_following_sibling_node_dispatch_exclusions() {
         assert_eq!(err.location.unwrap().resource, PRINCIPAL);
     }
 }
+
+#[test]
+fn paired_path_element_uses_first_node_of_each_path() {
+    use self::composition::{controls, input};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="/"><out><xsl:element name="{r/n}" namespace="{r/n/@uri}"/></out></xsl:template>
+    </xsl:stylesheet>"#;
+    for profile in [true, false] {
+        let program = compiler_program(style, profile);
+        for (xml, expected) in [
+            (
+                "<r><n uri=''>a</n><n uri='urn:b'>b</n></r>",
+                "<out><a></a></out>",
+            ),
+            (
+                "<r><n>a</n><n uri='urn:b'>b</n></r>",
+                r#"<out><a xmlns="urn:b"></a></out>"#,
+            ),
+            (
+                "<r><n uri='urn:c'>c</n></r>",
+                r#"<out><c xmlns="urn:c"></c></out>"#,
+            ),
+        ] {
+            controls(&program, &input(xml), expected);
+        }
+        let error = execute(
+            &program,
+            &input("<r><n uri='urn:v'>bad name</n></r>"),
+            "invalid",
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap_err();
+        assert!(error.contains("XTDE0820"), "{error}");
+    }
+    for other in [
+        style.replace("1.0", "2.0"),
+        style.replace("r/n/@uri", "r/m/@uri"),
+        style.replace("r/n/@uri", "r/n/@*"),
+        style.replace("{r/n}", "pre{r/n}"),
+        style.replace(r#"}"/>"#, r#"}">body</xsl:element>"#),
+        style.replace(r#"}"/>"#, r#"}" use-attribute-sets="x"/>"#),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn literal_element_namespace_path_observes_empty_and_reserved_namespaces() {
+    use self::composition::{controls, input};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="/"><xsl:element name="_item" namespace="{r/n/@uri}"/></xsl:template>
+    </xsl:stylesheet>"#;
+    for profile in [true, false] {
+        let program = compiler_program(style, profile);
+        let reserved = input("<r><n uri='http://www.w3.org/2000/xmlns/'/></r>");
+        let error = execute(
+            &program,
+            &reserved,
+            "reserved",
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap_err();
+        assert!(error.contains("XTDE0835"), "{error}");
+        for (xml, expected) in [
+            ("<r><n/></r>", "<_item></_item>"),
+            ("<r><n uri=''/></r>", "<_item></_item>"),
+            (
+                "<r><n uri='urn:x'/><n uri='urn:y'/></r>",
+                r#"<_item xmlns="urn:x"></_item>"#,
+            ),
+        ] {
+            controls(&program, &input(xml), expected);
+        }
+    }
+    for (old, new) in [
+        ("1.0", "2.0"),
+        ("_item", "p:item"),
+        ("r/n/@uri", "r/@uri"),
+        ("r/n/@uri", "r/n/@*"),
+        ("{r/n/@uri}", "pre{r/n/@uri}"),
+        (r#"}"/>"#, r#"}">content</xsl:element>"#),
+        (r#"}"/>"#, r#"}" use-attribute-sets="set"/>"#),
+    ] {
+        let other = style.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn child_name_path_uses_stylesheet_prefix_unless_overridden() {
+    use self::composition::{controls, input};
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:style">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="r"><xsl:element name="{n}"/></xsl:template>
+    </xsl:stylesheet>"#;
+    let source = input("<r xmlns:p='urn:source'><n>p:item</n><n>other</n></r>");
+    for profile in [true, false] {
+        let program = compiler_program(style, profile);
+        for (xml, code) in [
+            ("<r xmlns:q='urn:source'><n>q:item</n></r>", "XTDE0830"),
+            ("<r/>", "XTDE0820"),
+        ] {
+            let error = execute(
+                &program,
+                &input(xml),
+                "invalid",
+                &mut InvocationControl::unbounded(),
+            )
+            .unwrap_err();
+            assert!(error.contains(code), "{error}");
+        }
+        controls(
+            &program,
+            &source,
+            r#"<p:item xmlns:p="urn:style"></p:item>"#,
+        );
+        let explicit = style.replace(r#"{n}""#, r#"{n}" namespace="urn:override""#);
+        let overridden = compiler_program(&explicit, profile);
+        controls(
+            &overridden,
+            &source,
+            r#"<p:item xmlns:p="urn:override"></p:item>"#,
+        );
+        controls(
+            &overridden,
+            &input("<r><n>item</n></r>"),
+            r#"<item xmlns="urn:override"></item>"#,
+        );
+    }
+    for (old, new) in [
+        ("1.0", "2.0"),
+        ("{n}", "{p:n}"),
+        ("{n}", "{a/n}"),
+        ("{n}", "{n}x"),
+        (r#"}"/>"#, r#"}" namespace="{u}"/>"#),
+        (r#"}"/>"#, r#"}">text</xsl:element>"#),
+        (r#"}"/>"#, r#"}" use-attribute-sets="set"/>"#),
+    ] {
+        let other = style.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn computed_text_positions_follow_coalesced_children_and_restart_per_parent() {
+    use self::composition::{controls, input};
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="/"><out><xsl:apply-templates/></out></xsl:template>
+        <xsl:template match="group"><xsl:for-each select="text()">
+            <xsl:element name="part{position()}"><xsl:value-of select="."/></xsl:element>
+        </xsl:for-each></xsl:template>
+    </xsl:stylesheet>"#;
+    let source = input(
+        "<r><group>A<![CDATA[B]]>C<skip>ignored</skip>D<!--c-->E</group><group>F</group></r>",
+    );
+    for profile in [true, false] {
+        controls(
+            &compiler_program(style, profile),
+            &source,
+            "<out><part1>ABC</part1><part2>D</part2><part3>E</part3><part1>F</part1></out>",
+        );
+    }
+    for (old, new) in [
+        ("1.0", "2.0"),
+        ("text()", "*"),
+        ("part{position()}", "{position()}"),
+        ("part{position()}", "part{position()}x"),
+        ("part{position()}", "part{last()}"),
+        ("<xsl:element ", "<xsl:element namespace='urn:x' "),
+        ("<xsl:value-of", "text<xsl:value-of"),
+        (r#"select=".""#, r#"select="name()""#),
+        ("<xsl:element ", "<xsl:sort/><xsl:element "),
+    ] {
+        let other = style.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}

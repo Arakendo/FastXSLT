@@ -49,7 +49,12 @@ pub(super) fn compile_computed_element_after_attribute_validation(
 ) -> Result<Instruction, CompileFailure> {
     let name = required_attribute(document, element, None, "name")?;
     let namespace = optional_attribute(document, element, None, "namespace");
-    let namespace_override = compile_dynamic_element_namespace(document, element, namespace)?;
+    let namespace_override = compile_dynamic_element_namespace(
+        document,
+        element,
+        namespace,
+        uses_xslt10_compatibility(document, element),
+    )?;
     if matches!(name.trim(), "{name()}" | "{name(.)}") {
         let ComputedElementContent {
             attribute_set_names,
@@ -130,14 +135,25 @@ pub(super) fn compile_selected_legacy_dynamic_element(
     ) -> Result<Vec<Instruction>, CompileFailure>,
 ) -> Result<Instruction, CompileFailure> {
     let lexical = required_attribute(document, element, None, "name")?;
-    let name = compile_dynamic_element_name(document, element, lexical)?.ok_or_else(|| {
-        unsupported(
-            "FXST1047",
-            "selected dynamic name is outside the admitted grammar",
-            document.location(element),
-        )
-    })?;
-    compile_legacy_dynamic_element(document, element, name, None, lower_body)
+    let namespace = compile_dynamic_element_namespace(
+        document,
+        element,
+        optional_attribute(document, element, None, "namespace"),
+        true,
+    )?;
+    let name =
+        if is_ascii_ncname(lexical) && matches!(namespace, Some(DynamicNamespaceValue::Path(_))) {
+            DynamicElementName::Literal(lexical.to_owned())
+        } else {
+            compile_dynamic_element_name(document, element, lexical)?.ok_or_else(|| {
+                unsupported(
+                    "FXST1047",
+                    "selected dynamic name is outside the admitted grammar",
+                    document.location(element),
+                )
+            })?
+        };
+    compile_legacy_dynamic_element(document, element, name, namespace, lower_body)
 }
 
 fn compile_legacy_dynamic_element(
@@ -198,6 +214,7 @@ fn compile_dynamic_element_namespace(
     document: &Document,
     element: NodeId,
     lexical: Option<&str>,
+    allow_path: bool,
 ) -> Result<Option<DynamicNamespaceValue>, CompileFailure> {
     let Some(lexical) = lexical else {
         return Ok(None);
@@ -205,7 +222,7 @@ fn compile_dynamic_element_namespace(
     if !lexical.contains(['{', '}']) {
         return Ok(Some(DynamicNamespaceValue::Static(lexical.to_owned())));
     }
-    if uses_xslt10_compatibility(document, element)
+    if allow_path
         && let Some(expression) = lexical
             .strip_prefix('{')
             .and_then(|value| value.strip_suffix('}'))

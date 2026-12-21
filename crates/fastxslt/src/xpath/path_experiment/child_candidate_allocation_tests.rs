@@ -329,3 +329,73 @@ fn preceding_sibling_refusal_allocation_is_independent_of_parent_width() {
     }
     assert_eq!(observations[0], observations[1]);
 }
+
+#[test]
+fn nested_prefix_scratch_is_independent_of_attribute_length() {
+    let path = parse_location_path("level[name[starts-with(@first,'雪')]]", location()).unwrap();
+    let mut peaks = Vec::new();
+    for width in [64, 65_536] {
+        let xml = format!(
+            "<r><level><name first='雪{}'/></level></r>",
+            "a".repeat(width)
+        );
+        let document = Document::from_parsed(
+            parse_document(
+                "memory:prefix",
+                xml.as_bytes(),
+                ParseLimits {
+                    max_events: 32,
+                    max_depth: 8,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let root = document.children(document.document_node())[0];
+        let mut control = InvocationControl::unbounded();
+        let stats = allocation_counter::measure(|| {
+            assert_eq!(
+                evaluate_location_path_controlled(&document, root, &path, &mut control).unwrap(),
+                document.children(root)
+            );
+        });
+        assert_eq!(stats.bytes_current, 0);
+        peaks.push(stats.bytes_max);
+    }
+    println!("nested prefix scratch {peaks:?}");
+    assert_eq!(peaks[0], peaks[1]);
+}
+
+#[test]
+fn child_literal_comparisons_do_not_copy_the_compared_payload() {
+    let path = parse_xslt10_location_path("v[n='short']", location()).unwrap();
+    let mut peaks = Vec::new();
+    for width in [64, 65536] {
+        let xml = format!("<r><v><n>short<b>{}</b></n></v></r>", "x".repeat(width));
+        let doc = Document::from_parsed(
+            parse_document(
+                "memory:compare",
+                xml.as_bytes(),
+                ParseLimits {
+                    max_events: 20,
+                    max_depth: 8,
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let root = doc.children(doc.document_node())[0];
+        let mut control = InvocationControl::unbounded();
+        let stats = allocation_counter::measure(|| {
+            assert!(
+                evaluate_location_path_controlled(&doc, root, &path, &mut control)
+                    .unwrap()
+                    .is_empty()
+            );
+        });
+        assert_eq!(stats.bytes_current, 0);
+        peaks.push(stats.bytes_max);
+    }
+    println!("child comparison peaks {peaks:?}");
+    assert_eq!(peaks[0], peaks[1]);
+}

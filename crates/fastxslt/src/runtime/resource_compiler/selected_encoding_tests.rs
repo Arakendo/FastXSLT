@@ -35,6 +35,106 @@ fn source() -> Document {
 }
 
 #[test]
+fn explicit_ascii_xml_preserves_the_declaration_and_byte_controls() {
+    use crate::execution_control_experiment::{CancellationToken, WorkLimits};
+
+    for encoding in ["US-ASCII", "us-Ascii"] {
+        let sheet = output_stylesheet(
+            "1.0",
+            &format!("<xsl:output encoding='{encoding}' method='xml'/>"),
+            "<out>A&amp;B</out>",
+        );
+        let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        let result = execute_program(
+            &compiled,
+            &source(),
+            "ascii",
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap();
+        let expected = format!(r#"<?xml version="1.0" encoding="{encoding}"?><out>A&amp;B</out>"#);
+        let render = |limit, control: &mut InvocationControl| {
+            serialize_xml_bytes(&result, &compiled.output, "ascii", limit, control)
+        };
+        let n = expected.len();
+        assert_eq!(
+            render(n - 1, &mut InvocationControl::unbounded())
+                .unwrap_err()
+                .code,
+            "FXSR0002"
+        );
+        let mut short = InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                serialized_bytes: n - 1,
+                ..WorkLimits::unbounded()
+            },
+        );
+        assert_eq!(render(n, &mut short).unwrap_err().code, "FXCT0002");
+        let mut cancelled =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::SerializedByte, 1);
+        assert_eq!(render(n, &mut cancelled).unwrap_err().code, "FXCT0001");
+        let mut control = InvocationControl::unbounded();
+        assert_eq!(render(n, &mut control).unwrap(), expected.as_bytes());
+        assert_eq!(control.consumed(WorkDomain::SerializedByte), n);
+    }
+}
+
+#[test]
+fn explicit_ascii_xml_rejects_non_ascii_and_unproved_output_combinations() {
+    let declaration = "<xsl:output method='xml' encoding='US-ASCII'/>";
+    let sheet = output_stylesheet("1.0", declaration, "<out>é</out>");
+    let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+    let result = execute_program(
+        &compiled,
+        &source(),
+        "ascii",
+        &mut InvocationControl::unbounded(),
+    )
+    .unwrap();
+    assert_eq!(
+        serialize_xml_bytes(
+            &result,
+            &compiled.output,
+            "ascii",
+            4096,
+            &mut InvocationControl::unbounded()
+        )
+        .unwrap_err()
+        .code,
+        "FXSR1009"
+    );
+    for other in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("method='xml'", ""),
+        sheet.replace("method='xml'", "method='html'"),
+        sheet.replace("method='xml'", "method='text'"),
+        sheet.replace("method='xml'", "method='xml' cdata-section-elements='out'"),
+        sheet.replace(
+            declaration,
+            &format!("{declaration}<xsl:output indent='no'/>"),
+        ),
+        sheet.replace("<out>", "<out xmlns='urn:q'>"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+    let parent = output_stylesheet("1.0", "<xsl:include href='child.xsl'/>", "<r/>");
+    assert_eq!(
+        selected(&[
+            (PRINCIPAL, &parent),
+            ("https://example.invalid/child.xsl", &sheet)
+        ])
+        .unwrap_err()
+        .category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
 fn selected_latin1_bytes_and_guarded_encodings() {
     for version in ["1.0", "2.0", "3.0"] {
         for encoding in ["ISO-8859-1", "iso-8859-1"] {

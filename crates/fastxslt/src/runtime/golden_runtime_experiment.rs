@@ -28,6 +28,9 @@ use crate::xslt::golden_semantics_experiment::{
 
 #[path = "atomic_template_executor.rs"]
 mod atomic_template_executor;
+#[path = "golden_runtime_experiment/markup_recovery.rs"]
+mod markup_recovery;
+
 #[cfg(any(test, feature = "workbench"))]
 #[path = "golden_runtime_experiment/byte_encoding.rs"]
 mod byte_encoding;
@@ -1173,8 +1176,7 @@ fn execute_node_constructor(
         Instruction::Xslt10CommentNode { body, .. } => {
             let value =
                 execute_xslt10_text_constructor_value(inputs, body, execution, scope, control)?;
-            let value = recover_xslt10_comment_content(&value);
-            construct_comment(&value, inputs.request_id, control)
+            markup_recovery::comment(value, inputs.request_id, control)
         }
         Instruction::Attribute {
             attribute,
@@ -1233,8 +1235,7 @@ fn execute_xslt10_processing_instruction(
         ));
     }
     let value = execute_xslt10_text_constructor_value(inputs, body, execution, scope, control)?;
-    let value = value.replace("?>", "? >");
-    construct_processing_instruction(&target, &value, inputs.request_id, control)
+    markup_recovery::processing_instruction(target, value, inputs.request_id, control)
 }
 
 fn is_ascii_ncname(value: &str) -> bool {
@@ -1265,20 +1266,6 @@ fn execute_xslt10_text_constructor_value(
             _ => None,
         })
         .collect())
-}
-
-fn recover_xslt10_comment_content(value: &str) -> String {
-    let characters = value.chars().collect::<Vec<_>>();
-    let mut recovered = String::with_capacity(value.len() + 1);
-    for (index, character) in characters.iter().copied().enumerate() {
-        recovered.push(character);
-        if character == '-'
-            && (characters.get(index + 1) == Some(&'-') || index + 1 == characters.len())
-        {
-            recovered.push(' ');
-        }
-    }
-    recovered
 }
 
 fn execute_attribute_instruction(

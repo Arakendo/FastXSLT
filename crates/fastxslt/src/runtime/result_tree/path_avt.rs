@@ -127,21 +127,6 @@ pub(super) fn append_node(
     })
 }
 
-pub(super) fn node_equals(
-    source: &super::Document,
-    node: super::NodeId,
-    expected: &str,
-    context: &AttributeContext<'_>,
-    control: &mut InvocationControl,
-) -> Result<bool, ExecutionFailure> {
-    let mut remaining = Some(expected);
-    visit(source, node, context, control, &mut |part, _| {
-        remaining = remaining.and_then(|tail| tail.strip_prefix(part));
-        Ok(())
-    })?;
-    Ok(remaining == Some(""))
-}
-
 fn visit(
     source: &super::Document,
     node: super::NodeId,

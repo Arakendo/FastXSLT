@@ -223,6 +223,8 @@ fn path_valued_attribute_name_retains_static_namespace_override() {
 
 #[test]
 fn xslt10_path_valued_attribute_namespace_uses_first_node_string_value() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
+
     let stylesheet = document(
         "memory:dynamic-attribute-namespace.xsl",
         br#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><out><xsl:attribute name="{docs/a}" namespace="{docs/a/@href}">one</xsl:attribute><xsl:attribute name="static" namespace="{docs/b/@href}">two</xsl:attribute></out></xsl:template></xsl:stylesheet>"#,
@@ -232,13 +234,38 @@ fn xslt10_path_valued_attribute_namespace_uses_first_node_string_value() {
         br#"<docs><a href="urn:dynamic">chosen</a><b href=""/></docs>"#,
     );
     let program = compile_stylesheet(&stylesheet).expect("stylesheet should compile");
-    let result = execute_program(
-        &program,
-        &source,
-        "dynamic-attribute-namespace-request",
-        &mut InvocationControl::unbounded(),
-    )
-    .expect("stylesheet should execute");
+    let run = |control: &mut InvocationControl| {
+        execute_program(
+            &program,
+            &source,
+            "dynamic-attribute-namespace-request",
+            control,
+        )
+    };
+    let limited = |xdm_string_value_nodes| {
+        InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                xdm_string_value_nodes,
+                ..WorkLimits::unbounded()
+            },
+        )
+    };
+    let domain = WorkDomain::XdmStringValueNode;
+    // The first name reads an element and its text, then each namespace
+    // reads one attribute, including the explicit empty namespace.
+    for n in 0..4 {
+        assert_eq!(run(&mut limited(n)).unwrap_err().code, "FXCT0002");
+        assert_eq!(
+            run(&mut InvocationControl::unbounded().cancelling_on_charge(domain, n))
+                .unwrap_err()
+                .code,
+            "FXCT0001"
+        );
+    }
+    let mut exact = limited(4);
+    let result = run(&mut exact).expect("stylesheet should execute after interrupted reads");
+    assert_eq!(exact.consumed(domain), 4);
     let result = serialize_xml(
         &result,
         &program.output,

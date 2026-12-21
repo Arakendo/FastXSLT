@@ -623,13 +623,20 @@ pub(crate) fn selected_legacy_output_limitation(settings: &OutputSettings) -> Op
         .as_deref()
         .is_none_or(|value| value.eq_ignore_ascii_case("UTF-8"));
     if settings.doctype_public.is_some() || settings.doctype_system.is_some() {
-        let xml_pair = settings.method.as_deref() == Some("xml")
-            && settings.doctype_public.is_some()
-            && settings.doctype_system.is_some()
+        // Module validation proves a standalone XML or XHTML literal for the implicit form.
+        let xml_identifiers = match settings.method.as_deref() {
+            Some("xml") => settings.doctype_public.is_some(),
+            None => {
+                settings.encoding.is_none()
+                    && settings.indent.is_none()
+                    && settings.normalization_form.is_none()
+            }
+            _ => false,
+        } && settings.doctype_system.is_some()
             && !settings.omit_xml_declaration
             && settings.standalone.is_none()
             && settings.cdata_section_elements.is_empty();
-        if (settings.method.as_deref() != Some("html") && !xml_pair)
+        if (settings.method.as_deref() != Some("html") && !xml_identifiers)
             || !utf8
             || settings.html_version.is_some()
             || settings.version.is_some()

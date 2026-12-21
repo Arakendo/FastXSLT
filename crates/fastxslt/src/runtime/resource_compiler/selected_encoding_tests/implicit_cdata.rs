@@ -172,3 +172,89 @@ fn selected_b40_implicit_cdata_excludes_unproven_roots_and_merged_settings() {
         );
     }
 }
+
+#[test]
+fn paired_output_uses_both_targets_in_either_order_and_forces_xml() {
+    let implicit = "<xsl:output cdata-section-elements='a' encoding='UTF-8' indent='no'/>";
+    let explicit = "<xsl:output method='xml' cdata-section-elements='b'/>";
+    let body = "<html><a>é&lt;</a><p>&amp;</p><b>]]&gt;</b></html>";
+    let expected = r#"<?xml version="1.0" encoding="UTF-8"?><html><a><![CDATA[é<]]></a><p>&amp;</p><b><![CDATA[]]]]><![CDATA[>]]></b></html>"#;
+    for outputs in [
+        format!("{implicit}{explicit}"),
+        format!("{explicit}{implicit}"),
+    ] {
+        let sheet = output_stylesheet("1.0", &outputs, body);
+        assert_eq!(render(&ordinary(&sheet)), expected);
+        let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+        assert_eq!(compiled.output.method.as_deref(), Some("xml"));
+        assert_eq!(compiled.output.cdata_section_elements.len(), 2);
+        let result = execute_program(
+            &compiled,
+            &source(),
+            "pair",
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap();
+        let bytes = |cap, control: &mut InvocationControl| {
+            serialize_xml_bytes(&result, &compiled.output, "pair", cap, control)
+        };
+        let n = expected.len();
+        assert_eq!(
+            bytes(n - 1, &mut InvocationControl::unbounded())
+                .unwrap_err()
+                .code,
+            "FXSR0002"
+        );
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::SerializedByte, 3);
+        assert_eq!(bytes(n, &mut cancel).unwrap_err().code, "FXCT0001");
+        let mut control = InvocationControl::unbounded();
+        assert_eq!(bytes(n, &mut control).unwrap(), expected.as_bytes());
+        assert_eq!(control.consumed(WorkDomain::SerializedByte), n);
+    }
+}
+
+#[test]
+fn paired_output_requires_one_standalone_module_and_two_distinct_plain_names() {
+    let implicit = "<xsl:output cdata-section-elements='a' encoding='UTF-8' indent='no'/>";
+    let explicit = "<xsl:output method='xml' cdata-section-elements='b'/>";
+    let sheet = output_stylesheet("1.0", &format!("{implicit}{explicit}"), "<out/>");
+    for other in [
+        sheet.replace(explicit, ""),
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("UTF-8", "UTF-16"),
+        sheet.replace("indent='no'", "indent='yes'"),
+        sheet.replace("'b'", "'a'"),
+        sheet.replace("'b'", "'語'"),
+        sheet.replace("'b'", "'b' xmlns='urn:b'"),
+        sheet.replace("'a'", "'a' xmlns='urn:a'"),
+        sheet.replace("method='xml'", "method='html'"),
+        sheet.replace("<out/>", "<out/><other/>"),
+        sheet.replace(explicit, &format!("{explicit}<xsl:output indent='no'/>")),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+    for link in ["import", "include"] {
+        let parent = output_stylesheet(
+            "1.0",
+            &format!("<xsl:{link} href='child.xsl'/>{implicit}"),
+            "<out/>",
+        );
+        let child = format!(
+            "<xsl:stylesheet xmlns:xsl='http://www.w3.org/1999/XSL/Transform' version='1.0'>{explicit}</xsl:stylesheet>"
+        );
+        assert_eq!(
+            selected(&[
+                (PRINCIPAL, &parent),
+                ("https://example.invalid/child.xsl", &child)
+            ])
+            .unwrap_err()
+            .category,
+            FailureCategory::Unsupported
+        );
+    }
+}

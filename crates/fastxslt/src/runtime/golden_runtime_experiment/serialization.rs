@@ -3,7 +3,7 @@
 #[cfg(any(test, feature = "workbench"))]
 use super::byte_encoding::{
     encode_bounded_legacy, encode_iso_8859_1_text, encode_iso_8859_2_text, encode_reference_xml,
-    is_bounded_legacy_encoding, serialize_utf16_be,
+    encode_us_ascii_text, is_bounded_legacy_encoding, serialize_utf16_be,
 };
 use super::{
     ExecutionFailure, FailureCategory, ResultAttribute, ResultNode, SemanticResult,
@@ -13,15 +13,14 @@ use crate::execution_control_experiment::{InvocationControl, WorkDomain};
 use crate::xslt::golden_semantics_experiment::OutputSettings;
 use unicode_normalization::UnicodeNormalization;
 
+#[cfg(test)]
+mod doctype_tests;
 mod namespace_scope;
 mod node_writer;
 
 use node_writer::serialize_node;
 
-use namespace_scope::{
-    NamespaceFrame, NamespaceMode, NamespaceScope, complete_element_prefix as element_prefix,
-    complete_namespace_scope as element_namespace_scope,
-};
+use namespace_scope::{NamespaceFrame, NamespaceMode, NamespaceScope, doctype_prefix};
 
 #[derive(Clone, Copy)]
 struct SerializationOptions<'a> {
@@ -1189,8 +1188,7 @@ fn serialize_doctype(
     if html {
         output.push_str("html")?;
     } else {
-        let (in_scope, _) = element_namespace_scope(name, namespaces, &[]);
-        let prefix = element_prefix(name.namespace.as_deref(), &in_scope, output)?;
+        let prefix = doctype_prefix(name.namespace.as_deref(), namespaces, output)?;
         write_name(prefix, &name.local, output)?;
     }
     if let Some(public) = public {
@@ -1389,7 +1387,9 @@ fn serialize_single_byte_bytes(
     let body_len = body.len();
     let encoded_body = if bounded_legacy {
         encode_bounded_legacy(&body, request_id, encoding)?
-    } else if us_ascii || settings.method.as_deref() != Some("text") {
+    } else if us_ascii && settings.method.as_deref() == Some("text") {
+        return encode_us_ascii_text(body, request_id, control);
+    } else if settings.method.as_deref() != Some("text") {
         return encode_reference_xml(
             &body,
             request_id,
@@ -2201,7 +2201,7 @@ mod scaling_measurement_tests {
         write_character_expansion,
     };
 
-    fn xml_settings() -> OutputSettings {
+    pub(super) fn xml_settings() -> OutputSettings {
         OutputSettings {
             method: Some("xml".to_owned()),
             version: None,

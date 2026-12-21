@@ -3264,3 +3264,113 @@ fn following_sibling_controlled_late_context_lookup() {
     );
     assert_eq!(exact.consumed(visits), 1);
 }
+
+#[test]
+fn nested_prefix_charges_only_read_attributes_and_stops_at_first_match() {
+    use crate::execution_control_experiment::{CancellationToken, ControlFailure, WorkLimits};
+    let source=b"<r xmlns:p='urn:p'><level><name p:first='J'/><p:name first='J'/><name first='M'/><name first='Jo'/><name first='J'/></level></r>";
+    let document = Document::from_parsed(
+        parse_document(
+            "memory:prefix",
+            source,
+            ParseLimits {
+                max_events: 32,
+                max_depth: 8,
+            },
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let root = document.children(document.document_node())[0];
+    let path = parse_location_path("level[name[starts-with(@first,'J')]]", location()).unwrap();
+    let run = |control: &mut InvocationControl| {
+        evaluate_location_path_controlled(&document, root, &path, control)
+    };
+    let domain = WorkDomain::XdmStringValueNode;
+    let limited = |n| {
+        InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                xdm_string_value_nodes: n,
+                ..WorkLimits::unbounded()
+            },
+        )
+    };
+    assert_eq!(
+        run(&mut limited(1)),
+        Err(ControlFailure::BudgetExhausted {
+            domain,
+            limit: 1,
+            consumed: 1,
+            attempted: 1
+        })
+    );
+    assert_eq!(
+        run(&mut InvocationControl::unbounded().cancelling_on_charge(domain, 1)),
+        Err(ControlFailure::Cancelled { domain })
+    );
+    let mut exact = limited(2);
+    assert_eq!(run(&mut exact).unwrap(), document.children(root));
+    assert_eq!(exact.consumed(domain), 2);
+}
+
+#[test]
+fn child_literal_comparisons_control_string_visits_and_keep_existential_semantics() {
+    use crate::execution_control_experiment::{CancellationToken, ControlFailure, WorkLimits};
+    let xml = "<r><v><n s='Q'>雪<!--ignored--><b>β</b><?i ok?></n><n s='Y'>tail</n></v><v><n/></v><v/></r>";
+    let doc = Document::from_parsed(
+        parse_document(
+            "memory:compare",
+            xml.as_bytes(),
+            ParseLimits {
+                max_events: 40,
+                max_depth: 8,
+            },
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let root = doc.children(doc.document_node())[0];
+    let nodes = doc.children(root);
+    let domain = WorkDomain::XdmStringValueNode;
+    for (expr, expected) in [
+        ("v[n='雪β']", vec![nodes[0]]),
+        ("v[n!='雪β']", vec![nodes[0], nodes[1]]),
+        ("v[n='']", vec![nodes[1]]),
+        ("v[n='雪']", vec![]),
+        ("v[n/@s='Q']", vec![nodes[0]]),
+        ("v[n/@s!='Q']", vec![nodes[0]]),
+        ("v[n/@s='Q'][n='雪β']", vec![nodes[0]]),
+    ] {
+        let path = parse_xslt10_location_path(expr, location()).unwrap();
+        let run =
+            |c: &mut InvocationControl| evaluate_location_path_controlled(&doc, root, &path, c);
+        let mut measured = InvocationControl::unbounded();
+        assert_eq!(run(&mut measured).unwrap(), expected, "{expr}");
+        let used = measured.consumed(domain);
+        assert!(used > 0, "{expr}");
+        let limited = |n| {
+            InvocationControl::new(
+                CancellationToken::new(),
+                WorkLimits {
+                    xdm_string_value_nodes: n,
+                    ..WorkLimits::unbounded()
+                },
+            )
+        };
+        assert_eq!(
+            run(&mut limited(used - 1)),
+            Err(ControlFailure::BudgetExhausted {
+                domain,
+                limit: used - 1,
+                consumed: used - 1,
+                attempted: 1
+            })
+        );
+        assert_eq!(
+            run(&mut InvocationControl::unbounded().cancelling_on_charge(domain, used - 1)),
+            Err(ControlFailure::Cancelled { domain })
+        );
+        assert_eq!(run(&mut limited(used)).unwrap(), expected);
+    }
+}

@@ -862,8 +862,8 @@ fn child_attribute_starts_with(
             {
                 control.charge(WorkDomain::XPathOperation, 1)?;
                 if document
-                    .string_value(candidate_attribute)
-                    .starts_with(prefix)
+                    .attribute_string_value_controlled(candidate_attribute, control)?
+                    .is_some_and(|value| value.starts_with(prefix))
                 {
                     return Ok(true);
                 }
@@ -1092,7 +1092,7 @@ fn child_path_string_comparison(
 ) -> Result<bool, ControlFailure> {
     for selected in select_relative_child_path(document, node, path, control)? {
         control.charge(WorkDomain::XPathOperation, 1)?;
-        if (document.string_value(selected) == value) == equal {
+        if document.string_value_equals_controlled(selected, value, control)? == equal {
             return Ok(true);
         }
     }
@@ -1113,7 +1113,12 @@ fn child_attribute_string_comparison(
             control.charge(WorkDomain::XPathNodeVisit, 1)?;
             if unnamespaced_attribute_named(document, selected, attribute) {
                 control.charge(WorkDomain::XPathOperation, 1)?;
-                if (document.value(selected).unwrap_or_default() == value) == equal {
+                if (document
+                    .attribute_string_value_controlled(selected, control)?
+                    .unwrap_or_default()
+                    == value)
+                    == equal
+                {
                     return Ok(true);
                 }
             }

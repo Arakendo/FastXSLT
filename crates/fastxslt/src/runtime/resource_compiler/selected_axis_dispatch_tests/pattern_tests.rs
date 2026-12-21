@@ -1764,3 +1764,77 @@ fn position_pattern_pair_counts_per_parent_and_dispatches_overlap_once() {
         );
     }
 }
+
+#[test]
+fn indexed_attribute_match_counts_named_siblings_within_each_parent() {
+    let source = input(
+        "<r><g><b><c n='A'/></b></g><x/><g><b><c n='B'/></b><x/><b><c n='C'/><c n='D'/></b></g><group><g/><g><b/><b><c n='E'/></b></g></group></r>",
+    );
+    let pattern = "g[2]/b[position()=2]/c/@n";
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="g[2]/b[position()=2]/c/@n"><xsl:value-of select="."/></xsl:template>
+        <xsl:template match="b/c"><xsl:apply-templates select="@n"/></xsl:template>
+        <xsl:template match="@n" priority="-1">-</xsl:template>
+    </xsl:stylesheet>"#;
+    for profile in [true, false] {
+        controls(&compiler_program(style, profile), &source, "--CDE");
+    }
+    for other in [
+        "g[0]/b[position()=2]/c/@n",
+        "g[1]/b[position()=0]/c/@n",
+        "g[1]/b[position()=2]/*/@n",
+        "g[1]/b[position()=2]/c/@*",
+        "g[1]/b[position()=2]/語/@n",
+        "g[1]/b[position()=2]/c/@n|@n",
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &style.replace(pattern, other))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+    for other in [
+        style.replace("1.0", "2.0"),
+        style.replace(pattern, &format!(r#"{pattern}" priority="1"#)),
+        style.replace(pattern, &format!(r#"{pattern}" mode="m"#)),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn nested_existence_matches_only_the_filtered_child_path() {
+    let source = input(
+        "<r xmlns:p='urn:p'><v><a><b/><b><c/></b></a></v><v><a><b/><c/></a></v><v><b><c/></b></v><v><a><b><p:c/></b></a></v></r>",
+    );
+    let pattern = "v[(a/b)[c]]";
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="v[(a/b)[c]]">T</xsl:template>
+        <xsl:template match="v">N</xsl:template>
+    </xsl:stylesheet>"#;
+    for profile in [true, false] {
+        controls(&compiler_program(style, profile), &source, "TNNN");
+    }
+    for other in [
+        style.replace("1.0", "2.0"),
+        style.replace(pattern, r#"v[(a/b)[c]]" priority="2"#),
+        style.replace(pattern, r#"v[(a/b)[c]]" mode="m"#),
+        style.replace(pattern, "v[(a/b)[@c]]"),
+        style.replace(pattern, "v[(a/b)[c/d]]"),
+        style.replace(pattern, "v[(a/b)[c]]|n"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}

@@ -90,8 +90,160 @@ pub(super) fn conversion_read(expr: &str, name: &str) -> bool {
         || parse_variable_boolean_call(expr) == Some(name)
 }
 
+// Text content constructs a temporary tree. Prove all uses are direct
+// string reads without conferring the atomic global-string slot.
+fn direct_text_global(doc: &Document, root: NodeId, binding: NodeId) -> bool {
+    let parameter = is_xslt_element(doc, binding, "param");
+    if doc.attributes(root).len() != 1
+        || optional_attribute(doc, root, None, "version") != Some("1.0")
+        || !(parameter || is_xslt_element(doc, binding, "variable"))
+        || doc.attributes(binding).len() != 1
+        || !matches!(doc.children(binding), [text] if doc.kind(*text) == NodeKind::Text
+            && doc.value(*text).is_some_and(|s| !s.trim().is_empty()))
+    {
+        return false;
+    }
+    let Some(name) = optional_attribute(doc, binding, None, "name") else {
+        return false;
+    };
+    let qualified = name.contains(':');
+    let expanded = if qualified {
+        let Some(key) = expanded_text_name(doc, binding, name) else {
+            return false;
+        };
+        Some(key)
+    } else if super::parameter_ncname(name) {
+        None
+    } else {
+        return false;
+    };
+    let mut others = meaningful_children(doc, root)
+        .into_iter()
+        .filter(|&node| node != binding && !is_xslt_element(doc, node, "output"));
+    let Some(template) = others.next() else {
+        return false;
+    };
+    if others.next().is_some()
+        || !is_xslt_element(doc, template, "template")
+        || doc.attributes(template).len() != 1
+        || optional_attribute(doc, template, None, "match") != Some("/")
+    {
+        return false;
+    }
+    if !parameter && !qualified && comment_read(doc, template, name) {
+        return true;
+    }
+    let mut read = false;
+    literal_sequence(
+        doc,
+        template,
+        u8::from(parameter && !qualified),
+        &mut |site, select| {
+            let Some(reference) = select.strip_prefix('$') else {
+                return false;
+            };
+            read = true;
+            match &expanded {
+                None => reference == name,
+                Some(key) => expanded_text_name(doc, site, reference).as_ref() == Some(key),
+            }
+        },
+    ) && read
+}
+
+fn comment_read(doc: &Document, template: NodeId, name: &str) -> bool {
+    let [out] = *meaningful_children(doc, template).as_slice() else {
+        return false;
+    };
+    if !doc.attributes(out).is_empty()
+        || !doc
+            .name(out)
+            .is_some_and(|n| n.namespace.is_none() && super::parameter_ncname(&n.local))
+    {
+        return false;
+    }
+    let [comment] = *meaningful_children(doc, out).as_slice() else {
+        return false;
+    };
+    is_xslt_element(doc, comment, "comment")
+        && doc.attributes(comment).is_empty()
+        && sole_value(doc, comment).and_then(|select| select.strip_prefix('$')) == Some(name)
+}
+
+// Include the dollar sign in the expression ceiling. Use the compiler's
+// namespace lookup at each site, including overrides on value-of itself.
+fn expanded_text_name(doc: &Document, site: NodeId, name: &str) -> Option<String> {
+    if name.len() >= 4096 || !name.is_ascii() || !name.contains(':') {
+        return None;
+    }
+    super::compiler::normalize_variable_qname(doc, site, name).ok()
+}
+
+// Check the complete standalone shape. Shared global initialization owns
+// dependency order and retains the target's atomic type.
+fn forward_integer_alias(doc: &Document, root: NodeId, binding: NodeId) -> bool {
+    let Some(target) = optional_attribute(doc, binding, None, "select")
+        .and_then(|s| s.strip_prefix('$'))
+        .filter(|s| super::parameter_ncname(s))
+    else {
+        return false;
+    };
+    let Some(name) =
+        optional_attribute(doc, binding, None, "name").filter(|s| super::parameter_ncname(s))
+    else {
+        return false;
+    };
+    // Mixed pairs have a separate admission proof. Here both declarations
+    // must be variables or both must allow host parameter overrides.
+    let kind = if is_xslt_element(doc, binding, "param") {
+        "param"
+    } else {
+        "variable"
+    };
+    let declaration = |node| {
+        is_xslt_element(doc, node, kind)
+            && doc.attributes(node).len() == 2
+            && doc.children(node).is_empty()
+    };
+    if target == name
+        || !declaration(binding)
+        || doc.attributes(root).len() != 1
+        || optional_attribute(doc, root, None, "version") != Some("1.0")
+    {
+        return false;
+    }
+    let mut members = meaningful_children(doc, root)
+        .into_iter()
+        .filter(|&node| !is_xslt_element(doc, node, "output"));
+    let (Some(first), Some(second), Some(template), None) = (
+        members.next(),
+        members.next(),
+        members.next(),
+        members.next(),
+    ) else {
+        return false;
+    };
+    let mut read = false;
+    first == binding
+        && declaration(second)
+        && optional_attribute(doc, second, None, "name") == Some(target)
+        && optional_attribute(doc, second, None, "select")
+            .is_some_and(super::selected_positive_integer_literal)
+        && is_xslt_element(doc, template, "template")
+        && doc.attributes(template).len() == 1
+        && optional_attribute(doc, template, None, "match") == Some("/")
+        && literal_sequence(doc, template, 0, &mut |_, select| {
+            read = true;
+            select.strip_prefix('$') == Some(name)
+        })
+        && read
+}
+
 pub(super) fn eligible(doc: &Document, root: NodeId, binding: NodeId) -> bool {
-    if conversion_tree(doc, root, binding) {
+    if forward_integer_alias(doc, root, binding)
+        || direct_text_global(doc, root, binding)
+        || conversion_tree(doc, root, binding)
+    {
         return true;
     }
     if !is_xslt_element(doc, binding, "variable")
@@ -107,7 +259,7 @@ pub(super) fn eligible(doc: &Document, root: NodeId, binding: NodeId) -> bool {
         return false;
     };
     let mut source_read = false;
-    if !literal_sequence(doc, binding, 8, &mut |select| {
+    if !literal_sequence(doc, binding, 8, &mut |_, select| {
         if source_read {
             return false;
         }
@@ -138,7 +290,7 @@ pub(super) fn eligible(doc: &Document, root: NodeId, binding: NodeId) -> bool {
             return false;
         }
         template_seen = true;
-        if !literal_sequence(doc, child, 8, &mut |select| {
+        if !literal_sequence(doc, child, 8, &mut |_, select| {
             if !select.contains('$') {
                 return true;
             }
@@ -155,7 +307,7 @@ fn literal_sequence(
     doc: &Document,
     node: NodeId,
     remaining: u8,
-    accept: &mut impl FnMut(&str) -> bool,
+    accept: &mut impl FnMut(NodeId, &str) -> bool,
 ) -> bool {
     doc.children(node)
         .iter()
@@ -165,7 +317,8 @@ fn literal_sequence(
             NodeKind::Element if is_xslt_element(doc, child, "value-of") => {
                 doc.attributes(child).len() == 1
                     && doc.children(child).is_empty()
-                    && optional_attribute(doc, child, None, "select").is_some_and(&mut *accept)
+                    && optional_attribute(doc, child, None, "select")
+                        .is_some_and(|select| accept(child, select))
             }
             NodeKind::Element => {
                 remaining > 0

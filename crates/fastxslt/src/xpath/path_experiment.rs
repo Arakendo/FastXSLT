@@ -65,8 +65,11 @@ impl LocationPath {
     }
 
     pub(crate) fn has_no_predicates(&self) -> bool {
+        self.final_boolean_predicate.is_none() && self.has_no_predicates_except_final_boolean()
+    }
+
+    fn has_no_predicates_except_final_boolean(&self) -> bool {
         self.final_predicate.is_none()
-            && self.final_boolean_predicate.is_none()
             && self.final_context_predicate.is_none()
             && self.sequence_position_predicate.is_none()
             && self.step_axis_predicates.iter().all(Option::is_none)
@@ -241,6 +244,55 @@ impl LocationPath {
                     | PathBooleanPredicate::NestedPositionalChildStringEquals(_)
             )
         )
+    }
+
+    pub(crate) fn is_descendant_pair_with_child_attribute_then_child_value(&self) -> bool {
+        use path_boolean_predicate::RelativeChildStep;
+        let [None, Some(first)] = self.step_boolean_predicates.as_slice() else {
+            return false;
+        };
+        let [initial, filters] = self.step_position_predicates.as_slice() else {
+            return false;
+        };
+        let [StepPredicate::Boolean(second)] = filters.as_slice() else {
+            return false;
+        };
+        self.origin == PathOrigin::ContextDescendant
+            && matches!(
+                self.steps.as_slice(),
+                [PathStep::ChildNamed(_), PathStep::ChildNamed(_)]
+            )
+            && self.final_predicate.is_none()
+            && self.final_boolean_predicate.is_none()
+            && self.final_context_predicate.is_none()
+            && self.sequence_position_predicate.is_none()
+            && self.step_axis_predicates.iter().all(Option::is_none)
+            && initial.is_empty()
+            && matches!(first.as_ref(), PathBooleanPredicate::ChildAttributeStringComparison { children, equal: true, .. }
+                if matches!(children.as_slice(), [RelativeChildStep::Element(_)]))
+            && matches!(second.as_ref(), PathBooleanPredicate::ChildPathStringComparison { path, equal: true, .. }
+                if matches!(path.as_slice(), [RelativeChildStep::Element(_)]))
+    }
+
+    pub(crate) fn is_named_descendant_with_child_attribute_prefix(&self) -> bool {
+        self.origin == PathOrigin::ContextDescendant
+            && matches!(self.steps.as_slice(), [PathStep::ChildNamed(_)])
+            && matches!(
+                self.final_boolean_predicate.as_deref(),
+                Some(PathBooleanPredicate::ChildAttributeStartsWith { .. })
+            )
+            && self.has_no_predicates_except_final_boolean()
+    }
+
+    pub(crate) fn is_named_child_with_nested_child_existence(&self) -> bool {
+        use path_boolean_predicate::RelativeChildStep::Element;
+        self.origin == PathOrigin::Relative
+            && matches!(self.steps.as_slice(), [PathStep::ChildNamed(_)])
+            && matches!(self.final_boolean_predicate.as_deref(),
+                Some(PathBooleanPredicate::NestedChildPathExists {outer,inner})
+                if matches!(outer.as_slice(), [Element(_),Element(_)])
+                && matches!(inner.as_slice(), [Element(_)]))
+            && self.has_no_predicates_except_final_boolean()
     }
 
     pub(crate) fn is_single_step_composed_string_match_path(&self) -> bool {

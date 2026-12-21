@@ -213,7 +213,12 @@ fn number_level_admitted(
                             && format.is_some_and(selected_decimal_number_format))
                         || (from.is_none()
                             && count.is_some_and(selected_number_names)
-                            && format.is_some_and(alphabetic_sequence))
+                            && format.is_some_and(|f| {
+                                alphabetic_sequence(f)
+                                    || (matches!(version, super::LocalVersion::LegacyNormal)
+                                        && f.len() > 1
+                                        && static_token(f) == Some("A"))
+                            }))
                 } else {
                     format.is_none_or(selected_decimal_number_format)
                         || (matches!(version, super::LocalVersion::LegacyNormal)

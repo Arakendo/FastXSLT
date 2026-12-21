@@ -42,6 +42,7 @@ fn parity_on(xml: &str, source: &Document, expected: &str, bytes: usize) -> usiz
     let used = measured.consumed(WorkDomain::ResultTextByte);
     assert_eq!(used, bytes);
     for domain in [
+        WorkDomain::XsltInstruction,
         WorkDomain::XPathNodeVisit,
         WorkDomain::ResultNode,
         WorkDomain::ResultTextByte,
@@ -56,6 +57,7 @@ fn parity_on(xml: &str, source: &Document, expected: &str, bytes: usize) -> usiz
         let mut limits = WorkLimits::unbounded();
         for limit in [total - 1, total] {
             match domain {
+                WorkDomain::XsltInstruction => limits.xslt_instructions = limit,
                 WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
                 WorkDomain::ResultNode => limits.result_nodes = limit,
                 WorkDomain::ResultTextByte => limits.result_text_bytes = limit,
@@ -519,6 +521,396 @@ fn text_sibling_numbers_skip_comments_but_selection_positions_include_them() {
         assert_eq!(
             selected(&[(PRINCIPAL, &rejected)]).unwrap_err().category,
             FailureCategory::Unsupported
+        );
+    }
+}
+
+#[test]
+fn literal_attribute_copy_keeps_only_selected_text_in_order() {
+    let source = input(
+        "<r xmlns:p='urn:p'><g>é<!--skip--><n>水<x>hidden</x>!</n><?hint skip?>end</g><g>β</g><n>A</n><p:n>skip</p:n></r>",
+    );
+    let base = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="/"><out><xsl:attribute name="a"><xsl:copy-of select="r//n"/></xsl:attribute></out></xsl:template>
+    </xsl:stylesheet>"#;
+    for (path, text) in [("r//n/text()", "水!A"), ("r/g/node()", "éendβ")] {
+        parity_on(
+            &base.replace("r//n", path),
+            &source,
+            &format!(r#"<out a="{text}"></out>"#),
+            text.len(),
+        );
+    }
+    for profile in [false, true] {
+        super::composition::controls(
+            &compiler_program(base, profile),
+            &source,
+            r#"<out a=""></out>"#,
+        );
+    }
+    for bad in [
+        base.replace("1.0", "2.0"),
+        base.replace("r//n", "r//n/node()"),
+        base.replace("r//n", "r/g/text()"),
+        base.replace("r//n", "r//語"),
+        base.replace("r//n", "r/g/@a"),
+        base.replace("<out>", "<out extra='a'>"),
+        base.replace("<out>", "<out xmlns='urn:test'>"),
+        base.replace("<out>", "<out>late"),
+        base.replace(r#"name="a""#, r#"name="a" namespace="urn:a""#),
+        base.replace("<xsl:template", "<xsl:template xml:space='preserve'"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn numbered_source_copy_resolves_static_attribute_name_and_document_position() {
+    let style = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:id">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="/"><xsl:apply-templates/></xsl:template>
+        <xsl:template match="*"><xsl:copy>
+            <xsl:attribute name="p:id"><xsl:number level="any" count="*"/></xsl:attribute>
+            <xsl:apply-templates select="@*|node()|comment()|processing-instruction()"/>
+        </xsl:copy></xsl:template>
+    </xsl:stylesheet>"#;
+    let source = input("<r><a>é</a><b/></r>");
+    // The copied source has no in-scope prefix for this URI. Fixup supplies one.
+    let expected = r#"<r xmlns:ns0="urn:id" ns0:id="1"><a ns0:id="2">é</a><b ns0:id="3"></b></r>"#;
+    parity_on(style, &source, expected, 5);
+    let explicit = style.replace(r#"name="p:id""#, r#"name="p:id" namespace="urn:id""#);
+    parity_on(&explicit, &source, expected, 5);
+    parity_on(&explicit.replace("p:id", "id"), &source, expected, 5);
+    for (old, new) in [
+        ("1.0", "2.0"),
+        ("p:id", "q:id"),
+        ("p:id", "xmlns:id"),
+        ("p:id", "p:id'"),
+        ("<xsl:attribute ", "<xsl:attribute namespace='urn:other' "),
+        ("<xsl:copy>", "<xsl:copy>late"),
+        (r#"match="*""#, r#"match="r""#),
+        (
+            "<xsl:apply-templates select",
+            "<xsl:apply-templates mode='m' select",
+        ),
+        (r#"level="any""#, r#"level="single""#),
+        (r#"count="*""#, r#"count="r""#),
+        ("<xsl:number ", "<xsl:number format='01' "),
+        ("<xsl:copy>", "<xsl:copy xml:space='preserve'>"),
+        ("@*|node()", "@*|text()"),
+    ] {
+        let other = style.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn late_attribute_after_markup_preserves_earlier_attribute_and_following_child() {
+    let source = input("<doc/>");
+    let late = "<xsl:attribute name='late'>ignored</xsl:attribute>";
+    for (markup, serialized) in [
+        ("<xsl:comment>note</xsl:comment>", "<!--note-->"),
+        (
+            "<xsl:processing-instruction name='tag'>data</xsl:processing-instruction>",
+            "<?tag data?>",
+        ),
+    ] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+            <xsl:output omit-xml-declaration="yes"/>
+            <xsl:template match="doc"><out><xsl:element name="parent">
+                <xsl:attribute name="first">é</xsl:attribute>{markup}{late}<xsl:element name="child"/>
+            </xsl:element></out></xsl:template></xsl:stylesheet>"#
+        );
+        let expected =
+            format!(r#"<out><parent first="é">{serialized}<child></child></parent></out>"#);
+        // Selected constructors charge both body text and the final node payload.
+        // The ordinary compiler can fold a literal body before execution.
+        let bytes = "é".len()
+            + 2 * "note".len()
+            + if serialized.starts_with("<?") {
+                "tag".len()
+            } else {
+                0
+            };
+        parity_on(&style, &source, &expected, bytes);
+        parity_on(
+            &style.replace("ignored", &"x".repeat(1024)),
+            &source,
+            &expected,
+            bytes,
+        );
+        for other in [
+            style.replace("1.0", "2.0"),
+            style.replace("'late'", "'first'"),
+            style.replace("'late'", "'late' namespace='urn:late'"),
+            style.replace("ignored", "<xsl:value-of select='.'/>"),
+            style.replace("ignored", "<xsl:text>ignored</xsl:text>"),
+            style.replace(late, &late.repeat(2)),
+            style.replace("<out>", "<out xml:space='preserve'>"),
+            style.replace(
+                markup,
+                "<xsl:comment><xsl:value-of select='.'/></xsl:comment>",
+            ),
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{other}"
+            );
+        }
+    }
+}
+
+#[test]
+fn literal_parent_discards_only_static_late_attributes_after_computed_child() {
+    let source = input("<doc/>");
+    let late = "<xsl:attribute name='a'>ignored</xsl:attribute>";
+    for (content, suffix, expected) in [
+        (
+            "<xsl:attribute name='a'>é</xsl:attribute>",
+            late.repeat(2),
+            r#"<out><child a="é"></child></out>"#,
+        ),
+        (
+            "é",
+            late.replace("'a'", "'a' namespace='urn:late'"),
+            "<out><child>é</child></out>",
+        ),
+    ] {
+        let style = format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+            <xsl:output omit-xml-declaration="yes"/>
+            <xsl:template match="/"><out><xsl:element name="child">{content}</xsl:element>{suffix}</out></xsl:template>
+            </xsl:stylesheet>"#
+        );
+        parity_on(&style, &source, expected, "é".len());
+        // Shared static diagnostics precede original-child admission.
+        let future = style.replace("1.0", "2.0");
+        let failure = selected(&[(PRINCIPAL, &future)]).unwrap_err();
+        assert_eq!(failure.category, FailureCategory::Invalid);
+        assert_eq!(failure.code, "XTDE0410");
+        for other in [
+            style.replace("<out>", "<out attr='v'>"),
+            style.replace("<out>", "<out xml:space='preserve'>"),
+            style.replace("ignored", "<xsl:value-of select='.'/>"),
+            style.replace(&suffix, &late.repeat(3)),
+            style.replace(&suffix, &late.replace("'a'", "'a' namespace='{@uri}'")),
+            style.replace(&suffix, &late.replace("'a'", "'a' unknown='x'")),
+            style.replace(&suffix, &late.replace("'a'", "'{@name}'")),
+            style.replace("</out>", "<extra/></out>"),
+        ] {
+            assert_eq!(
+                selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+                FailureCategory::Unsupported,
+                "{other}"
+            );
+        }
+    }
+}
+
+#[test]
+fn duplicate_attributes_keep_last_leading_value_even_with_late_replacement() {
+    let source = input("<doc/>");
+    let first = "<xsl:attribute name='a'>old</xsl:attribute>";
+    let winner = "<xsl:attribute name='a'>水</xsl:attribute>";
+    let child = "<xsl:element name='child'/>";
+    let late = "<xsl:attribute name='a'>late</xsl:attribute>";
+    let sheet = |count| {
+        format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="/"><out>{}{winner}{child}{late}</out></xsl:template>
+        </xsl:stylesheet>"#,
+            first.repeat(count)
+        )
+    };
+    for n in 1..=3 {
+        let style = sheet(n);
+        let expected = r#"<out a="水"><child></child></out>"#;
+        parity_on(&style, &source, expected, "水".len());
+        parity_on(
+            &style
+                .replace("old", &"x".repeat(1024))
+                .replace(">late<", &format!(">{}<", "y".repeat(1024))),
+            &source,
+            expected,
+            "水".len(),
+        );
+    }
+    let style = sheet(1);
+    let future = style.replace("1.0", "2.0");
+    let failure = selected(&[(PRINCIPAL, &future)]).unwrap_err();
+    assert_eq!(failure.category, FailureCategory::Invalid);
+    assert_eq!(failure.code, "XTDE0410");
+    for other in [
+        sheet(0),
+        sheet(4),
+        style.replace("<out>", "<out attr='v'>"),
+        style.replace("<out>", "<out xml:space='preserve'>"),
+        style.replace(first, &first.replace("'a'", "'b'")),
+        style.replace(winner, &winner.replace("'a'", "'b'")),
+        style.replace(late, &late.replace("'a'", "'b'")),
+        style.replace(late, &late.repeat(2)),
+        style.replace("old", "<xsl:value-of select='.'/>"),
+        style.replace(">late<", "><xsl:value-of select='.'/><"),
+        style.replace(child, "<xsl:element name='child'>text</xsl:element>"),
+        style.replace(late, &late.replace("'a'", "'a' namespace='urn:a'")),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn computed_attribute_joins_named_children_in_focus_order() {
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="docs"><xsl:element name="out">
+          <xsl:attribute name="data">
+            <xsl:for-each select="item"><xsl:value-of select="."/></xsl:for-each>
+          </xsl:attribute>
+        </xsl:element></xsl:template></xsl:stylesheet>"#;
+    let source =
+        input("<docs><item>é<b>水</b></item><other>skip</other><item/><item>&amp;Z</item></docs>");
+    let visits = parity_on(
+        style,
+        &source,
+        r#"<out data="é水&amp;Z"></out>"#,
+        "é水&Z".len(),
+    );
+    assert!(visits > 0);
+    let program = selected(&[(PRINCIPAL, style)]).unwrap();
+    let mut empty = InvocationControl::unbounded();
+    assert_eq!(
+        execute(&program, &input("<docs/>"), "empty", &mut empty).unwrap(),
+        r#"<out data=""></out>"#
+    );
+    assert_eq!(empty.consumed(WorkDomain::ResultTextByte), 0);
+    let mut full = InvocationControl::unbounded();
+    execute(&program, &source, "full", &mut full).unwrap();
+    assert_eq!(
+        full.consumed(WorkDomain::XsltInstruction),
+        empty.consumed(WorkDomain::XsltInstruction) + 3
+    );
+    for (old, new) in [
+        ("1.0", "2.0"),
+        ("<xsl:template ", "<xsl:template xml:space='preserve' "),
+        (r#"name="data""#, "name='data' namespace='urn:attr'"),
+        (r#"name="data""#, "name='{@data}'"),
+        (r#"select="item""#, "select='item[1]'"),
+        (r#"select="item""#, "select='item/sub'"),
+        (r#"select=".""#, "select='@id'"),
+        ("<xsl:value-of ", "<xsl:sort/><xsl:value-of "),
+        ("</xsl:attribute>", "extra</xsl:attribute>"),
+        ("</xsl:element>", "<extra/></xsl:element>"),
+    ] {
+        let other = style.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn path_named_attribute_uses_first_node_and_preserves_parent_binding() {
+    let style = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:template match="/"><p:out xmlns:p="urn:parent">
+          <xsl:attribute name="{doc/key}" namespace="urn:attr">é</xsl:attribute>
+        </p:out></xsl:template></xsl:stylesheet>"#;
+    let source = input("<doc><key>p:name</key><key>bad name</key></doc>");
+    let visits = parity_on(
+        style,
+        &source,
+        r#"<p:out xmlns:p="urn:parent" xmlns:ns0="urn:attr" ns0:name="é"></p:out>"#,
+        "é".len(),
+    );
+    assert!(visits > 0);
+    let bare = style
+        .replace(r#"p:out xmlns:p="urn:parent""#, "out")
+        .replace("</p:out>", "</out>");
+    parity_on(
+        &bare,
+        &source,
+        r#"<out xmlns:ns0="urn:attr" ns0:name="é"></out>"#,
+        "é".len(),
+    );
+
+    let program = selected(&[(PRINCIPAL, style)]).unwrap();
+    for (xml, code) in [
+        ("<doc/>", "XTDE0850"),
+        ("<doc><key>bad name</key></doc>", "XTDE0850"),
+        ("<doc><key>xmlns</key></doc>", "XTDE0855"),
+    ] {
+        let failure = execute(
+            &program,
+            &input(xml),
+            "invalid",
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap_err();
+        assert!(failure.contains(code), "{failure}");
+    }
+    for n in 0..2 {
+        let limits = WorkLimits {
+            xdm_string_value_nodes: n,
+            ..WorkLimits::unbounded()
+        };
+        let mut limited = InvocationControl::new(CancellationToken::new(), limits);
+        assert!(
+            execute(&program, &source, "limit", &mut limited)
+                .unwrap_err()
+                .contains("FXCT0002")
+        );
+        let mut cancel =
+            InvocationControl::unbounded().cancelling_on_charge(WorkDomain::XdmStringValueNode, n);
+        assert!(
+            execute(&program, &source, "cancel", &mut cancel)
+                .unwrap_err()
+                .contains("FXCT0001")
+        );
+    }
+    let mut exact = InvocationControl::new(
+        CancellationToken::new(),
+        WorkLimits {
+            xdm_string_value_nodes: 2,
+            ..WorkLimits::unbounded()
+        },
+    );
+    assert!(
+        execute(&program, &source, "reuse", &mut exact)
+            .unwrap()
+            .contains("ns0:name=")
+    );
+    for other in [
+        style.replace("doc/key", "doc"),
+        style.replace("doc/key", "doc/key/sub"),
+        style.replace("doc/key", "doc/key[1]"),
+        style.replace("urn:attr", "{doc/key/@uri}"),
+        style.replace("urn:attr", &"u".repeat(4097)),
+        style.replace("doc/key", &format!("a/{}", "b".repeat(4095))),
+        style.replace("</p:out>", "<extra/></p:out>"),
+        style.replace("<p:out ", "<p:out xml:space='preserve' "),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
         );
     }
 }

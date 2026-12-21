@@ -37,6 +37,28 @@ use super::super::{
 };
 use super::{append_boolean, append_source_string_value, append_text, normalized_node_string};
 
+#[cfg(test)]
+#[path = "xslt10_compatibility/temporary_string_tests.rs"]
+mod temporary_string_tests;
+
+fn temporary_string<'a>(
+    tree: &'a runtime_context::TemporaryTree,
+    request_id: &str,
+    control: &mut InvocationControl,
+) -> Result<Cow<'a, str>, ExecutionFailure> {
+    // A single text root already owns the complete string value. Charge
+    // the same visit as the full traversal before lending it to the caller.
+    if let [root] = tree.roots.as_slice()
+        && let runtime_context::TemporaryNodeKind::Text(text) = &tree.nodes[*root].kind
+    {
+        control
+            .charge(WorkDomain::XdmStringValueNode, 1)
+            .map_err(|failure| control_failure(failure, request_id))?;
+        return Ok(Cow::Borrowed(text));
+    }
+    runtime_context::temporary_tree_string_value(tree, request_id, control).map(Cow::Owned)
+}
+
 pub(super) fn variable_string_value(
     inputs: &SequenceInputs<'_>,
     name: &str,
@@ -137,8 +159,7 @@ fn variable_string_value_for<'a>(
         .map(Cow::Owned);
     }
     if let Some(tree) = variables.temporary_tree(inputs.globals, name) {
-        return runtime_context::temporary_tree_string_value(tree, inputs.request_id, control)
-            .map(Cow::Owned);
+        return temporary_string(tree, inputs.request_id, control);
     }
     if variables.allows_global_fallback(name) && inputs.globals.empty_sequences.contains(name) {
         return Ok(Cow::Borrowed(""));

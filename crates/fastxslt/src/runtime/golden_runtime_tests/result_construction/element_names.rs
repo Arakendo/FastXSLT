@@ -172,6 +172,7 @@ fn path_name_xsl_element_uses_first_node_string_and_validates_the_qname() {
 
 #[test]
 fn xslt10_xsl_element_namespace_path_uses_the_first_node_string() {
+    use crate::execution_control_experiment::{CancellationToken, WorkDomain, WorkLimits};
     let source = parse_document(
         "memory:path-namespace-computed-element.xml",
         br#"<docs><a href="urn:result" name="p:named"/></docs>"#,
@@ -198,13 +199,37 @@ fn xslt10_xsl_element_namespace_path_uses_the_first_node_string() {
     let program = crate::compile::golden_stylesheet_experiment::compile_stylesheet(&stylesheet)
         .expect("XSLT 1.0 path-valued namespaces should compile");
 
-    let result = execute_program(
-        &program,
-        &source,
-        "path-namespace-computed-element-request",
-        &mut InvocationControl::unbounded(),
-    )
-    .expect("path-valued namespaces should execute");
+    let run = |control: &mut InvocationControl| {
+        execute_program(
+            &program,
+            &source,
+            "path-namespace-computed-element-request",
+            control,
+        )
+    };
+    let limited = |n| {
+        InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                xdm_string_value_nodes: n,
+                ..WorkLimits::unbounded()
+            },
+        )
+    };
+    // Namespace, name, namespace. All three are single attribute reads.
+    let domain = WorkDomain::XdmStringValueNode;
+    for n in 0..3 {
+        assert_eq!(run(&mut limited(n)).unwrap_err().code, "FXCT0002");
+        assert_eq!(
+            run(&mut InvocationControl::unbounded().cancelling_on_charge(domain, n))
+                .unwrap_err()
+                .code,
+            "FXCT0001"
+        );
+    }
+    let mut exact = limited(3);
+    let result = run(&mut exact).unwrap();
+    assert_eq!(exact.consumed(domain), 3);
     let serialized = serialize_xml(
         &result,
         &program.output,

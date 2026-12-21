@@ -220,7 +220,7 @@ fn context_lexical_name(
     ))
 }
 
-fn path_name_value(
+pub(super) fn path_name_value(
     inputs: &SequenceInputs<'_>,
     context: Option<crate::xdm::owned_tree_experiment::NodeId>,
     path: &LocationPath,
@@ -229,10 +229,12 @@ fn path_name_value(
     let (source, context) = required_source_context(inputs, context)?;
     let selected = evaluate_location_path_controlled(source, context, path, control)
         .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    Ok(selected
-        .first()
-        .map(|node| source.string_value(*node))
-        .unwrap_or_default())
+    let Some(&node) = selected.first() else {
+        return Ok(String::new());
+    };
+    source
+        .string_value_controlled(node, control)
+        .map_err(|failure| control_failure(failure, inputs.request_id))
 }
 
 fn resolve_lexical_name(

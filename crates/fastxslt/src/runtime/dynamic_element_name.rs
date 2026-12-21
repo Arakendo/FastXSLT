@@ -2,17 +2,14 @@
 
 use std::sync::Arc;
 
+use super::dynamic_attribute_name::path_name_value;
 use crate::execution_control_experiment::InvocationControl;
 use crate::xdm::owned_tree_experiment::SourceLocation;
 use crate::xml::quick_xml_experiment::{ExpandedName, NamespaceBinding};
-use crate::xpath::path_experiment::{LocationPath, evaluate_location_path_controlled};
 use crate::xslt::golden_semantics_experiment::{DynamicElementName, DynamicNamespaceValue};
 
 use super::runtime_context::{RuntimeVariables, SequenceInputs};
-use super::{
-    ExecutionFailure, FailureCategory, SequenceContext, control_failure, failure_at,
-    required_source_context,
-};
+use super::{ExecutionFailure, FailureCategory, SequenceContext, failure_at};
 
 #[derive(Clone, Copy)]
 pub(super) struct DynamicElementNameRequest<'a> {
@@ -32,7 +29,7 @@ pub(super) fn resolve_dynamic_element_name(
 ) -> Result<(ExpandedName, Arc<[NamespaceBinding]>), ExecutionFailure> {
     let lexical = match request.name {
         DynamicElementName::Literal(value) => value.clone(),
-        DynamicElementName::Path(path) => path_name_value(inputs, execution, path, control)?,
+        DynamicElementName::Path(path) => path_name_value(inputs, execution.node, path, control)?,
         DynamicElementName::SourceVariablePath { variable, path } => {
             super::dynamic_attribute_name::source_variable_path_name_value(
                 inputs,
@@ -78,24 +75,11 @@ pub(super) fn resolve_dynamic_element_namespace(
     namespace
         .map(|namespace| match namespace {
             DynamicNamespaceValue::Static(value) => Ok(value.clone()),
-            DynamicNamespaceValue::Path(path) => path_name_value(inputs, execution, path, control),
+            DynamicNamespaceValue::Path(path) => {
+                path_name_value(inputs, execution.node, path, control)
+            }
         })
         .transpose()
-}
-
-fn path_name_value(
-    inputs: &SequenceInputs<'_>,
-    execution: SequenceContext<'_>,
-    path: &LocationPath,
-    control: &mut InvocationControl,
-) -> Result<String, ExecutionFailure> {
-    let (source, context) = required_source_context(inputs, execution.node)?;
-    let selected = evaluate_location_path_controlled(source, context, path, control)
-        .map_err(|failure| control_failure(failure, inputs.request_id))?;
-    Ok(selected
-        .first()
-        .map(|node| source.string_value(*node))
-        .unwrap_or_default())
 }
 
 /// Static `QName` expansion for `xsl:element` when no namespace AVT is present.

@@ -1046,7 +1046,11 @@ fn materialize_path_string_literal_comparison(
         control
             .charge(WorkDomain::XPathOperation, 1)
             .map_err(|failure| control_failure(failure, context.request_id))?;
-        if path_avt::node_equals(source, selected, expected, context, control)? == equal {
+        if source
+            .string_value_equals_controlled(selected, expected, control)
+            .map_err(|failure| control_failure(failure, context.request_id))?
+            == equal
+        {
             result = "true";
             break;
         }

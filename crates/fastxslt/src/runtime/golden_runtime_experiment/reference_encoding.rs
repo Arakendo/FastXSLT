@@ -46,7 +46,14 @@ pub(in crate::runtime::golden_runtime_experiment) fn encode_reference_xml(
 ) -> Result<Vec<u8>, ExecutionFailure> {
     let emit = |sink: &mut Sink, control: &InvocationControl| {
         if encoding.eq_ignore_ascii_case("US-ASCII") {
-            encode_us_ascii_cdata(value, request_id, sink, control)
+            encode_single_byte_xml(
+                value,
+                request_id,
+                "US-ASCII",
+                |c| c.is_ascii().then_some(c as u8),
+                sink,
+                control,
+            )
         } else if encoding.eq_ignore_ascii_case("ISO-8859-2") {
             encode_single_byte_xml(
                 value,
@@ -102,48 +109,30 @@ pub(in crate::runtime::golden_runtime_experiment) fn encode_reference_xml(
     Ok(bytes)
 }
 
-fn encode_us_ascii_cdata(
-    value: &str,
+fn unsupported_ascii(request_id: &str) -> ExecutionFailure {
+    failure(
+        "FXSR1009",
+        FailureCategory::Unsupported,
+        Some(request_id),
+        "the bounded US-ASCII lane admits non-ASCII characters only inside selected CDATA text",
+    )
+}
+
+// The text method has no markup. Its UTF-8 bytes have already been charged.
+pub(in crate::runtime::golden_runtime_experiment) fn encode_us_ascii_text(
+    body: String,
     request_id: &str,
-    output: &mut Sink,
     control: &InvocationControl,
-) -> Result<(), ExecutionFailure> {
-    let mut remaining = value;
-    let mut in_cdata = false;
-    while !remaining.is_empty() {
+) -> Result<Vec<u8>, ExecutionFailure> {
+    for chunk in body.as_bytes().chunks(1024) {
         control
             .poll_cancellation(WorkDomain::SerializedByte)
             .map_err(|err| control_failure(err, request_id))?;
-        if remaining.starts_with("<![CDATA[") {
-            output.extend_from_slice(b"<![CDATA[");
-            remaining = &remaining[9..];
-            in_cdata = true;
-            continue;
-        }
-        if remaining.starts_with("]]>") {
-            output.extend_from_slice(b"]]>");
-            remaining = &remaining[3..];
-            in_cdata = false;
-            continue;
-        }
-        let character = remaining.chars().next().expect("nonempty remainder");
-        remaining = &remaining[character.len_utf8()..];
-        if character.is_ascii() {
-            output.push(character as u8);
-        } else if in_cdata {
-            output.extend_from_slice(b"]]>");
-            output.reference(character);
-            output.extend_from_slice(b"<![CDATA[");
-        } else {
-            return Err(failure(
-                "FXSR1009",
-                FailureCategory::Unsupported,
-                Some(request_id),
-                "the bounded US-ASCII lane admits non-ASCII characters only inside selected CDATA text",
-            ));
+        if !chunk.is_ascii() {
+            return Err(unsupported_ascii(request_id));
         }
     }
-    Ok(())
+    Ok(body.into_bytes())
 }
 
 #[allow(
@@ -191,6 +180,7 @@ fn encode_single_byte_xml(
         }
     }
 
+    let ascii = encoding == "US-ASCII";
     let mut remaining = value;
     let mut context = Context::Text;
     while !remaining.is_empty() {
@@ -226,6 +216,9 @@ fn encode_single_byte_xml(
 
         let character = remaining.chars().next().expect("nonempty remainder");
         remaining = &remaining[character.len_utf8()..];
+        if ascii && !character.is_ascii() && !matches!(context, Context::Cdata) {
+            return Err(unsupported_ascii(request_id));
+        }
         match context {
             Context::Text | Context::Attribute(_) if encode(character).is_none() => {
                 output.reference(character);

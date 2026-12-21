@@ -377,3 +377,68 @@ fn xml_identifier_pair_rechecks_merged_settings() {
         }
     }
 }
+
+#[test]
+fn inferred_doctype_preserves_root_method_and_identifier_bounds() {
+    let system = "<xsl:output doctype-system='urn:doc'/>";
+    let pair = "<xsl:output doctype-public='ABC' doctype-system='urn:doc'/>";
+    check_output(
+        system,
+        "<r/>",
+        r#"<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE r SYSTEM "urn:doc"><r/>"#,
+        7,
+    );
+    check_output(
+        pair,
+        "<r>é</r>",
+        r#"<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE r PUBLIC "ABC" "urn:doc"><r>é</r>"#,
+        7,
+    );
+    let xhtml = "<html xmlns='http://www.w3.org/1999/xhtml'>x</html>";
+    check_output(
+        pair,
+        xhtml,
+        r#"<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "ABC" "urn:doc"><html xmlns="http://www.w3.org/1999/xhtml">x</html>"#,
+        7,
+    );
+    let sheet = |decl: &str, body: &str| output_stylesheet("1.0", decl, body);
+    let bounded = |size| sheet(&system.replace("urn:doc", &"é".repeat(size)), "<r/>");
+    assert!(
+        selected(&[(PRINCIPAL, &bounded(2048))])
+            .unwrap()
+            .output
+            .method
+            .is_none()
+    );
+    let bad = sheet(&pair.replace("ABC", "&lt;"), "<r/>");
+    assert_eq!(selected(&[(PRINCIPAL, &bad)]).unwrap_err().code, "XTSE0020");
+    for other in [
+        bounded(2049),
+        sheet(system, "<HtMl/>"),
+        sheet(system, "<a/><b/>"),
+        sheet(system, "<r xmlns='urn:r'/>"),
+        sheet(system, "<xsl:element name='root'/>"),
+        sheet("<xsl:output doctype-public='id'/>", "<r/>"),
+        sheet("<xsl:output doctype-system=' '/>", "<r/>"),
+        sheet("<xsl:output doctype-system='id' indent='yes'/>", "<r/>"),
+        sheet(&format!("{system}<xsl:output method='html'/>"), "<r/>"),
+        output_stylesheet("2.0", pair, "<r/>"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+    let dep = "<xsl:stylesheet xmlns:xsl='http://www.w3.org/1999/XSL/Transform' version='1.0'/>";
+    let parent = sheet(&format!("<xsl:include href='dep.xsl'/>{system}"), "<r/>");
+    assert_eq!(
+        selected(&[
+            (PRINCIPAL, &parent),
+            ("https://example.invalid/dep.xsl", dep)
+        ])
+        .unwrap_err()
+        .category,
+        FailureCategory::Unsupported
+    );
+}

@@ -159,3 +159,59 @@ fn selected_comment_controls_and_reuse_survive_failure() {
         expected
     );
 }
+
+#[test]
+fn global_text_comment_charges_body_and_recovered_value() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output omit-xml-declaration="yes"/>
+        <xsl:variable name="v">é---</xsl:variable>
+        <xsl:template match="/"><out><xsl:comment><xsl:value-of select="$v"/></xsl:comment></out></xsl:template>
+        </xsl:stylesheet>"#;
+    let expected = "<out><!--é- - - --></out>";
+    let input = source();
+    for profile in [false, true] {
+        let compiled = compiler_program(sheet, profile);
+        let run = |c: &mut InvocationControl| execute(&compiled, &input, "comment", c);
+        let mut measured = InvocationControl::unbounded();
+        assert_eq!(run(&mut measured).unwrap(), expected);
+        assert_eq!(measured.consumed(WorkDomain::XdmNode), 1);
+        assert_eq!(measured.consumed(WorkDomain::XdmStringValueNode), 1);
+        let bytes = "é---".len() + "é- - - ".len();
+        assert_eq!(measured.consumed(WorkDomain::ResultTextByte), bytes);
+        let limited = |limit| {
+            InvocationControl::new(
+                CancellationToken::new(),
+                WorkLimits {
+                    result_text_bytes: limit,
+                    ..WorkLimits::unbounded()
+                },
+            )
+        };
+        assert!(
+            run(&mut limited(bytes - 1))
+                .unwrap_err()
+                .contains("FXCT0002")
+        );
+        for n in 0..2 {
+            let mut cancel =
+                InvocationControl::unbounded().cancelling_on_charge(WorkDomain::ResultTextByte, n);
+            assert!(run(&mut cancel).unwrap_err().contains("FXCT0001"));
+        }
+        assert_eq!(run(&mut limited(bytes)).unwrap(), expected);
+    }
+    for other in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("xsl:variable", "xsl:param"),
+        sheet.replace("$v", "string($v)"),
+        sheet.replace("<out>", "<out a='1'>"),
+        sheet.replace("</out>", "<extra/></out>"),
+        sheet.replace("</xsl:comment>", "extra</xsl:comment>"),
+        sheet.replace("<xsl:comment>", "<xsl:comment xml:space='preserve'>"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}

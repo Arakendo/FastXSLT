@@ -389,6 +389,51 @@ fn us_ascii_cdata_expansion_is_bounded_and_rejects_other_non_ascii_content() {
     .expect_err("non-ASCII outside the admitted CDATA shape must stay unsupported");
     assert_eq!(failure.code, "FXSR1009");
     assert_eq!(failure.category, FailureCategory::Unsupported);
+    check_literal_cdata_markers(ordinary);
+}
+
+fn check_literal_cdata_markers(
+    mut ordinary: crate::xslt::golden_semantics_experiment::OutputSettings,
+) {
+    ordinary.method = Some("xml".into());
+    for marker in [
+        ResultNode::Comment("<![CDATA[".into()),
+        ResultNode::ProcessingInstruction {
+            target: "hint".into(),
+            value: "<![CDATA[".into(),
+        },
+    ] {
+        let misleading = SemanticResult {
+            children: vec![marker, ResultNode::Text("é".into())],
+        };
+        let error = serialize_xml_bytes(
+            &misleading,
+            &ordinary,
+            "marker",
+            4096,
+            &mut InvocationControl::unbounded(),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, "FXSR1009");
+    }
+    ordinary.method = Some("text".into());
+    for text in ["<![CDATA[é]]>", "<![CDATA[ascii]]>"] {
+        let literal = SemanticResult {
+            children: vec![ResultNode::Text(text.into())],
+        };
+        let bytes = serialize_xml_bytes(
+            &literal,
+            &ordinary,
+            "literal",
+            4096,
+            &mut InvocationControl::unbounded(),
+        );
+        if text.is_ascii() {
+            assert_eq!(bytes.unwrap(), text.as_bytes());
+        } else {
+            assert_eq!(bytes.unwrap_err().code, "FXSR1009");
+        }
+    }
 }
 
 #[test]

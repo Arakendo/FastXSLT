@@ -1324,7 +1324,8 @@ fn materialize_result_node(
         ..
     } = result
     {
-        let mut attribute_nodes = Vec::with_capacity(attributes.len());
+        // Grow only after the corresponding attribute passes its XDM charge.
+        let mut attribute_nodes = Vec::new();
         for attribute in attributes {
             control
                 .charge(WorkDomain::XdmNode, 1)

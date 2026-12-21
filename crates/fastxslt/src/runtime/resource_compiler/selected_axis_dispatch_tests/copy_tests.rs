@@ -366,3 +366,77 @@ fn identity_copy_attaches_attributes_before_child_dispatch() {
         );
     }
 }
+
+#[test]
+fn root_dispatch_tree_copy_preserves_nodes_and_charges_both_stages() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output omit-xml-declaration="yes"/>
+    <xsl:template match="/">
+        <xsl:variable name="tree"> <xsl:apply-templates/> </xsl:variable>
+        <wrapper><xsl:copy-of select="$tree"/></wrapper>
+    </xsl:template>
+    <xsl:template match="*|@*|comment()|processing-instruction()|text()">
+        <xsl:copy><xsl:apply-templates select="*|@*|comment()|processing-instruction()|text()"/></xsl:copy>
+    </xsl:template></xsl:stylesheet>"#;
+    let source = input("<r a='A'>t<!--c--><?p q?></r>");
+    let expected = r#"<wrapper><r a="A">t<!--c--><?p q?></r></wrapper>"#;
+    for profile in [true, false] {
+        let program = compiler_program(sheet, profile);
+        let run = |control: &mut InvocationControl| execute(&program, &source, "dispatch", control);
+        let mut measured = InvocationControl::unbounded();
+        assert_eq!(run(&mut measured).unwrap(), expected);
+        assert_eq!(measured.consumed(WorkDomain::XdmNode), 5);
+        for domain in [
+            WorkDomain::XdmNode,
+            WorkDomain::ResultNode,
+            WorkDomain::ResultTextByte,
+        ] {
+            let used = measured.consumed(domain);
+            assert!(used >= 5);
+            for limit in [used - 1, used] {
+                let mut limits = WorkLimits::unbounded();
+                match domain {
+                    WorkDomain::XdmNode => limits.xdm_nodes = limit,
+                    WorkDomain::ResultNode => limits.result_nodes = limit,
+                    WorkDomain::ResultTextByte => limits.result_text_bytes = limit,
+                    _ => unreachable!(),
+                }
+                let outcome = run(&mut InvocationControl::new(
+                    CancellationToken::new(),
+                    limits,
+                ));
+                if limit == used {
+                    assert_eq!(outcome.unwrap(), expected);
+                } else {
+                    assert!(outcome.unwrap_err().contains("FXCT0002"));
+                }
+            }
+            let mut cancel = InvocationControl::unbounded().cancelling_on_charge(domain, 4);
+            assert!(run(&mut cancel).unwrap_err().contains("FXCT0001"));
+        }
+        controls(&program, &source, expected);
+    }
+    for (old, new) in [
+        ("1.0", "2.0"),
+        (r#"match="/""#, r#"match="r""#),
+        ("<wrapper>", "<wrapper>text"),
+        ("$tree", "$other"),
+        ("<xsl:apply-templates/>", "<xsl:apply-templates mode='m'/>"),
+        ("<xsl:variable ", "<xsl:variable xml:space='preserve' "),
+        (
+            "<xsl:apply-templates/>",
+            "<xsl:apply-templates/><xsl:apply-templates/>",
+        ),
+        (
+            "<xsl:output",
+            "<xsl:variable name='global' select='1'/><xsl:output",
+        ),
+    ] {
+        let other = sheet.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}

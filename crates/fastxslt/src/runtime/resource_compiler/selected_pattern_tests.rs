@@ -845,3 +845,186 @@ fn element_pattern_kind_controls(pattern: &str, input: &str, expected: &str) {
     let program = crate::compile::golden_stylesheet_experiment::compile_stylesheet(&sheet).unwrap();
     check_pattern_controls(&program, &source, expected, 1);
 }
+
+#[test]
+fn key_descendant_prefix_match_respects_index_scope_and_sibling_order() {
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let pattern = "key('k','a/b')//v[n[starts-with(@s,'J')]]";
+    let sheet = format!(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:key name="k" match="g | h" use="@id"/>
+        <xsl:template match="/"><xsl:apply-templates select="//v"/></xsl:template>
+        <xsl:template match="{pattern}"><xsl:value-of select="@id"/></xsl:template>
+        <xsl:template match="*">-</xsl:template>
+    </xsl:stylesheet>"#
+    );
+    let input = |xml: &str| {
+        Document::from_parsed(
+            parse_document(
+                "urn:key-prefix",
+                xml.as_bytes(),
+                super::super::super::XML_LIMITS,
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    let source = input(
+        "<r xmlns:p='urn:p'><v id='X'><n s='J'/></v><g id='a/b'><v id='A'><n s='x'/><n s='Joe'/></v><v id='B'><n p:s='J'/><p:n s='J'/></v><h id='a/b'><v id='C'><n s='J'/></v></h></g><h id='a/b'><v id='D'><n s='Jess'/></v></h></r>",
+    );
+    let other = input("<r><g id='other'><v id='X'><n s='Jo'/></v></g></r>");
+    let compiled = selected(&[(PRINCIPAL, &sheet)]).unwrap();
+    let ordinary =
+        crate::compile::golden_stylesheet_experiment::compile_stylesheet(&input(&sheet)).unwrap();
+    for program in [&ordinary, &compiled] {
+        check_pattern_controls(program, &source, "-A-CD", 1);
+        for (doc, expected) in [(&other, "-"), (&source, "-A-CD")] {
+            for mut control in [
+                InvocationControl::unbounded(),
+                InvocationControl::unbounded().without_key_index_cache(),
+            ] {
+                assert_eq!(
+                    execute(program, doc, "prefix", &mut control).unwrap(),
+                    expected
+                );
+            }
+        }
+    }
+    for bad in [
+        sheet.replace("//v[n", "/v[n"),
+        sheet.replace("//v[n", "//v/v[n"),
+        sheet.replace("//v[n", "//*[n"),
+        sheet.replace("//v[n", "//v[語"),
+        sheet.replace("1.0", "2.0"),
+        sheet.replace(pattern, &format!("{pattern}|v")),
+        sheet.replace(pattern, &format!(r#"{pattern}" mode="m"#)),
+        sheet.replace(pattern, &format!(r#"{pattern}" priority="1"#)),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn key_descendant_pair_requires_direct_child_and_one_dispatch_per_hit() {
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let pattern = "key('k','a/b')//box/v";
+    let sheet = format!(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:key name="k" match="g" use="@id"/>
+        <xsl:template match="/"><xsl:apply-templates select="//v"/></xsl:template>
+        <xsl:template match="{pattern}"><xsl:value-of select="@id"/></xsl:template>
+        <xsl:template match="*">-</xsl:template>
+    </xsl:stylesheet>"#
+    );
+    let input = |xml: &str| {
+        Document::from_parsed(
+            parse_document(
+                "urn:key-pair",
+                xml.as_bytes(),
+                super::super::super::XML_LIMITS,
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    let source = input(
+        "<r xmlns:p='urn:p'><g id='a/b'><box><v id='A'/><x><v id='B'/></x></box><p:box><v id='C'/></p:box><g id='a/b'><x><box><v id='D'/></box></x></g></g><g id='z'><box><v id='E'/></box></g></r>",
+    );
+    for program in [
+        selected(&[(PRINCIPAL, &sheet)]).unwrap(),
+        crate::compile::golden_stylesheet_experiment::compile_stylesheet(&input(&sheet)).unwrap(),
+    ] {
+        check_pattern_controls(&program, &source, "A--D-", 1);
+        let mut uncached = InvocationControl::unbounded().without_key_index_cache();
+        assert_eq!(
+            execute(&program, &source, "pair", &mut uncached).unwrap(),
+            "A--D-"
+        );
+    }
+    for bad in [
+        sheet.replace("//box/v", "/box/v"),
+        sheet.replace("//box/v", "//box//v"),
+        sheet.replace("//box/v", "//box/v/w"),
+        sheet.replace("//box/v", "//box/v[1]"),
+        sheet.replace("//box/v", "//box/*"),
+        sheet.replace("//box/v", "//語/v"),
+        sheet.replace("1.0", "2.0"),
+        sheet.replace(pattern, &format!("{pattern}|v")),
+        sheet.replace(pattern, &format!(r#"{pattern}" mode="m"#)),
+        sheet.replace(pattern, &format!(r#"{pattern}" priority="1"#)),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn keyed_descendant_pair_filters_each_candidate_in_its_own_context() {
+    use crate::runtime::golden_runtime_experiment::execute_compiled_stylesheet_controlled_for_test as execute;
+    let pattern = "key('k','z')//box/v[n/@s='Q'][t='xy']";
+    let sheet = format!(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:key name="k" match="g | h" use="@id"/>
+        <xsl:template match="/"><xsl:apply-templates select="//v"/></xsl:template>
+        <xsl:template match="{pattern}"><xsl:value-of select="@id"/></xsl:template>
+        <xsl:template match="*">-</xsl:template>
+    </xsl:stylesheet>"#
+    );
+    let input = |xml: &str| {
+        Document::from_parsed(
+            parse_document(
+                "urn:key-filters",
+                xml.as_bytes(),
+                super::super::super::XML_LIMITS,
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    let source = input(
+        "<r xmlns:p='urn:p'><g id='z'><h id='z'><box><v id='A'><n/><n s='Q'/><t>x<i>y</i></t></v><v><n p:s='Q'/><t>xy</t></v><v><n s='Q'/></v><v id='B'><n s='Q'/><t>no</t><t>xy</t></v></box></h></g></r>",
+    );
+    let other = input("<r><g id='other'><box><v id='C'><n s='Q'/><t>xy</t></v></box></g></r>");
+    for program in [
+        selected(&[(PRINCIPAL, &sheet)]).unwrap(),
+        crate::compile::golden_stylesheet_experiment::compile_stylesheet(&input(&sheet)).unwrap(),
+    ] {
+        check_pattern_controls(&program, &source, "A--B", 1);
+        for (doc, expected) in [(&other, "-"), (&source, "A--B")] {
+            for mut control in [
+                InvocationControl::unbounded(),
+                InvocationControl::unbounded().without_key_index_cache(),
+            ] {
+                assert_eq!(
+                    execute(&program, doc, "filters", &mut control).unwrap(),
+                    expected
+                );
+            }
+        }
+    }
+    for predicates in [
+        "[t='xy'][n/@s='Q']",
+        "[n/@s!='Q'][t='xy']",
+        "[n/@s='Q'][t!='xy']",
+        "[n/@s='Q'][t='xy'][1]",
+        "[n/@s='Q'][t/u='xy']",
+        "[n/m/@s='Q'][t='xy']",
+    ] {
+        let bad = sheet.replace("[n/@s='Q'][t='xy']", predicates);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &bad)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{predicates}"
+        );
+    }
+}

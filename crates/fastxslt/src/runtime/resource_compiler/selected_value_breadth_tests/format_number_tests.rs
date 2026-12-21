@@ -1223,3 +1223,113 @@ fn literal_minus_prefix_follows_the_implicit_sign() {
         );
     }
 }
+
+#[test]
+fn named_separator_pair_is_scoped_to_literal_calls() {
+    let decl = "<xsl:decimal-format name='eu' decimal-separator=',' grouping-separator='.'/>";
+    let sheet = decimal_call_sheet(decl, "format-number(1234.4321, '###.###,###', 'eu')");
+    let both = sheet.replace(
+        "</xsl:template>",
+        r#"|<xsl:value-of select="format-number(1234.5,'#,##0.0')"/></xsl:template>"#,
+    );
+    check_decimal_call(&both, "1.234,432|1,234.5");
+    let bar = sheet
+        .replace("separator=','", "separator='|'")
+        .replace("###.###,###", "#.##0|00");
+    check_decimal_call(&bar, "1.234|43");
+    // Keep the picture eligible so the shared declaration validator runs.
+    let duplicate = sheet
+        .replace("separator=','", "separator='.'")
+        .replace("###.###,###", "0");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &duplicate)]).unwrap_err().code,
+        "XTSE0020"
+    );
+    for other in [
+        bar.replace(", 'eu'", ""),
+        sheet.replace(", 'eu'", ", 'unknown'"),
+        sheet.replace(", 'eu'", ", name()"),
+        sheet.replace("1234.4321", "3 * 4"),
+        sheet.replace("###.###,###", "0%"),
+        sheet.replace(decl, &decl.repeat(2)),
+        sheet.replace(
+            "decimal-separator=',' grouping-separator='.'",
+            "digit='!' pattern-separator=':'",
+        ),
+        sheet.replace("1.0", "2.0"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn alternate_zero_family_is_local_to_one_legacy_format() {
+    let declaration = "<xsl:decimal-format zero-digit='a'/>";
+    let call = "format-number(0123,'0000')";
+    let sheet = decimal_call_sheet(declaration, call);
+    check_decimal_call(&sheet, "abcd");
+    check_decimal_call(&sheet.replace("0123", "0"), "aaaa");
+    check_decimal_call(
+        &sheet
+            .replace("0123", "0123456789")
+            .replace("0000", "0000000000"),
+        "abcdefghij",
+    );
+    check_decimal_call(&sheet.replace("'a'", "'Q'").replace("0123", "9876"), "ZYXW");
+    check_decimal_call(&sheet.replace(declaration, ""), "0123");
+    check_decimal_call(&sheet, "abcd");
+    for other in [
+        sheet.replace("'a'", "'r'"),
+        sheet.replace("'a'", "'R'"),
+        sheet.replace("'a'", "'aa'"),
+        sheet.replace("'a'", "'é'"),
+        sheet.replace("zero-digit", "name='f' zero-digit"),
+        sheet.replace("zero-digit", "digit='!' zero-digit"),
+        sheet.replace(declaration, &declaration.repeat(2)),
+        sheet.replace("1.0", "2.0"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn named_infinity_keeps_its_sign_and_label_local() {
+    let decl = "<xsl:decimal-format name='custom' infinity='無限' minus-sign='+'/>";
+    let sheet = decimal_call_sheet(decl, "format-number(-1 div 0, '0', 'custom')");
+    let pair = sheet.replace(
+        "</xsl:template>",
+        r#"|<xsl:value-of select="format-number(-1 div 0,'0')"/></xsl:template>"#,
+    );
+    check_decimal_call(&pair, "+無限|-Infinity");
+    check_decimal_call(&sheet.replace("-1 div", "2 div"), "無限");
+    check_decimal_call(&sheet.replace("-1 div", "0 div"), "NaN");
+    let bounded = |n| sheet.replace("無限", &"é".repeat(n));
+    selected(&[(PRINCIPAL, &bounded(2048))]).unwrap();
+    for other in [
+        bounded(2049),
+        sheet.replace("minus-sign='+'", "minus-sign='.'"),
+        sheet.replace("infinity", "NaN"),
+        sheet.replace("div 0", "div 2"),
+        sheet.replace("-1 div 0", "1"),
+        sheet.replace("-1 div 0", "@n div 0"),
+        sheet.replace("'0', 'custom'", "'0%', 'custom'"),
+        sheet.replace("'0', 'custom'", "'0', 'unknown'"),
+        sheet.replace("'0', 'custom'", "'0', name()"),
+        sheet.replace(decl, &decl.repeat(2)),
+        sheet.replace("1.0", "2.0"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}

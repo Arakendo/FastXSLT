@@ -365,6 +365,49 @@ fn complete_attribute_prefix<'a>(
         .ok_or_else(|| missing_attribute_namespace(namespace, output))
 }
 
+/// The document element has no inherited bindings. Resolve its name without
+/// constructing a scope or copying declarations before the next output charge.
+pub(super) fn doctype_prefix<'a>(
+    namespace: Option<&str>,
+    bindings: &'a [NamespaceBinding],
+    output: &BudgetedString,
+) -> Result<Option<&'a str>, ExecutionFailure> {
+    let Some(namespace) = namespace else {
+        return Ok(None);
+    };
+    let poll = || {
+        output
+            .control
+            .poll_cancellation(super::WorkDomain::SerializedByte)
+            .map_err(|failure| super::control_failure(failure, &output.request_id))
+    };
+    // Only the final declaration of each prefix survives. An active default
+    // wins even if a named prefix for the same URI occurs earlier.
+    for binding in bindings.iter().rev() {
+        poll()?;
+        if binding.prefix.is_none() {
+            if !namespace.is_empty() && binding.namespace == namespace {
+                return Ok(None);
+            }
+            break;
+        }
+    }
+    'candidate: for (index, binding) in bindings.iter().enumerate() {
+        poll()?;
+        if binding.prefix.is_none() || binding.namespace != namespace {
+            continue;
+        }
+        for later in &bindings[index + 1..] {
+            poll()?;
+            if later.prefix == binding.prefix {
+                continue 'candidate;
+            }
+        }
+        return Ok(binding.prefix.as_deref());
+    }
+    Err(missing_element_namespace(namespace, output))
+}
+
 pub(super) fn complete_element_prefix<'a>(
     namespace: Option<&str>,
     in_scope: &'a [NamespaceBinding],

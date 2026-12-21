@@ -991,6 +991,25 @@ impl Document {
         Ok(value)
     }
 
+    pub(crate) fn string_value_equals_controlled(
+        &self,
+        id: NodeId,
+        expected: &str,
+        control: &mut InvocationControl,
+    ) -> Result<bool, ControlFailure> {
+        // Preserve full traversal accounting even after the first mismatch.
+        let mut remaining = Some(expected);
+        self.visit_string_value_controlled(id, control, &mut |part, _| {
+            remaining = remaining.and_then(|tail| tail.strip_prefix(part));
+            Ok::<_, std::convert::Infallible>(())
+        })
+        .map_err(|failure| match failure {
+            StringValueVisitFailure::Control(failure) => failure,
+            StringValueVisitFailure::Sink(never) => match never {},
+        })?;
+        Ok(remaining == Some(""))
+    }
+
     pub(crate) fn visit_string_value_controlled<SinkFailure>(
         &self,
         id: NodeId,
