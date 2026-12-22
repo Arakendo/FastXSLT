@@ -4,6 +4,385 @@ use super::{
     meaningful_children, optional_attribute, refusal,
 };
 
+pub(super) fn local_text_path_pair(doc: &Document, literal: NodeId, local: &str) -> bool {
+    let Some(template) = doc.parent(literal) else {
+        return false;
+    };
+    let [binding, out] = *meaningful_children(doc, template).as_slice() else {
+        return false;
+    };
+    out == literal && text_path_pair(doc, template, literal, binding, local)
+}
+
+// Check the entire standalone graph before granting its sole literal the
+// same attribute validation as the local form. Declaration order is free.
+pub(super) fn global_text_path_pair(doc: &Document, root: NodeId) -> bool {
+    if doc.attributes(root).len() != 1
+        || optional_attribute(doc, root, None, "version") != Some("1.0")
+    {
+        return false;
+    }
+    let mut members = meaningful_children(doc, root)
+        .into_iter()
+        .filter(|&child| !is_xslt_element(doc, child, "output"));
+    let (Some(first), Some(second), None) = (members.next(), members.next(), members.next()) else {
+        return false;
+    };
+    let (binding, template) = if is_xslt_element(doc, first, "variable") {
+        (first, second)
+    } else {
+        (second, first)
+    };
+    let Some(name) = optional_attribute(doc, binding, None, "name") else {
+        return false;
+    };
+    let [literal] = *meaningful_children(doc, template).as_slice() else {
+        return false;
+    };
+    text_path_pair(doc, template, literal, binding, name)
+}
+
+// Both expressions are lowered by the shared literal attribute compiler.
+// Prove the prefix is a text tree, never a parameter or node sequence.
+fn text_path_pair(
+    doc: &Document,
+    template: NodeId,
+    literal: NodeId,
+    binding: NodeId,
+    local: &str,
+) -> bool {
+    if !doc.children(literal).is_empty()
+        || doc.attributes(literal).len() != 2
+        || doc
+            .name(literal)
+            .is_none_or(|name| name.namespace.is_some())
+        || !super::parameter_ncname(local)
+    {
+        return false;
+    }
+    if !is_xslt_element(doc, template, "template")
+        || doc.attributes(template).len() != 1
+        || !optional_attribute(doc, template, None, "match").is_some_and(super::parameter_ncname)
+    {
+        return false;
+    }
+    if !is_xslt_element(doc, binding, "variable")
+        || doc.attributes(binding).len() != 1
+        || optional_attribute(doc, binding, None, "name") != Some(local)
+        || !matches!(doc.children(binding), [text] if doc.kind(*text) == NodeKind::Text
+            && doc.value(*text).is_some_and(|s| !s.trim().is_empty()))
+    {
+        return false;
+    }
+    let mut prefix = false;
+    let mut attribute = false;
+    for &id in doc.attributes(literal) {
+        if doc.name(id).is_none_or(|name| name.namespace.is_some()) {
+            return false;
+        }
+        let Some(expr) = doc
+            .value(id)
+            .filter(|s| s.is_ascii() && s.len() <= 4096)
+            .and_then(|s| s.strip_prefix('{')?.strip_suffix('}'))
+        else {
+            return false;
+        };
+        if let Some((name, child)) = expr.strip_prefix('$').and_then(|s| s.split_once("}/{")) {
+            prefix = name == local && is_ascii_ncname(child);
+        } else if let Some((child, name)) = expr.split_once("/@") {
+            attribute = is_ascii_ncname(child) && is_ascii_ncname(name);
+        }
+    }
+    prefix && attribute
+}
+
+// Keep list admission local to ordinary literals. Namespace alias validation
+// still has its own, narrower single-prefix proof.
+pub(super) fn literal_exclusions(doc: &Document, literal: NodeId) -> bool {
+    if doc.attributes(literal).len() != 2 {
+        return false;
+    }
+    if let Some(prefix) = optional_attribute(
+        doc,
+        literal,
+        Some(super::XSLT_NAMESPACE),
+        "extension-element-prefixes",
+    ) {
+        return doc.parent(literal).is_some_and(|rule| {
+            is_xslt_element(doc, rule, "template")
+                && doc.attributes(rule).len() == 1
+                && optional_attribute(doc, rule, None, "match").is_some_and(super::parameter_ncname)
+                && meaningful_children(doc, rule) == [literal]
+                && empty_extension_literal(doc, literal, literal, prefix)
+        });
+    }
+    let Some(list) = optional_attribute(
+        doc,
+        literal,
+        Some(super::XSLT_NAMESPACE),
+        "exclude-result-prefixes",
+    )
+    .filter(|s| s.len() <= 4096) else {
+        return false;
+    };
+    let Some(name) = doc.name(literal) else {
+        return false;
+    };
+    if let Some(uri) = name.namespace.as_deref() {
+        return default_exclusion(doc, literal, literal, uri, list);
+    }
+    let mut tokens = list.split_ascii_whitespace();
+    let valid = |prefix| ordinary_prefix(doc, literal, prefix);
+    let empty = doc.children(literal).is_empty();
+    let bound = match (tokens.next(), tokens.next(), tokens.next()) {
+        (Some(a), Some(b), None) => a != b && valid(a) && valid(b),
+        (Some(a), None, None) => !empty && valid(a),
+        _ => false,
+    };
+    bound
+        && (empty || qualified_literal_children(doc, literal))
+        && doc.attributes(literal).iter().any(|&attr| {
+            doc.name(attr)
+                .is_some_and(|n| n.namespace.is_none() && n.local != "exclude-result-prefixes")
+                && doc
+                    .value(attr)
+                    .is_some_and(|s| (empty || s.len() <= 4096) && !s.contains(['{', '}']))
+        })
+}
+
+pub(super) fn constructor_exclusions(
+    doc: &Document,
+    literal: NodeId,
+) -> Result<bool, CompileFailure> {
+    if doc.attributes(literal).len() != 1 || doc.name(literal).is_none_or(|n| n.namespace.is_some())
+    {
+        return Ok(false);
+    }
+    let Some(list) = optional_attribute(
+        doc,
+        literal,
+        Some(super::XSLT_NAMESPACE),
+        "exclude-result-prefixes",
+    )
+    .filter(|list| list.len() <= 4096) else {
+        return Ok(false);
+    };
+    if doc
+        .parent(literal)
+        .and_then(|rule| super::sole_literal_element(doc, rule))
+        != Some(literal)
+        || compiler::stylesheet_preprocessing::effective_xml_space_preserved(doc, literal)?
+    {
+        return Ok(false);
+    }
+    let [child] = *meaningful_children(doc, literal).as_slice() else {
+        return Ok(false);
+    };
+    if ordinary_prefix(doc, literal, list) {
+        return child_attribute_exclusion(doc, literal, child, list);
+    }
+    let mut tokens = list.split_ascii_whitespace();
+    let (Some(a), Some(b), None) = (tokens.next(), tokens.next(), tokens.next()) else {
+        return Ok(false);
+    };
+    let [inner] = *meaningful_children(doc, child).as_slice() else {
+        return Ok(false);
+    };
+    let prefixes = (computed_prefix(doc, child), computed_prefix(doc, inner));
+    Ok(a != b
+        && ordinary_prefix(doc, literal, a)
+        && ordinary_prefix(doc, literal, b)
+        && doc.children(inner).is_empty()
+        && (prefixes == (Some(a), Some(b)) || prefixes == (Some(b), Some(a))))
+}
+
+fn child_attribute_exclusion(
+    doc: &Document,
+    literal: NodeId,
+    child: NodeId,
+    prefix: &str,
+) -> Result<bool, CompileFailure> {
+    if doc.kind(child) != NodeKind::Element
+        || !bare_literal(doc, child)?
+        || !doc.namespace_declarations(child).is_empty()
+    {
+        return Ok(false);
+    }
+    let [attr] = *meaningful_children(doc, child).as_slice() else {
+        return Ok(false);
+    };
+    let excluded = super::super::super::namespace_for_prefix(doc, literal, prefix);
+    Ok(doc.namespace_declarations(attr).is_empty()
+        && text_attribute_name(doc, attr).is_some()
+        && optional_attribute(doc, attr, None, "namespace")
+            .is_some_and(|uri| Some(uri) != excluded)
+        && literal_namespaced(doc, child)?)
+}
+
+fn computed_prefix(doc: &Document, element: NodeId) -> Option<&str> {
+    if !is_xslt_element(doc, element, "element")
+        || doc.attributes(element).len() != 1
+        || !doc.namespace_declarations(element).is_empty()
+    {
+        return None;
+    }
+    let name = optional_attribute(doc, element, None, "name")?;
+    let (prefix, local) = name.split_once(':')?;
+    (name.len() <= 4096 && is_ascii_ncname(local)).then_some(prefix)
+}
+
+// Empty content confines the declaration to namespace exclusion. No
+// extension instruction or fallback is admitted by this proof.
+fn empty_extension_literal(
+    doc: &Document,
+    declaration: NodeId,
+    literal: NodeId,
+    prefix: &str,
+) -> bool {
+    doc.kind(literal) == NodeKind::Element
+        && doc.name(literal).is_some_and(|n| n.namespace.is_none())
+        && doc.children(literal).is_empty()
+        && prefix.len() <= 4096
+        && ordinary_prefix(doc, declaration, prefix)
+        && super::super::super::namespace_for_prefix(doc, declaration, prefix)
+            .is_some_and(|uri| uri != super::XSLT_NAMESPACE)
+        && doc.attributes(literal).iter().any(|&attr| {
+            doc.name(attr)
+                .is_some_and(|n| n.namespace.is_none() && n.local != "extension-element-prefixes")
+                && doc
+                    .value(attr)
+                    .is_some_and(|s| s.len() <= 4096 && !s.contains(['{', '}']))
+        })
+}
+
+fn ordinary_prefix(doc: &Document, element: NodeId, prefix: &str) -> bool {
+    !matches!(prefix, "xml" | "xmlns") && super::bound_prefix(doc, element, prefix)
+}
+
+fn sole_matched_literal(doc: &Document, root: NodeId) -> Option<NodeId> {
+    if doc.attributes(root).len() != 2
+        || optional_attribute(doc, root, None, "version") != Some("1.0")
+    {
+        return None;
+    }
+    let [rule] = *meaningful_children(doc, root).as_slice() else {
+        return None;
+    };
+    if !is_xslt_element(doc, rule, "template")
+        || doc.attributes(rule).len() != 1
+        || !doc.namespace_declarations(rule).is_empty()
+        || !optional_attribute(doc, rule, None, "match").is_some_and(super::parameter_ncname)
+    {
+        return None;
+    }
+    let [literal] = *meaningful_children(doc, rule).as_slice() else {
+        return None;
+    };
+    (doc.kind(literal) == NodeKind::Element
+        && doc.namespace_declarations(literal).is_empty()
+        && doc.attributes(literal).len() == 1)
+        .then_some(literal)
+}
+
+pub(super) fn root_extension_exclusion(doc: &Document, root: NodeId, prefix: &str) -> bool {
+    sole_matched_literal(doc, root)
+        .is_some_and(|literal| empty_extension_literal(doc, root, literal, prefix))
+}
+
+pub(super) fn root_default_exclusion(doc: &Document, root: NodeId, list: &str) -> bool {
+    list.len() <= 4096
+        && sole_matched_literal(doc, root).is_some_and(|literal| {
+            doc.name(literal)
+                .and_then(|name| name.namespace.as_deref())
+                .is_some_and(|uri| {
+                    uri != super::XSLT_NAMESPACE && default_exclusion(doc, root, literal, uri, list)
+                })
+        })
+}
+
+fn default_exclusion(
+    doc: &Document,
+    declaration: NodeId,
+    literal: NodeId,
+    uri: &str,
+    list: &str,
+) -> bool {
+    if list == "#default" {
+        return unused_default_exclusion(doc, declaration, literal, uri);
+    }
+    // The literal itself needs the excluded default URI. The shared
+    // namespace compiler retains that binding, but not its unused aliases.
+    let mut tokens = list.split_ascii_whitespace();
+    let (Some(a), Some(b), Some("#default"), None) =
+        (tokens.next(), tokens.next(), tokens.next(), tokens.next())
+    else {
+        return false;
+    };
+    a != b
+        && ordinary_prefix(doc, declaration, a)
+        && ordinary_prefix(doc, declaration, b)
+        && doc.prefix(literal).is_none()
+        && doc.children(literal).is_empty()
+        && super::super::super::namespace_for_prefix(doc, declaration, "") == Some(uri)
+        && doc.attributes(literal).iter().any(|&attr| {
+            doc.name(attr)
+                .is_some_and(|n| n.namespace.is_none() && n.local != "exclude-result-prefixes")
+                && doc
+                    .value(attr)
+                    .is_some_and(|s| s.len() <= 4096 && !s.contains(['{', '}']))
+        })
+}
+
+fn unused_default_exclusion(
+    doc: &Document,
+    declaration: NodeId,
+    literal: NodeId,
+    uri: &str,
+) -> bool {
+    doc.children(literal).is_empty()
+        && doc.prefix(literal).is_some()
+        && uri != "http://www.w3.org/XML/1998/namespace"
+        && super::super::super::namespace_for_prefix(doc, declaration, "")
+            .is_some_and(|default| !default.is_empty() && default != uri)
+        && doc.attributes(literal).iter().any(|&attr| {
+            doc.name(attr).is_some_and(|name| {
+                name.namespace.as_deref() == Some(uri)
+                    && doc.value(attr).is_some_and(|value| {
+                        super::static_qualified_literal(uri, &name.local, value)
+                    })
+            })
+        })
+}
+
+fn qualified_literal_children(doc: &Document, parent: NodeId) -> bool {
+    let children = meaningful_children(doc, parent);
+    (1..=4).contains(&children.len())
+        && children.into_iter().all(|child| {
+            let Some(uri) = qualified_literal_uri(doc, child) else {
+                return false;
+            };
+            match meaningful_children(doc, child).as_slice() {
+                [] => true,
+                [leaf] => {
+                    qualified_literal_uri(doc, *leaf) == Some(uri) && doc.children(*leaf).is_empty()
+                }
+                _ => false,
+            }
+        })
+}
+
+fn qualified_literal_uri(doc: &Document, node: NodeId) -> Option<&str> {
+    if doc.kind(node) != NodeKind::Element || !doc.attributes(node).is_empty() {
+        return None;
+    }
+    doc.name(node)?.namespace.as_deref().filter(|uri| {
+        !matches!(
+            *uri,
+            "" | super::XSLT_NAMESPACE | "http://www.w3.org/XML/1998/namespace"
+        )
+    })
+}
+
 pub(super) fn validate(
     document: &Document,
     parent: NodeId,
@@ -136,6 +515,61 @@ fn bare_literal(document: &Document, parent: NodeId) -> Result<bool, CompileFail
             .name(parent)
             .is_some_and(|name| name.namespace.is_none())
         && !compiler::stylesheet_preprocessing::effective_xml_space_preserved(document, parent)?)
+}
+
+pub(super) fn single_value_attribute(
+    doc: &Document,
+    parent: NodeId,
+) -> Result<bool, CompileFailure> {
+    let Some(rule) = doc.parent(parent) else {
+        return Ok(false);
+    };
+    if !is_xslt_element(doc, rule, "template")
+        || doc.attributes(rule).len() != 1
+        || meaningful_children(doc, rule) != [parent]
+        || !bare_literal(doc, parent)?
+    {
+        return Ok(false);
+    }
+    // Inspect the original sequence before any late/duplicate attribute recovery.
+    let children = meaningful_children(doc, parent);
+    let Some((&attr, tail)) = children.split_first() else {
+        return Ok(false);
+    };
+    if !is_xslt_element(doc, attr, "attribute")
+        || doc.attributes(attr).len() != 1
+        || static_instruction_name(doc, attr).is_none_or(|name| name == "xmlns")
+    {
+        return Ok(false);
+    }
+    let [value] = *meaningful_children(doc, attr).as_slice() else {
+        return Ok(false);
+    };
+    match (optional_attribute(doc, rule, None, "match"), tail) {
+        (Some("/"), []) => {
+            // Shared text compilation validates the option. Only the string,
+            // never the escaping marker, is retained in the attribute.
+            return Ok(is_xslt_element(doc, value, "text")
+                && doc.attributes(value).len() == 1
+                && matches!(
+                    optional_attribute(doc, value, None, "disable-output-escaping"),
+                    Some("yes" | "no")
+                )
+                && matches!(doc.children(value),[text] if doc.kind(*text)==NodeKind::Text));
+        }
+        (Some(pattern), [leaf])
+            if super::parameter_ncname(pattern)
+                && doc.kind(*leaf) == NodeKind::Element
+                && doc.children(*leaf).is_empty()
+                && bare_literal(doc, *leaf)? => {}
+        _ => return Ok(false),
+    }
+    Ok(is_xslt_element(doc, value, "value-of")
+        && doc.attributes(value).len() == 1
+        && doc.children(value).is_empty()
+        && optional_attribute(doc, value, None, "select").is_some_and(|path| {
+            path.len() <= 4096 && path.strip_prefix('@').is_some_and(super::parameter_ncname)
+        }))
 }
 
 fn empty_named_element(document: &Document, child: NodeId) -> bool {
@@ -378,11 +812,17 @@ fn static_attribute(
                 _ => !value.trim().is_empty(),
             })));
     }
+    let empty_prefixed = matches!(kind, Parent::Literal)
+        && children.len() == 1
+        && document.children(*child).is_empty()
+        && document.name(parent).is_some_and(|n| n.namespace.is_none())
+        && name.contains(':');
     if name.len() > 4096
         || !name.is_ascii()
         || (matches!(kind, Parent::Prefixed) && name.contains(':'))
         || (!matches!(kind, Parent::Unprefixed)
-            && (explicit.is_none() || meaningful_children(document, *child).is_empty()))
+            && (explicit.is_none()
+                || (!empty_prefixed && meaningful_children(document, *child).is_empty())))
         || document.attributes(*child).len() != 1 + usize::from(explicit.is_some())
     {
         return Ok(false);

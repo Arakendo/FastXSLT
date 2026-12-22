@@ -1,6 +1,8 @@
 # Processor-edition profile campaign
 
-**R0 promoted (9/9). B45 complete (30/30). [B46 active (0/30)](breadth-workflow.md#live-b46-register-2026-12-20). Selected 2,086/3,173, ordinary 2,472/3,173.**
+**R0 promoted (9/9). B46 complete (30/30). [B47 active (0/30)](breadth-workflow.md#live-b47-register-2026-12-21). Selected 2,121/3,173, ordinary 2,472/3,173.**
+
+The [B46 review](evidence/b46-completion-review-2026-12-21.md) records 35 additional selected exact matches and three shared resource repairs. All 33 ordinary reports remained byte-identical.
 
 The [B45 review](evidence/b45-completion-review-2026-12-20.md) records 48 additional selected exact matches and ten separate repairs. Five newly executing numbering cases retain the documented punctuation differences. All ordinary reports remained byte-identical.
 

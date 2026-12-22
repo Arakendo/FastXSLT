@@ -36,6 +36,8 @@ mod selected_sorting;
 #[path = "selected_attributes.rs"]
 mod selected_attributes;
 
+#[path = "selected_local_trees.rs"]
+mod selected_local_trees;
 #[path = "selected_source_global.rs"]
 mod selected_source_global;
 
@@ -139,11 +141,22 @@ fn selected_module_version(
     document: &Document,
     root: NodeId,
     edition: Edition,
+    standalone: bool,
 ) -> Result<LocalVersion, CompileFailure> {
     let version = if matches!(edition, Edition::Legacy) {
         compiler::require_stylesheet_root(document, root)?;
         for attribute in document.attributes(root) {
             let name = document.name(*attribute).expect("attribute name");
+            if standalone
+                && name.namespace.is_none()
+                && name.local == "extension-element-prefixes"
+                && document.value(*attribute).is_some_and(|prefix| {
+                    selected_attributes::root_extension_exclusion(document, root, prefix)
+                })
+            {
+                super::super::validate_extension_element_prefixes(document, root)?;
+                continue;
+            }
             if name.namespace.is_some()
                 || !matches!(
                     name.local.as_str(),
@@ -153,8 +166,9 @@ fn selected_module_version(
                 return Err(refusal(document, *attribute));
             }
         }
-        if optional_attribute(document, root, None, "exclude-result-prefixes")
-            .is_some_and(|list| !list.split_whitespace().all(is_ascii_ncname))
+        if let Some(list) = optional_attribute(document, root, None, "exclude-result-prefixes")
+            && !list.split_whitespace().all(is_ascii_ncname)
+            && !(standalone && selected_attributes::root_default_exclusion(document, root, list))
         {
             return Err(refusal(document, root));
         }
@@ -316,6 +330,7 @@ fn validate_selected_template_pattern(
 }
 
 struct ValidatedModule {
+    standalone: bool,
     version: LocalVersion,
     ignored_top_level: Vec<NodeId>,
     implicit_xml_partner: Option<NodeId>,
@@ -328,11 +343,17 @@ fn validate_selected_module(
     dependencies: &[NodeId],
     standalone: bool,
 ) -> Result<ValidatedModule, StrictPreprocessingFailure> {
-    let version = selected_module_version(document, root, edition)?;
+    let version = selected_module_version(document, root, edition, standalone)?;
     let mut implicit_xml_partner = None;
     let mut ignored_top_level = dependencies.to_vec();
     let mut alias_available = standalone;
     let mut decimal_available = standalone && matches!(version, LocalVersion::LegacyNormal);
+    let global_path_pair = standalone
+        && matches!(version, LocalVersion::LegacyNormal)
+        && selected_attributes::global_text_path_pair(document, root);
+    let source_iteration = standalone
+        && matches!(version, LocalVersion::LegacyNormal)
+        && selected_source_global::iteration(document, root);
     let mut sets = StaticSetScope::default();
     // Defaults, globals and modules must not enter an unprofiled lowering route.
     for child in meaningful_children(document, root) {
@@ -376,7 +397,9 @@ fn validate_selected_module(
                 alias_available = false;
             } else if !(standalone
                 && matches!(version, LocalVersion::LegacyNormal)
-                && (selected_source_global::eligible(document, root, child)
+                && (global_path_pair
+                    || source_iteration
+                    || selected_source_global::eligible(document, root, child)
                     || rooted_source_variable(document, child)
                     || sole_document_focus_parameter(document, root, child)))
             {
@@ -402,6 +425,7 @@ fn validate_selected_module(
         }
     }
     Ok(ValidatedModule {
+        standalone,
         version,
         ignored_top_level,
         implicit_xml_partner,
@@ -440,6 +464,9 @@ impl ModuleGlobals<'_> {
         let mut globals = self.dependencies.to_vec();
         let mut literal_global = false;
         let mut conversion_tree = false;
+        let iteration = self.standalone
+            && matches!(version, LocalVersion::LegacyNormal)
+            && selected_source_global::iteration(view, root);
         for child in meaningful_children(view, root) {
             if is_xslt_element(view, child, "param") || is_xslt_element(view, child, "variable") {
                 conversion_tree = self.standalone
@@ -463,6 +490,14 @@ impl ModuleGlobals<'_> {
             &[ProvenSlot::SoleGlobalString][..]
         } else if globals.len() == 1 && conversion_tree {
             &[ProvenSlot::GlobalConversionTree]
+        } else if globals.len() == 1
+            && self.standalone
+            && matches!(version, LocalVersion::LegacyNormal)
+            && selected_attributes::global_text_path_pair(view, root)
+        {
+            &[ProvenSlot::GlobalTextPathPair]
+        } else if iteration {
+            &[ProvenSlot::GlobalIteration]
         } else {
             &[]
         };
@@ -1631,7 +1666,9 @@ fn lower_output_declaration(
                     version,
                     LocalVersion::LegacyForward
                 )),
-                &mut |document, element| validate_output_attributes(document, element, version),
+                &mut |document, element| {
+                    validate_output_attributes(document, element, version, validated.standalone)
+                },
             )?;
             // Only the verified implicit declaration may rely on its XML
             // partner. The merged settings still pass the graph-level check.
@@ -1778,7 +1815,15 @@ fn validate_module_output(
     edition: Edition,
     standalone: bool,
 ) -> Result<Option<NodeId>, CompileFailure> {
-    validate_output_attributes(document, child, version)?;
+    validate_output_attributes(document, child, version, standalone)?;
+    if document
+        .attributes(child)
+        .iter()
+        .any(|&attr| document.name(attr).is_some_and(|n| n.namespace.is_some()))
+        && !(standalone && single_literal_root(document, root, child))
+    {
+        return Err(refusal(document, child));
+    }
     if optional_attribute(document, child, None, "encoding")
         .is_some_and(|v| v.eq_ignore_ascii_case("US-ASCII"))
         && !(standalone && single_literal_root(document, root, child))
@@ -1806,7 +1851,8 @@ fn validate_module_output(
     }
     if matches!(edition, Edition::Legacy)
         && optional_attribute(document, child, None, "method").is_none()
-        && optional_attribute(document, child, None, "doctype-system").is_some()
+        && (optional_attribute(document, child, None, "doctype-system").is_some()
+            || optional_attribute(document, child, None, "doctype-public").is_some())
         && !(standalone && implicit_doctype_root(document, root, child)?)
     {
         return Err(refusal(document, child));
@@ -1824,19 +1870,115 @@ fn implicit_doctype_root(
         return Ok(false);
     };
     let template = if *a == output { *b } else { *a };
-    let Some(element) = sole_literal_element(document, template) else {
+    if compiler::stylesheet_preprocessing::effective_xml_space_preserved(document, template)? {
         return Ok(false);
+    }
+    let Some(element) = sole_literal_element(document, template) else {
+        return Ok(
+            optional_attribute(document, root, None, "version") == Some("1.0")
+                && document.attributes(output).len() == 1
+                && text_before_html(document, template, output),
+        );
     };
     let name = document.name(element).expect("literal element");
     let html = name.local.eq_ignore_ascii_case("html");
-    Ok(
-        !compiler::stylesheet_preprocessing::effective_xml_space_preserved(document, template)?
-            && match name.namespace.as_deref() {
-                None => !html,
-                Some("http://www.w3.org/1999/xhtml") => html,
-                _ => false,
-            },
-    )
+    // A lone public identifier is inert only on the inferred XML path.
+    if optional_attribute(document, output, None, "doctype-system").is_none()
+        && (html
+            || name.namespace.is_some()
+            || !document.attributes(element).is_empty()
+            || !document.children(element).is_empty())
+    {
+        return Ok(false);
+    }
+    Ok(match name.namespace.as_deref() {
+        None => !html,
+        Some("http://www.w3.org/1999/xhtml") => html,
+        _ => false,
+    })
+}
+
+// Prove the first significant result node without setting an explicit method.
+// The shared serializer still performs inference on the actual result.
+fn text_before_html(document: &Document, template: NodeId, output: NodeId) -> bool {
+    if !is_xslt_element(document, template, "template")
+        || document.attributes(template).len() != 1
+        || optional_attribute(document, template, None, "match") != Some("/")
+    {
+        return false;
+    }
+    let [text, html] = *meaningful_children(document, template).as_slice() else {
+        return false;
+    };
+    let [value] = *document.children(text) else {
+        return false;
+    };
+    let Some(name) = document.name(html) else {
+        return false;
+    };
+    let Some(content) = document.value(value) else {
+        return false;
+    };
+    if !is_xslt_element(document, text, "text")
+        || document.kind(value) != NodeKind::Text
+        || document.kind(html) != NodeKind::Element
+        || !document.attributes(html).is_empty()
+        || !name.local.eq_ignore_ascii_case("html")
+        || content.len() > 4096
+    {
+        return false;
+    }
+    let whitespace = crate::xdm::owned_tree_experiment::is_xml_whitespace_only(content);
+    match name.namespace.as_deref() {
+        None => {
+            !whitespace
+                && document.attributes(text).is_empty()
+                && optional_attribute(document, output, None, "doctype-public").is_some()
+        }
+        Some(
+            ""
+            | XSLT_NAMESPACE
+            | "http://www.w3.org/1999/xhtml"
+            | "http://www.w3.org/XML/1998/namespace",
+        ) => false,
+        Some(_) => {
+            whitespace
+                && preserved_text(document, text)
+                && optional_attribute(document, output, None, "doctype-system").is_some()
+        }
+    }
+}
+
+fn preserved_text(document: &Document, text: NodeId) -> bool {
+    document.attributes(text).len() == 1
+        && optional_attribute(
+            document,
+            text,
+            Some("http://www.w3.org/XML/1998/namespace"),
+            "space",
+        ) == Some("preserve")
+}
+
+// Output validation checks standalone graph eligibility. Reuse the same
+// constructor proof here so unrelated preserved text stays outside admission.
+fn preserved_doctype_prefix(document: &Document, text: NodeId) -> bool {
+    if !preserved_text(document, text) {
+        return false;
+    }
+    let Some(template) = document.parent(text) else {
+        return false;
+    };
+    let Some(root) = document.parent(template) else {
+        return false;
+    };
+    let [a, b] = *meaningful_children(document, root).as_slice() else {
+        return false;
+    };
+    let output = if a == template { b } else { a };
+    is_xslt_element(document, output, "output")
+        && document.attributes(output).len() == 1
+        && optional_attribute(document, root, None, "version") == Some("1.0")
+        && text_before_html(document, template, output)
 }
 
 fn single_literal_root(document: &Document, root: NodeId, output: NodeId) -> bool {
@@ -1911,7 +2053,13 @@ fn selected_cdata_targets(value: &str) -> bool {
     }
 }
 
-fn selected_output_option(document: &Document, element: NodeId, name: &str, value: &str) -> bool {
+fn selected_output_option(
+    document: &Document,
+    element: NodeId,
+    name: &str,
+    value: &str,
+    standalone: bool,
+) -> bool {
     if name == "encoding" && value.eq_ignore_ascii_case("US-ASCII") {
         return document.attributes(element).len() == 2
             && optional_attribute(document, element, None, "method") == Some("xml");
@@ -1920,14 +2068,18 @@ fn selected_output_option(document: &Document, element: NodeId, name: &str, valu
     let encoding = optional_attribute(document, element, None, "encoding");
     let indent = optional_attribute(document, element, None, "indent");
     let option_count = match name {
+        "version" if value.is_empty() && standalone => {
+            return empty_html_version_copy(document, element);
+        }
         "version" if compiler::output_compiler::selected_html_version(value) => 1,
         "doctype-public" | "doctype-system" if value.len() <= 4096 && !value.trim().is_empty() => {
             if optional_attribute(document, element, None, "method").is_none() {
-                return optional_attribute(document, element, None, "doctype-system").is_some()
-                    && document.attributes(element).len()
-                        == 1 + usize::from(
-                            optional_attribute(document, element, None, "doctype-public").is_some(),
-                        );
+                return document.attributes(element).len()
+                    == usize::from(
+                        optional_attribute(document, element, None, "doctype-system").is_some(),
+                    ) + usize::from(
+                        optional_attribute(document, element, None, "doctype-public").is_some(),
+                    );
             }
             // Each present identifier passes through this check independently.
             usize::from(optional_attribute(document, element, None, "doctype-public").is_some())
@@ -1945,20 +2097,58 @@ fn selected_output_option(document: &Document, element: NodeId, name: &str, valu
             == 1 + option_count + usize::from(encoding.is_some()) + usize::from(indent.is_some())
 }
 
+// The shared HTML output compiler treats an empty 1.0 version option
+// as absent. Limit this recovery to a standalone copy of a named root.
+fn empty_html_version_copy(doc: &Document, output: NodeId) -> bool {
+    let Some(root) = doc.parent(output) else {
+        return false;
+    };
+    if optional_attribute(doc, root, None, "version") != Some("1.0")
+        || doc.attributes(output).len() != 2
+        || optional_attribute(doc, output, None, "method") != Some("html")
+    {
+        return false;
+    }
+    let [a, b] = *meaningful_children(doc, root).as_slice() else {
+        return false;
+    };
+    let rule = if a == output { b } else { a };
+    let Some(copy) = sole_literal_element(doc, rule) else {
+        return false;
+    };
+    is_xslt_element(doc, copy, "copy-of")
+        && doc.attributes(copy).len() == 1
+        && doc.children(copy).is_empty()
+        && optional_attribute(doc, copy, None, "select")
+            .is_some_and(|s| s.len() <= 4096 && s.strip_prefix('/').is_some_and(parameter_ncname))
+}
+
 fn validate_output_attributes(
     document: &Document,
     element: NodeId,
     version: LocalVersion,
+    standalone: bool,
 ) -> Result<(), CompileFailure> {
     for attr in document.attributes(element) {
         let name = document.name(*attr).expect("attribute name");
         if name.namespace.is_some() {
+            if matches!(version, LocalVersion::LegacyNormal)
+                && document.attributes(element).len() == 3
+                && optional_attribute(document, element, None, "method") == Some("xml")
+                && matches!(
+                    optional_attribute(document, element, None, "indent"),
+                    Some("yes" | "no")
+                )
+                && compiler::is_ignored_xslt10_extension_attribute(document, element, *attr)
+            {
+                continue;
+            }
             return Err(refusal(document, *attr));
         }
         if matches!(version, LocalVersion::LegacyNormal)
-            && document
-                .value(*attr)
-                .is_some_and(|value| selected_output_option(document, element, &name.local, value))
+            && document.value(*attr).is_some_and(|value| {
+                selected_output_option(document, element, &name.local, value, standalone)
+            })
         {
             continue;
         }
@@ -2043,6 +2233,8 @@ enum ProvenSlot {
     SourceArgument,
     SoleGlobalString,
     GlobalConversionTree,
+    GlobalIteration,
+    GlobalTextPathPair,
     NamedChildren { index: usize, steps: usize },
     ContextName { index: usize },
     CopyableVariable { index: usize },
@@ -2080,6 +2272,11 @@ impl StaticBindings<'_> {
     }
 
     fn admits_node_conversion(self, expression: &str) -> bool {
+        if expression == "node()" {
+            // Only the single reader proven inside the global source loop.
+            return matches!(self.proven_slots.first(), Some(ProvenSlot::GlobalIteration))
+                && self.locals.is_empty();
+        }
         if let Some(name) = expression
             .strip_prefix("count($")
             .and_then(|s| s.strip_suffix(')'))
@@ -2332,6 +2529,7 @@ fn lower_sequence_element(
                     document,
                     child,
                     child_version,
+                    depth,
                     bindings,
                     globals,
                     proven_slots,
@@ -2925,13 +3123,27 @@ fn selected_child_iteration(
             .is_some_and(|(parent, child)| is_ascii_ncname(parent) && is_ascii_ncname(child))
         && unsorted();
     let variable = scope.iteration_variable(select, version);
-    let source_argument = matches!(version, LocalVersion::LegacyNormal)
-        && select.len() <= 4096
-        && matches!(scope.proven_slots.first(), Some(ProvenSlot::SourceArgument))
-        && select
-            .strip_prefix('$')
-            .is_some_and(|name| scope.locals.first().is_some_and(|param| param == name))
-        && unsorted();
+    let source_argument = select.strip_prefix('$').and_then(|name| {
+        if !matches!(version, LocalVersion::LegacyNormal) || select.len() > 4096 || !unsorted() {
+            return None;
+        }
+        match scope.proven_slots.first() {
+            Some(ProvenSlot::SourceArgument) => scope
+                .locals
+                .first()
+                .filter(|param| *param == name)
+                .map(String::as_str),
+            Some(ProvenSlot::GlobalIteration) if scope.locals.is_empty() => {
+                let key = compiler::normalize_variable_qname(document, element, name).ok()?;
+                scope
+                    .globals
+                    .iter()
+                    .find(|global| **global == key)
+                    .map(String::as_str)
+            }
+            _ => None,
+        }
+    });
     let key_selection = selected_keys::iteration(document, element, select, version, scope)?;
     let descendant_pi = select.len() <= 4096
         && select
@@ -2980,7 +3192,7 @@ fn selected_child_iteration(
         && unsorted()
         && super::super::uses_xslt10_compatibility(document, element);
     if variable.is_none()
-        && !source_argument
+        && source_argument.is_none()
         && !bound_text
         && !name_children
         && !namespace_iteration
@@ -3122,10 +3334,8 @@ fn selected_child_iteration(
             return Err(refusal(document, element));
         }
         Some(name)
-    } else if source_argument {
-        select.strip_prefix('$')
     } else {
-        None
+        source_argument
     };
     if let Some(name) = iteration_name {
         return Ok(Instruction::ForEachVariable {
@@ -3220,6 +3430,32 @@ fn static_qualified_literal(uri: &str, local: &str, value: &str) -> bool {
     }
 }
 
+// Admission only. The shared multi-path compiler parses and lowers
+// each expression and retains the two literal separators.
+fn child_descendants_attribute_avt(value: &str) -> bool {
+    let Some((child, tail)) = value.strip_prefix('{').and_then(|s| s.split_once('}')) else {
+        return false;
+    };
+    let Some((before, tail)) = tail.split_once("{.//") else {
+        return false;
+    };
+    let Some((filtered, tail)) = tail.split_once("[text()]}{.//") else {
+        return false;
+    };
+    let Some((descendant, tail)) = tail.split_once('}') else {
+        return false;
+    };
+    let Some((after, attribute)) = tail.strip_suffix('}').and_then(|s| s.split_once("{./@")) else {
+        return false;
+    };
+    [child, filtered, descendant, attribute]
+        .into_iter()
+        .all(is_ascii_ncname)
+        && [before, after]
+            .into_iter()
+            .all(|s| !s.is_empty() && !s.contains(['{', '}']))
+}
+
 fn legacy_normal_literal_avt(value: &str) -> bool {
     if value.len() > 4096 {
         return false;
@@ -3237,6 +3473,9 @@ fn legacy_normal_literal_avt(value: &str) -> bool {
     // spellings require ASCII; escaped braces above use ordinary XML names.
     if !value.is_ascii() {
         return false;
+    }
+    if child_descendants_attribute_avt(value) {
+        return true;
     }
     if let Some((before, after)) = value
         .strip_suffix("{./text()}")
@@ -3284,6 +3523,32 @@ fn legacy_normal_literal_avt(value: &str) -> bool {
 }
 
 fn validate_literal_attributes(
+    document: &Document,
+    child: NodeId,
+    edition: Edition,
+    version: LocalVersion,
+    bindings: StaticBindings<'_>,
+) -> Result<(), CompileFailure> {
+    if matches!(edition, Edition::Legacy) && matches!(version, LocalVersion::LegacyNormal) {
+        if selected_attributes::literal_exclusions(document, child)
+            || selected_attributes::constructor_exclusions(document, child)?
+        {
+            return Ok(());
+        }
+        match (bindings.globals, bindings.locals, bindings.proven_slots) {
+            ([], [local], _)
+                if selected_attributes::local_text_path_pair(document, child, local) =>
+            {
+                return Ok(());
+            }
+            ([_], [], [ProvenSlot::GlobalTextPathPair]) => return Ok(()),
+            _ => {}
+        }
+    }
+    validate_individual_literal_attributes(document, child, edition, version, bindings)
+}
+
+fn validate_individual_literal_attributes(
     document: &Document,
     child: NodeId,
     edition: Edition,
@@ -3420,7 +3685,8 @@ fn selected_literal(
                 selected_attributes::literal_namespaced(document, child)?
                     || selected_attributes::late_after_element(document, child)?
                     || (excluded.len() == 1
-                        && (selected_attributes::literal_copy_of(document, child)?
+                        && (selected_attributes::single_value_attribute(document, child)?
+                            || selected_attributes::literal_copy_of(document, child)?
                             || selected_attributes::path_named_attribute(document, child)?))
             }
             3..=5 => selected_attributes::replaced_before_element(document, child)?,
@@ -3538,6 +3804,10 @@ fn selected_text(
         if !document.attributes(element).is_empty() {
             return Err(refusal(document, element));
         }
+        return compile_text(document, element);
+    }
+    if matches!(version, LocalVersion::LegacyNormal) && preserved_doctype_prefix(document, element)
+    {
         return compile_text(document, element);
     }
     let escaping = legacy_text_output_options(document, element, version, false)?;
@@ -3684,6 +3954,34 @@ fn wildcard_namespace_constructor(document: &Document, template: NodeId, element
                     if is_xslt_element(document,*sort,"sort") && namespace_uri_element(document,*body)))
 }
 
+// Only a match-only NCName rule proves an unprefixed element focus.
+// A default namespace could still change the expanded result name.
+fn matched_name_constructor(document: &Document, template: NodeId, element: NodeId) -> bool {
+    if document.attributes(template).len() != 1
+        || !optional_attribute(document, template, None, "match").is_some_and(parameter_ncname)
+        || meaningful_children(document, template) != [element]
+        || document.attributes(element).len() != 1
+        || super::super::namespace_for_prefix(document, element, "")
+            .is_some_and(|uri| !uri.is_empty())
+    {
+        return false;
+    }
+    let plain = |node| {
+        document.kind(node) == NodeKind::Element
+            && document.attributes(node).is_empty()
+            && document
+                .name(node)
+                .is_some_and(|name| name.namespace.is_none() && parameter_ncname(&name.local))
+    };
+    let [child] = *meaningful_children(document, element).as_slice() else {
+        return false;
+    };
+    let [leaf] = *meaningful_children(document, child).as_slice() else {
+        return false;
+    };
+    plain(child) && plain(leaf) && document.children(leaf).is_empty()
+}
+
 fn focus_name_constructor(
     document: &Document,
     element: NodeId,
@@ -3698,6 +3996,9 @@ fn focus_name_constructor(
     };
     if name == "{name(.)}" && is_xslt_element(document, parent, "template") {
         return wildcard_namespace_constructor(document, parent, element);
+    }
+    if name == "{name()}" && is_xslt_element(document, parent, "template") {
+        return matched_name_constructor(document, parent, element);
     }
     if !is_xslt_element(document, parent, "for-each") {
         return false;
@@ -4010,6 +4311,7 @@ fn local_variable_with_proof(
     document: &Document,
     child: NodeId,
     child_version: LocalVersion,
+    depth: usize,
     bindings: &mut Vec<String>,
     globals: &[String],
     proven_slots: &mut Vec<ProvenSlot>,
@@ -4020,15 +4322,17 @@ fn local_variable_with_proof(
         document,
         child,
         child_version,
+        depth,
         bindings,
         globals,
         proven_slots,
     )?;
-    if let Instruction::SequenceTreeVariable { name, .. } = &variable
+    if let Instruction::SequenceTreeVariable { name, body, .. } = &variable
+        && matches!(body.as_slice(), [Instruction::ApplyTemplates { .. }])
         && bindings.get(slot) == Some(name)
         && !globals.contains(name)
     {
-        // Only the checked dispatch-and-copy pair below can produce this binding.
+        // The literal string-read constructor does not prove copy eligibility.
         proven_slots.push(ProvenSlot::CopyableVariable { index: slot });
     }
     if let Instruction::SourceNodeUnionVariable { name, .. } = &variable
@@ -4097,6 +4401,7 @@ fn local_variable(
     document: &Document,
     element: NodeId,
     version: LocalVersion,
+    depth: usize,
     bindings: &mut Vec<String>,
     globals: &[String],
     proven_slots: &[ProvenSlot],
@@ -4178,6 +4483,7 @@ fn local_variable(
         document,
         element,
         version,
+        depth,
         &name,
         StaticBindings {
             locals: bindings,
@@ -4189,48 +4495,11 @@ fn local_variable(
     Ok(instruction)
 }
 
-fn root_dispatch_copy_pair(
-    document: &Document,
-    variable: NodeId,
-    name: &str,
-) -> Result<bool, CompileFailure> {
-    let Some(template) = document.parent(variable) else {
-        return Ok(false);
-    };
-    if !is_xslt_element(document, template, "template")
-        || document.attributes(template).len() != 1
-        || optional_attribute(document, template, None, "match") != Some("/")
-        || !parameter_ncname(name)
-        || compiler::stylesheet_preprocessing::effective_xml_space_preserved(document, variable)?
-    {
-        return Ok(false);
-    }
-    let children = meaningful_children(document, template);
-    let [first, parent] = children.as_slice() else {
-        return Ok(false);
-    };
-    if *first != variable
-        || document.kind(*parent) != NodeKind::Element
-        || document.name(*parent).is_none_or(|n| n.namespace.is_some())
-        || !document.attributes(*parent).is_empty()
-    {
-        return Ok(false);
-    }
-    let readers = meaningful_children(document, *parent);
-    let [copy] = readers.as_slice() else {
-        return Ok(false);
-    };
-    Ok(is_xslt_element(document, *copy, "copy-of")
-        && document.attributes(*copy).len() == 1
-        && document.children(*copy).is_empty()
-        && optional_attribute(document, *copy, None, "select").and_then(|v| v.strip_prefix('$'))
-            == Some(name))
-}
-
 fn local_content_variable(
     document: &Document,
     element: NodeId,
     version: LocalVersion,
+    depth: usize,
     name: &str,
     scope: StaticBindings<'_>,
 ) -> Result<Instruction, CompileFailure> {
@@ -4243,6 +4512,39 @@ fn local_content_variable(
         );
     }
     let children = meaningful_children(document, element);
+    if let [each] = children.as_slice()
+        && matches!(version, LocalVersion::LegacyNormal)
+        && scope.globals.is_empty()
+        && scope.locals.is_empty()
+        && selected_local_trees::joined_text_read(document, element, *each, name)
+    {
+        return super::super::compile_xslt10_for_each_text_variable(
+            document,
+            element,
+            name,
+            document.location(element),
+        )?
+        .ok_or_else(|| refusal(document, element));
+    }
+    if let [literal] = children.as_slice()
+        && matches!(version, LocalVersion::LegacyNormal)
+        && scope.globals.is_empty()
+        && scope.locals.is_empty()
+        && selected_local_trees::literal_string_read(document, element, *literal, name)?
+    {
+        return Ok(Instruction::SequenceTreeVariable {
+            name: name.to_owned(),
+            body: body(
+                document,
+                element,
+                Edition::Legacy,
+                version,
+                depth + 1,
+                scope,
+            )?,
+            location: document.location(element).clone(),
+        });
+    }
     if let [dispatch] = children.as_slice()
         && matches!(version, LocalVersion::LegacyNormal)
         && scope.globals.is_empty()
@@ -4250,7 +4552,7 @@ fn local_content_variable(
         && is_xslt_element(document, *dispatch, "apply-templates")
         && document.attributes(*dispatch).is_empty()
         && document.children(*dispatch).is_empty()
-        && root_dispatch_copy_pair(document, element, name)?
+        && selected_local_trees::root_dispatch_copy_pair(document, element, name)?
     {
         let instruction = template_arguments::compile(document, *dispatch, version, scope)?;
         return Ok(Instruction::SequenceTreeVariable {

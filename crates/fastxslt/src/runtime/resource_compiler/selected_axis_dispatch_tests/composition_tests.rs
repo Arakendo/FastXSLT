@@ -2534,3 +2534,50 @@ fn descendant_name_element_uses_only_the_direct_iteration_focus() {
         );
     }
 }
+
+#[test]
+fn middle_position_uses_the_current_dispatch_size() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:template match="group">[<xsl:apply-templates select="v"/>]</xsl:template>
+        <xsl:template match="v"><xsl:choose>
+            <xsl:when test="position()=1">F</xsl:when>
+            <xsl:when test="position()=last()">L</xsl:when>
+            <xsl:when test="position()=ceiling(last() div 2)">M</xsl:when>
+            <xsl:otherwise>.</xsl:otherwise>
+        </xsl:choose></xsl:template>
+    </xsl:stylesheet>"#;
+    let source = input(
+        "<r><group/><group><v/></group><group><v/><v/></group><group><v/><skip/><v/><v/></group><group><v/><v/><v/><v/></group><group><v/><v/><v/><v/><v/></group></r>",
+    );
+    let test = "position()=ceiling(last() div 2)";
+    for profile in [true, false] {
+        controls(
+            &compiler_program(sheet, profile),
+            &source,
+            "[][F][FL][FML][FM.L][F.M.L]",
+        );
+        let first_middle = sheet
+            .replace("position()=1", "position() = ceiling(last() div 2)")
+            .replace(test, "position()=1");
+        controls(
+            &compiler_program(&first_middle, profile),
+            &source,
+            "[][F][FL][MFL][MF.L][M.F.L]",
+        );
+    }
+    for other in [
+        "position()!=ceiling(last() div 2)",
+        "position()=ceiling(last() div 3)",
+        "position()=ceiling(last() div2)",
+        "ceiling(last() div 2)=position()",
+        "position()=last() div 2",
+    ] {
+        let xml = sheet.replace(test, other);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}

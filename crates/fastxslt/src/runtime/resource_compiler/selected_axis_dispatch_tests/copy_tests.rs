@@ -440,3 +440,76 @@ fn root_dispatch_tree_copy_preserves_nodes_and_charges_both_stages() {
         );
     }
 }
+
+#[test]
+fn local_literal_string_read_does_not_prove_copy_eligibility() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output omit-xml-declaration="yes"/>
+      <xsl:template match="row"><out>
+        <xsl:variable name="fragment"><box><xsl:value-of select="v"/></box></xsl:variable>
+        <xsl:value-of select="$fragment"/>
+      </out></xsl:template>
+    </xsl:stylesheet>"#;
+    let source = input("<row><v>雪<b>!</b></v><v>later</v></row>");
+    for profile in [true, false] {
+        let program = compiler_program(sheet, profile);
+        let expected = "<out>雪!</out>";
+        controls(&program, &source, expected);
+        // No child candidates to visit in the empty source.
+        assert_eq!(
+            execute(
+                &program,
+                &input("<row/>"),
+                "empty",
+                &mut InvocationControl::unbounded()
+            )
+            .unwrap(),
+            "<out></out>"
+        );
+        let run = |control: &mut InvocationControl| execute(&program, &source, "fragment", control);
+        let mut measured = InvocationControl::unbounded();
+        assert_eq!(run(&mut measured).unwrap(), expected);
+        for domain in [WorkDomain::XdmNode, WorkDomain::ResultTextByte] {
+            let used = measured.consumed(domain);
+            assert!(used > 0);
+            let limited = |count| {
+                let mut limits = WorkLimits::unbounded();
+                if domain == WorkDomain::XdmNode {
+                    limits.xdm_nodes = count;
+                } else {
+                    limits.result_text_bytes = count;
+                }
+                InvocationControl::new(CancellationToken::new(), limits)
+            };
+            assert!(
+                run(&mut limited(used - 1))
+                    .unwrap_err()
+                    .contains("FXCT0002")
+            );
+            assert!(
+                run(&mut InvocationControl::unbounded().cancelling_on_charge(domain, 0))
+                    .unwrap_err()
+                    .contains("FXCT0001")
+            );
+            assert_eq!(run(&mut limited(used)).unwrap(), expected);
+        }
+    }
+    for (old, new) in [
+        (
+            "value-of select=\"$fragment\"",
+            "copy-of select=\"$fragment\"",
+        ),
+        ("$fragment", "$other"),
+        ("<box>", "<box id='n'>"),
+        ("select=\"v\"", "select=\"v/b\""),
+        ("match=\"row\"", "match=\"*\""),
+        ("<xsl:stylesheet ", "<xsl:stylesheet xml:space='preserve' "),
+    ] {
+        let changed = sheet.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &changed)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{new}"
+        );
+    }
+}

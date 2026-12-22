@@ -49,8 +49,11 @@ fn parity_on(xml: &str, source: &Document, expected: &str, bytes: usize) -> usiz
         WorkDomain::SerializedByte,
     ] {
         let total = measured.consumed(domain);
-        // Purely static constructors perform no source navigation.
-        if domain == WorkDomain::XPathNodeVisit && total == 0 {
+        // Static constructors may skip navigation. Empty values have no
+        // text bytes to undercut, but still charge result nodes and output.
+        if (domain == WorkDomain::XPathNodeVisit && total == 0)
+            || (domain == WorkDomain::ResultTextByte && bytes == 0)
+        {
             continue;
         }
         assert!(total > 0);
@@ -227,6 +230,62 @@ fn literal_parent_attribute_uses_an_available_nondefault_binding() {
             selected(&[(PRINCIPAL, &changed)]).unwrap_err().category,
             FailureCategory::Unsupported,
             "{new}"
+        );
+    }
+}
+
+#[test]
+fn text_escaping_markers_do_not_survive_attribute_construction() {
+    let attr = r#"<xsl:attribute name="key"><xsl:text disable-output-escaping="yes">&amp;&lt;&quot;&gt;&apos;雪</xsl:text></xsl:attribute>"#;
+    let xml = literal_sheet(attr).replace(r#" xmlns="urn:default""#, "");
+    for setting in ["yes", "no"] {
+        let style = xml.replace("escaping=\"yes\"", &format!("escaping=\"{setting}\""));
+        parity_with_bytes(
+            &style,
+            r#"<inner key="&amp;&lt;&quot;&gt;'雪"></inner>"#,
+            "&<>\"'雪".len(),
+        );
+    }
+    let bad = xml.replace("escaping=\"yes\"", "escaping=\"maybe\"");
+    let err = selected(&[(PRINCIPAL, &bad)]).unwrap_err();
+    assert_eq!(err.code, "XTSE0020");
+    assert_eq!(err.location.unwrap().resource, PRINCIPAL);
+    for changed in [
+        xml.replace("match=\"/\"", "match=\"r\""),
+        xml.replace(" disable-output-escaping=\"yes\"", ""),
+        xml.replace("</xsl:text>", "</xsl:text><xsl:text>more</xsl:text>"),
+        xml.replace("</inner>", "<leaf/></inner>"),
+        xml.replace("name=\"key\"", "name=\"key\" namespace='urn:other'"),
+        literal_sheet(attr),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &changed)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{changed}"
+        );
+    }
+}
+
+#[test]
+fn empty_prefixed_attribute_needs_a_plain_parent_and_explicit_uri() {
+    let attr = r#"<xsl:attribute name="xmlA:a" namespace="urn:right"/>"#;
+    let xml = literal_sheet(attr).replace(r#" xmlns="urn:default""#, "");
+    parity_with_bytes(&xml, r#"<inner xmlns:ns0="urn:right" ns0:a=""></inner>"#, 0);
+    let bound = xml.replace("<inner>", "<inner xmlns:q='urn:right'>");
+    parity_with_bytes(&bound, r#"<inner xmlns:q="urn:right" q:a=""></inner>"#, 0);
+    for changed in [
+        xml.replace("xmlA:a", "a"),
+        xml.replace("xmlA:a", "xml:a"),
+        xml.replace("urn:right", ""),
+        xml.replace(attr, &attr.repeat(2)),
+        xml.replace(attr, &format!("<leaf/>{attr}")),
+        xml.replace("<inner>", "<inner xml:space='preserve'>"),
+        literal_sheet(attr),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &changed)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{changed}"
         );
     }
 }
@@ -914,3 +973,6 @@ fn path_named_attribute_uses_first_node_and_preserves_parent_binding() {
         );
     }
 }
+
+#[path = "source_attribute_tests.rs"]
+mod source_attribute_tests;

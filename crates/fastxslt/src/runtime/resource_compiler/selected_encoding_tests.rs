@@ -1309,3 +1309,92 @@ fn selected_cdata_xml_graph_counts_expanded_targets() {
         }
     }
 }
+
+#[test]
+fn foreign_output_attributes_do_not_override_unqualified_options() {
+    use crate::execution_control_experiment::{CancellationToken, WorkLimits};
+    let sheet = output_stylesheet(
+        "1.0",
+        "<xsl:output xmlns:p='urn:p' method='xml' indent='no' p:method='text'/>",
+        "<out>水&amp;</out>",
+    );
+    for (key, value) in [
+        ("method", "text"),
+        ("encoding", "US-ASCII"),
+        ("indent", "yes"),
+        ("name", "other"),
+        ("omit-xml-declaration", "yes"),
+    ] {
+        let local = sheet.replace("p:method='text'", &format!("p:{key}='{value}'"));
+        let inherited = local
+            .replace(" xmlns:p='urn:p'", "")
+            .replace("version=", "xmlns:p='urn:p' version=")
+            .replace("indent='no'", "indent='yes'");
+        for (xml, indent, ns) in [
+            (&local, false, ""),
+            (&inherited, true, " xmlns:p=\"urn:p\""),
+        ] {
+            let expected =
+                format!(r#"<?xml version="1.0" encoding="UTF-8"?><out{ns}>水&amp;</out>"#);
+            for profile in [false, true] {
+                let program = compiler_program(xml, profile);
+                assert_eq!(program.output.indent, Some(indent));
+                let result = execute_program(
+                    &program,
+                    &source(),
+                    "foreign",
+                    &mut InvocationControl::unbounded(),
+                )
+                .unwrap();
+                let render = |control: &mut InvocationControl| {
+                    serialize_xml_bytes(
+                        &result,
+                        &program.output,
+                        "foreign",
+                        expected.len() + 32,
+                        control,
+                    )
+                };
+                let limited = |serialized_bytes| {
+                    InvocationControl::new(
+                        CancellationToken::new(),
+                        WorkLimits {
+                            serialized_bytes,
+                            ..WorkLimits::unbounded()
+                        },
+                    )
+                };
+                assert_eq!(
+                    render(&mut limited(expected.len() - 1)).unwrap_err().code,
+                    "FXCT0002"
+                );
+                let mut cancel = InvocationControl::unbounded()
+                    .cancelling_on_charge(WorkDomain::SerializedByte, 0);
+                assert_eq!(render(&mut cancel).unwrap_err().code, "FXCT0001");
+                assert_eq!(
+                    render(&mut limited(expected.len())).unwrap(),
+                    expected.as_bytes()
+                );
+            }
+        }
+    }
+    for other in [
+        sheet.replace("p:method", "xml:lang"),
+        sheet.replace("p:method", "xsl:method"),
+        sheet.replace("p:method", "p:other='1' p:method"),
+        sheet.replace("method='xml'", "method='text'"),
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("</out>", "</out><other/>"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+    let unknown = sheet.replace("p:method", "unknown");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &unknown)]).unwrap_err().code,
+        "XTSE0090"
+    );
+}

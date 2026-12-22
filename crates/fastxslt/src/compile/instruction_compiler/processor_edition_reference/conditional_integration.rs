@@ -590,7 +590,12 @@ fn focus_equality(
     let literal_equality = !expression.contains('!')
         && ((matches!(left.trim(), "position()" | "last()") && unsigned(right.trim()))
             || (unsigned(left.trim()) && matches!(right.trim(), "position()" | "last()")));
-    if !literal_equality
+    let middle_position = matches!(version, LocalVersion::LegacyNormal)
+        && !expression.contains('!')
+        && left.trim() == "position()"
+        && right.trim() == "ceiling(last() div 2)";
+    if !middle_position
+        && !literal_equality
         && !matches!(
             (left.trim(), right.trim()),
             ("position()", "last()") | ("last()", "position()")

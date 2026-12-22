@@ -923,10 +923,20 @@ pub(super) fn materialize_xslt10_for_each_text_tree(
         |control| {
             let mut value = String::new();
             for node in selected {
-                let part = source
-                    .string_value_controlled(node, control)
-                    .map_err(|failure| control_failure(failure, request_id))?;
-                value.push_str(&part);
+                // The temporary node has already been charged. Append its
+                // fragments directly and discard the whole buffer on failure.
+                use crate::xdm::owned_tree_experiment::StringValueVisitFailure;
+                source
+                    .visit_string_value_controlled(node, control, &mut |part, _| {
+                        value.push_str(part);
+                        Ok::<_, std::convert::Infallible>(())
+                    })
+                    .map_err(|failure| match failure {
+                        StringValueVisitFailure::Control(error) => {
+                            control_failure(error, request_id)
+                        }
+                        StringValueVisitFailure::Sink(never) => match never {},
+                    })?;
             }
             Ok(TemporaryNodeKind::Text(value))
         },

@@ -418,7 +418,7 @@ fn inferred_doctype_preserves_root_method_and_identifier_bounds() {
         sheet(system, "<a/><b/>"),
         sheet(system, "<r xmlns='urn:r'/>"),
         sheet(system, "<xsl:element name='root'/>"),
-        sheet("<xsl:output doctype-public='id'/>", "<r/>"),
+        sheet("<xsl:output doctype-public='id'/>", "<r>content</r>"),
         sheet("<xsl:output doctype-system=' '/>", "<r/>"),
         sheet("<xsl:output doctype-system='id' indent='yes'/>", "<r/>"),
         sheet(&format!("{system}<xsl:output method='html'/>"), "<r/>"),
@@ -441,4 +441,165 @@ fn inferred_doctype_preserves_root_method_and_identifier_bounds() {
         .category,
         FailureCategory::Unsupported
     );
+}
+
+#[test]
+fn inferred_xml_keeps_public_identifier_without_emitting_a_doctype() {
+    let public = "<xsl:output doctype-public='id'/>";
+    check_output(
+        public,
+        "<r/>",
+        r#"<?xml version="1.0" encoding="UTF-8"?><r></r>"#,
+        1,
+    );
+    let sheet = |declaration: &str, body: &str| output_stylesheet("1.0", declaration, body);
+    let max = "A".repeat(4096);
+    let bounded = sheet(&public.replace("'id'", &format!("'{max}'")), "<r/>");
+    let program = selected(&[(PRINCIPAL, &bounded)]).unwrap();
+    assert_eq!(program.output.doctype_public.as_deref(), Some(max.as_str()));
+    assert!(program.output.method.is_none() && program.output.doctype_system.is_none());
+    let bad = sheet(&public.replace("id", "&lt;"), "<r/>");
+    assert_eq!(selected(&[(PRINCIPAL, &bad)]).unwrap_err().code, "XTSE0020");
+    for other in [
+        bounded.replace(&max, &format!("{max}A")),
+        sheet(public, "<HtMl/>"),
+        sheet(public, "<html xmlns='http://www.w3.org/1999/xhtml'/>"),
+        sheet(public, "<r xmlns='urn:r'/>"),
+        sheet(public, "<r a='1'/>"),
+        sheet(public, "<r/><s/>"),
+        sheet("<xsl:output doctype-public=' '/>", "<r/>"),
+        sheet("<xsl:output doctype-public='id' indent='yes'/>", "<r/>"),
+        sheet("<xsl:output method='xml' doctype-public='id'/>", "<r/>"),
+        output_stylesheet("2.0", public, "<r/>"),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+    let parent = sheet(&format!("<xsl:include href='dep.xsl'/>{public}"), "<r/>");
+    let dep = "<xsl:stylesheet xmlns:xsl='http://www.w3.org/1999/XSL/Transform' version='1.0'/>";
+    assert_eq!(
+        selected(&[
+            (PRINCIPAL, &parent),
+            ("https://example.invalid/dep.xsl", dep)
+        ])
+        .unwrap_err()
+        .category,
+        FailureCategory::Unsupported
+    );
+}
+
+#[test]
+fn significant_text_before_html_forces_inferred_xml() {
+    let public = "<xsl:output doctype-public='id'/>";
+    for text in ["leading", "\u{a0}", "  雪"] {
+        let body = format!("<xsl:text>{text}</xsl:text><HtMl><br/></HtMl>");
+        let style = output_stylesheet("1.0", public, &body);
+        let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+        assert!(program.output.method.is_none());
+        assert_eq!(program.output.doctype_public.as_deref(), Some("id"));
+        check_output(
+            public,
+            &body,
+            &format!(r#"<?xml version="1.0" encoding="UTF-8"?>{text}<HtMl><br></br></HtMl>"#),
+            1,
+        );
+    }
+    let body = "<xsl:text>first</xsl:text><html/>";
+    let style = output_stylesheet("1.0", public, body);
+    for other in [
+        style.replace("first", " &#x9;&#xA;"),
+        style.replace("first", &"x".repeat(4097)),
+        style.replace("<xsl:text>", "<xsl:text disable-output-escaping='yes'>"),
+        style.replace("<html/>", "<html xmlns='http://www.w3.org/1999/xhtml'/>"),
+        style.replace("<html/>", "<html/><other/>"),
+        style.replace("doctype-public", "doctype-system"),
+        style.replace("doctype-public", "doctype-system='sys' doctype-public"),
+        style.replace("match=\"/\"", "match=\"doc\""),
+        output_stylesheet("2.0", public, body),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn preserved_whitespace_before_foreign_html_keeps_xml_system_doctype() {
+    let system = "<xsl:output doctype-system='urn:doc'/>";
+    let body =
+        "<xsl:text xml:space='preserve'>  &#x9;</xsl:text><html xmlns='urn:foreign'><br/></html>";
+    check_output(
+        system,
+        body,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>  \t<!DOCTYPE html SYSTEM \"urn:doc\"><html xmlns=\"urn:foreign\"><br/></html>",
+        7,
+    );
+    let style = output_stylesheet("1.0", system, body);
+    let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+    assert!(program.output.method.is_none());
+    assert_eq!(program.output.doctype_system.as_deref(), Some("urn:doc"));
+    for other in [
+        style.replace("  &#x9;", "&#xA0;"),
+        style.replace("urn:foreign", "http://www.w3.org/1999/xhtml"),
+        style.replace(" xmlns='urn:foreign'", ""),
+        style.replace("preserve", "default"),
+        style.replace("xml:space", "disable-output-escaping='yes' xml:space"),
+        style.replace("</html>", "</html><more/>"),
+        style.replace("doctype-system", "doctype-public"),
+        style.replace(system, ""),
+        style.replace(system, "<xsl:output method='xml'/>"),
+        output_stylesheet("2.0", system, body),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn empty_html_version_is_absent_for_standalone_named_root_copy() {
+    let declaration = "<xsl:output method='html' version=''/>";
+    let copy = "<xsl:copy-of select='/r'/>";
+    check_output(declaration, copy, "<r></r>", 1);
+    let style = output_stylesheet("1.0", declaration, copy);
+    let program = selected(&[(PRINCIPAL, &style)]).unwrap();
+    assert_eq!(program.output.method.as_deref(), Some("html"));
+    assert!(program.output.version.is_none() && program.output.html_version.is_none());
+    for (old, new) in [
+        ("version=''", "version=' '"),
+        ("version=''", "version='5'"),
+        ("version=''", "version='' indent='no'"),
+        ("method='html'", "method='xml'"),
+        ("1.0", "2.0"),
+        ("select='/r'", "select='r'"),
+        ("select='/r'", "select='/r/a'"),
+        ("match=\"/\"", "match=\"doc\""),
+        (copy, "<html/>"),
+    ] {
+        let changed = style.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &changed)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{changed}"
+        );
+    }
+    for link in ["include", "import"] {
+        let parent = output_stylesheet("1.0", &format!("<xsl:{link} href='dep.xsl'/>"), "");
+        assert_eq!(
+            selected(&[
+                (PRINCIPAL, &parent),
+                ("https://example.invalid/dep.xsl", &style)
+            ])
+            .unwrap_err()
+            .category,
+            FailureCategory::Unsupported
+        );
+    }
 }

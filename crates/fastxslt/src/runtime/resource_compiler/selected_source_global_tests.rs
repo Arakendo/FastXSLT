@@ -629,3 +629,480 @@ fn forward_parameter_override_precedence_and_reuse() {
         );
     }
 }
+
+fn iteration_sheet(read: &str) -> String {
+    global_alias_sheet(
+        "<xsl:variable name='titles' select='r/group/title'/>",
+        &format!("<xsl:for-each select='$titles'>[<xsl:value-of select='{read}'/>]</xsl:for-each>"),
+    )
+}
+
+fn check_iteration(sheet: &str, input: &str, expected: &str) {
+    check_loop_controls(
+        sheet,
+        input,
+        expected,
+        [
+            ("<r><r><group><title>decoy</title></group></r></r>", ""),
+            ("<r><group><title>new</title></group></r>", "[new]"),
+        ],
+        false,
+    );
+}
+
+fn check_loop_controls(
+    sheet: &str,
+    input: &str,
+    expected: &str,
+    reuse: [(&str, &str); 2],
+    trees: bool,
+) {
+    for profile in [false, true] {
+        let program = compiler_program(sheet, profile);
+        let source = |xml: &str| {
+            Document::from_parsed(
+                parse_document(
+                    "urn:iteration",
+                    xml.as_bytes(),
+                    super::super::super::XML_LIMITS,
+                )
+                .unwrap(),
+            )
+            .unwrap()
+        };
+        let doc = source(input);
+        let run = |control: &mut InvocationControl| execute(&program, &doc, "iteration", control);
+        let mut measured = InvocationControl::unbounded();
+        assert_eq!(run(&mut measured).unwrap(), expected);
+        for domain in [
+            WorkDomain::XPathNodeVisit,
+            WorkDomain::XdmStringValueNode,
+            WorkDomain::XsltInstruction,
+            WorkDomain::ResultTextByte,
+            WorkDomain::SerializedByte,
+        ]
+        .into_iter()
+        .chain(trees.then_some(WorkDomain::XdmNode))
+        {
+            let used = measured.consumed(domain);
+            assert!(used > 0, "{domain:?}");
+            for limit in [used - 1, used] {
+                let mut limits = WorkLimits::unbounded();
+                match domain {
+                    WorkDomain::XdmNode => limits.xdm_nodes = limit,
+                    WorkDomain::XPathNodeVisit => limits.xpath_node_visits = limit,
+                    WorkDomain::XdmStringValueNode => limits.xdm_string_value_nodes = limit,
+                    WorkDomain::XsltInstruction => limits.xslt_instructions = limit,
+                    WorkDomain::ResultTextByte => limits.result_text_bytes = limit,
+                    WorkDomain::SerializedByte => limits.serialized_bytes = limit,
+                    _ => unreachable!(),
+                }
+                let result = run(&mut InvocationControl::new(
+                    CancellationToken::new(),
+                    limits,
+                ));
+                if limit == used {
+                    assert_eq!(result.unwrap(), expected);
+                } else {
+                    assert!(result.unwrap_err().contains("FXCT0002"));
+                }
+            }
+            let mut cancelled = InvocationControl::unbounded().cancelling_on_charge(domain, 0);
+            assert!(run(&mut cancelled).unwrap_err().contains("FXCT0001"));
+        }
+        for (xml, text) in reuse.into_iter().chain([(input, expected)]) {
+            assert_eq!(
+                execute(
+                    &program,
+                    &source(xml),
+                    "reuse",
+                    &mut InvocationControl::unbounded()
+                )
+                .unwrap(),
+                text
+            );
+        }
+    }
+}
+
+#[test]
+fn global_iteration_preserves_principal_focus_and_document_order() {
+    let sheet = iteration_sheet(".");
+    check_iteration(
+        &sheet,
+        "<r><group><title>A<b>β</b><!--skip-->C</title><title/></group><group><title>D</title><title>D</title></group></r>",
+        "[AβC][][D][D]",
+    );
+    for other in [
+        sheet.replace("1.0", "2.0"),
+        sheet.replace("xsl:variable", "xsl:param"),
+        sheet.replace("r/group/title", "r/group/title[1]"),
+        sheet.replace("r/group/title", "r/group/q:title"),
+        sheet.replace("r/group/title", "/r/group/title"),
+        sheet.replace("titles", "q:titles"),
+        sheet.replace("select='.'", "select='@id'"),
+        sheet.replace("[<xsl:", "<xsl:sort/>[<xsl:"),
+        sheet.replace(
+            "<xsl:for-each",
+            "<xsl:variable name='titles' select='1'/><xsl:for-each",
+        ),
+        sheet.replace("]</xsl:", "<xsl:value-of select='.'/>]</xsl:"),
+        sheet.replace(
+            "</xsl:stylesheet>",
+            "<xsl:template match='a'/></xsl:stylesheet>",
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn global_iteration_converts_only_the_first_child_but_charges_all_visits() {
+    let sheet = iteration_sheet("node()");
+    check_iteration(
+        &sheet,
+        "<r><group><title><!--first-->later</title><title><?mark data?>later</title><title> <b/></title><title a='skip'/><title><b>A<i>β</i><!--skip--></b>later</title><title>T<b/>later</title></group></r>",
+        "[first][data][ ][][Aβ][T]",
+    );
+    for profile in [false, true] {
+        let program = compiler_program(&sheet, profile);
+        let costs = |count| {
+            let ignored = "<skip><nested>later</nested></skip>".repeat(count);
+            let xml = format!("<r><group><title><b>first</b>{ignored}</title></group></r>");
+            let doc = Document::from_parsed(
+                parse_document("urn:wide", xml.as_bytes(), super::super::super::XML_LIMITS)
+                    .unwrap(),
+            )
+            .unwrap();
+            let mut control = InvocationControl::unbounded();
+            assert_eq!(
+                execute(&program, &doc, "wide", &mut control).unwrap(),
+                "[first]"
+            );
+            (
+                control.consumed(WorkDomain::XPathNodeVisit),
+                control.consumed(WorkDomain::XdmStringValueNode),
+            )
+        };
+        let (visits, reads) = costs(0);
+        let (wide_visits, wide_reads) = costs(64);
+        assert!(wide_visits >= visits + 64);
+        assert_eq!(wide_reads, reads);
+    }
+    for read in ["node()[2]", "child::node()", "text()", "node()/node()"] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &iteration_sheet(read))])
+                .unwrap_err()
+                .category,
+            FailureCategory::Unsupported,
+            "{read}"
+        );
+    }
+}
+
+#[test]
+fn qualified_global_iteration_uses_expanded_names_at_each_site() {
+    let sheet = global_alias_sheet(
+        "<xsl:variable name='q:x' select='r/other/title'/><xsl:variable xmlns:b='urn:b' name='b:x' select='r/group/title'/>",
+        "<xsl:for-each xmlns:q='urn:b' select='$q:x'>[<xsl:value-of select='node()'/>]</xsl:for-each>",
+    );
+    let xml = "<r><other><title>other</title></other><group><title><b>first</b>ignored</title><title>second</title></group></r>";
+    check_iteration(&sheet, xml, "[first][second]");
+    let three = sheet.replace(
+        "<xsl:template",
+        "<xsl:variable name='q:y' select='r/unused/title'/><xsl:template",
+    );
+    check_iteration(&three, xml, "[first][second]");
+    for profile in [false, true] {
+        let program = compiler_program(&sheet.replace("xmlns:q='urn:b' ", ""), profile);
+        let doc = Document::from_parsed(
+            parse_document("urn:other", xml.as_bytes(), super::super::super::XML_LIMITS).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            execute(&program, &doc, "other", &mut InvocationControl::unbounded()).unwrap(),
+            "[other]"
+        );
+    }
+    let duplicate = sheet.replace("urn:b", "urn:q");
+    assert_eq!(
+        selected(&[(PRINCIPAL, &duplicate)]).unwrap_err().code,
+        "FXST0022"
+    );
+    for other in [
+        sheet.replace("$q:x", "$q:missing"),
+        sheet.replace("$q:x", "$absent:x"),
+        sheet.replace("name='q:x'", "name='x'"),
+        sheet.replace("r/other/title", "r/other/title[1]"),
+        sheet.replace("node()", "."),
+        sheet.replace("xsl:variable", "xsl:param"),
+        three.replace(
+            "<xsl:template",
+            "<xsl:variable name='q:z' select='r/unused/title'/><xsl:template",
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn text_shadow_stays_in_its_own_matched_rule() {
+    let body = "<xsl:for-each select='v'>[<xsl:value-of select='$label'/>:<xsl:value-of select='text()'/>]</xsl:for-each>";
+    let sheet = format!(
+        r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="text"/>
+        <xsl:variable name="label">global</xsl:variable>
+        <xsl:template match="text()"/>
+        <xsl:template match="a"><xsl:variable name="label">α</xsl:variable>{body}</xsl:template>
+        <xsl:template match="b">{body}</xsl:template>
+    </xsl:stylesheet>"#
+    );
+    let both = sheet.replace(
+        "match=\"b\">",
+        "match=\"b\"><xsl:variable name='label'>β</xsl:variable>",
+    );
+    for (xml, b) in [(&sheet, "global"), (&both, "β")] {
+        check_loop_controls(
+            xml,
+            "<r>skip<b><v>1</v></b><a><v>2<i/>later</v><v/></a><b><v>3</v></b></r>",
+            &format!("[{b}:1][α:2][α:][{b}:3]"),
+            [
+                ("<r><a/></r>", ""),
+                ("<r><b><v>4</v></b></r>", &format!("[{b}:4]")),
+            ],
+            true,
+        );
+    }
+    for other in [
+        sheet.replace("α", "<xsl:text>local</xsl:text>"),
+        sheet.replace("xsl:variable", "xsl:param"),
+        sheet.replace("$label", "string($label)"),
+        sheet.replace("select='text()'", "select='.'"),
+        sheet.replace("select='v'", "select='v[1]'"),
+        sheet.replace("[<xsl:", "<xsl:sort/>[<xsl:"),
+        sheet.replace(
+            "</xsl:stylesheet>",
+            "<xsl:template match='extra'/></xsl:stylesheet>",
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn local_text_prefix_and_child_attribute_keep_first_node_semantics() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:template match="photo"><xsl:variable name="dir">水</xsl:variable><out a="{$dir}/{file}" b="{size/@w}"/></xsl:template>
+    </xsl:stylesheet>"#;
+    check_loop_controls(
+        sheet,
+        "<photo><file>A<i>β</i>&amp;</file><file>later</file><size w='2'/><size w='3'/></photo>",
+        r#"<out a="水/Aβ&amp;" b="2"></out>"#,
+        [
+            ("<photo/>", r#"<out a="水/" b=""></out>"#),
+            (
+                "<photo><size/><size w='7'/></photo>",
+                r#"<out a="水/" b="7"></out>"#,
+            ),
+        ],
+        true,
+    );
+    for other in [
+        sheet.replace("xsl:variable", "xsl:param"),
+        sheet.replace("$dir", "$other"),
+        sheet.replace("}/{", "}-{"),
+        sheet.replace("{file}", "{file[1]}"),
+        sheet.replace("size/@w", "size/sub/@w"),
+        sheet.replace("水", "<xsl:text>prefix</xsl:text>"),
+        sheet.replace("<out ", "<out extra='1' "),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn text_global_precedes_child_dispatch_regardless_of_declaration_order() {
+    let binding = "<xsl:variable name='label'>Ω</xsl:variable>";
+    let rules = r#"<xsl:template match="/"><xsl:value-of select="$label"/><xsl:apply-templates select="r/item"/></xsl:template>
+        <xsl:template match="item">[<xsl:value-of select="v"/>:<xsl:value-of select="w"/>]</xsl:template>
+        <xsl:template match="extra"/><xsl:template match="q:*"/>"#;
+    let sheet = |body: &str| {
+        format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:q="urn:q"><xsl:output method="text"/>{body}</xsl:stylesheet>"#
+        )
+    };
+    let trailing = sheet(&format!("{rules}{binding}"));
+    for xml in [&trailing, &sheet(&format!("{binding}{rules}"))] {
+        check_loop_controls(
+            xml,
+            "<r xmlns:q='urn:q'><item><v>A<b>β</b></v><v>skip</v></item><q:item/><item><w>B</w></item></r>",
+            "Ω[Aβ:][:B]",
+            [("<r/>", "Ω"), ("<r><item/></r>", "Ω[:]")],
+            true,
+        );
+    }
+    for other in [
+        trailing.replace("xsl:variable", "xsl:param"),
+        trailing.replace("$label", "string($label)"),
+        trailing.replace("r/item", "r/item[1]"),
+        trailing.replace("select=\"v\"", "select=\"$label\""),
+        trailing.replace("[<xsl:", "<xsl:apply-templates/>[<xsl:"),
+        trailing.replace("match=\"q:*\"/>", "match=\"q:*\">text</xsl:template>"),
+        trailing.replace("select=\"r/item\"", "mode='m' select=\"r/item\""),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn global_text_prefix_and_child_attribute_keep_binding_and_budget() {
+    let binding = "<xsl:variable name='dir'>水</xsl:variable>";
+    let rule = r#"<xsl:template match="pic"><out a="{$dir}/{file}" b="{size/@w}"/></xsl:template>"#;
+    let sheet = |body: &str| {
+        format!(
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="xml" omit-xml-declaration="yes"/>{body}</xsl:stylesheet>"#
+        )
+    };
+    let first = sheet(&format!("{binding}{rule}"));
+    for xml in [&first, &sheet(&format!("{rule}{binding}"))] {
+        check_loop_controls(
+            xml,
+            "<pic><file>A<i>β</i>&amp;</file><file>skip</file><size w='2'/></pic>",
+            r#"<out a="水/Aβ&amp;" b="2"></out>"#,
+            [
+                ("<pic/>", r#"<out a="水/" b=""></out>"#),
+                (
+                    "<pic><size/><size w='7'/></pic>",
+                    r#"<out a="水/" b="7"></out>"#,
+                ),
+            ],
+            true,
+        );
+    }
+    for other in [
+        first.replace("xsl:variable", "xsl:param"),
+        first.replace(binding, "<xsl:variable name='dir' select='r/dir'/>"),
+        first.replace(binding, r#"<xsl:variable name='dir' select="'string'"/>"#),
+        first.replace("$dir", "$other"),
+        first.replace("<out ", &format!("{binding}<out ")),
+        first.replace("}/{", "}-{"),
+        first.replace("size/@w", "size/sub/@w"),
+        first.replace(
+            "</xsl:stylesheet>",
+            "<xsl:template match='extra'/></xsl:stylesheet>",
+        ),
+    ] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn local_iteration_tree_joins_selected_values_without_copy_permission() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:template match="group"><out>
+            <xsl:variable name="joined"><xsl:for-each select="v"><xsl:value-of select="."/></xsl:for-each></xsl:variable>
+            <xsl:text>values:</xsl:text><xsl:value-of select="$joined"/>
+        </out></xsl:template>
+    </xsl:stylesheet>"#;
+    check_loop_controls(
+        sheet,
+        "<group><v>A<b>β</b><!--skip--><?pi skip?></v><v/><skip/><v>水</v><v>水</v></group>",
+        "<out>values:Aβ水水</out>",
+        [
+            ("<group/>", "<out>values:</out>"),
+            ("<group><v>&amp;</v></group>", "<out>values:&amp;</out>"),
+        ],
+        true,
+    );
+    for (old, new) in [
+        ("select=\"v\"", "select=\"v[1]\""),
+        ("select=\".\"", "select=\"name()\""),
+        (
+            "<xsl:value-of select=\".\"",
+            "<xsl:sort/><xsl:value-of select=\".\"",
+        ),
+        (
+            "<xsl:value-of select=\"$joined\"",
+            "<xsl:copy-of select=\"$joined\"",
+        ),
+        ("$joined", "string($joined)"),
+        ("</out>", "<xsl:value-of select='$joined'/></out>"),
+        ("<out>", "<out a='1'>"),
+        (
+            "<xsl:template",
+            "<xsl:variable name='another' select='1'/><xsl:template",
+        ),
+    ] {
+        let other = sheet.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn filtered_global_iteration_keeps_source_order_and_first_named_value() {
+    let sheet = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:variable name="items" select="/r/item[@k='yes']"/>
+        <xsl:template match="/r"><out><xsl:for-each select="$items">
+            <xsl:value-of select="v"/><xsl:text>;</xsl:text>
+        </xsl:for-each></out></xsl:template>
+    </xsl:stylesheet>"#;
+    check_loop_controls(
+        sheet,
+        "<r><item k='yes'><v>A<b>β</b></v><v>skip</v></item><item k='no'><v>skip</v></item><item><v>skip</v></item><item k='yes'/><item k='yes'><v>Aβ</v></item></r>",
+        "<out>Aβ;;Aβ;</out>",
+        [
+            ("<r/>", "<out></out>"),
+            ("<r><item k='yes'><v>new</v></item></r>", "<out>new;</out>"),
+        ],
+        false,
+    );
+    for (old, new) in [
+        ("xsl:variable", "xsl:param"),
+        ("@k='yes'", "@k!='yes'"),
+        ("@k='yes'", "@k=$other"),
+        ("@k='yes'", "1"),
+        ("$items", "$missing"),
+        ("<xsl:value-of", "<xsl:sort/><xsl:value-of"),
+        ("select=\"v\"", "select=\".\""),
+        ("</out>", "<xsl:value-of select='$items'/></out>"),
+        ("match=\"/r\"", "match=\"/other\""),
+    ] {
+        let other = sheet.replace(old, new);
+        assert_eq!(
+            selected(&[(PRINCIPAL, &other)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{other}"
+        );
+    }
+}

@@ -20,7 +20,7 @@ use crate::xslt::golden_semantics_experiment::{
 use super::runtime_context::{RuntimeVariables, SequenceInputs};
 use super::value_evaluator::{
     evaluate_binary_numeric_value, evaluate_xslt10_concat, normalized_node_string,
-    normalized_node_string_length, xslt10_variable_string_lexical, xslt10_variable_string_value,
+    normalized_node_string_length, xslt10_variable_string_lexical,
 };
 use super::{
     ExecutionFailure, FailureCategory, SequenceContext, control_failure, failure, failure_at,
@@ -30,6 +30,9 @@ use super::{
 mod namespace_attachment;
 #[path = "result_tree/path_avt.rs"]
 mod path_avt;
+#[cfg(test)]
+#[path = "result_tree/variable_path_tests.rs"]
+mod variable_path_tests;
 pub(super) use namespace_attachment::attach_namespaces;
 use path_avt::{materialize_source_path_avt, multi_path_avt};
 
@@ -728,7 +731,7 @@ fn materialize_attribute_value(
     Ok(match value {
         LiteralAttributeValue::Text(value) => value.clone(),
         LiteralAttributeValue::Variable(variable) => {
-            attribute_variable_string(variable, location, context, control)?
+            attribute_variable_lexical(variable, location, context, control)?.into_owned()
         }
         LiteralAttributeValue::GlobalVariable(variable) => {
             attribute_global_variable_string(variable, location, context)?
@@ -1171,11 +1174,11 @@ fn materialize_source_attribute(
             "the source-copy attribute expression requires a source-node context",
         ));
     };
-    Ok(
-        source_attribute_value(source, node, name, context.request_id, control)?
-            .unwrap_or_default()
-            .to_owned(),
-    )
+    let text = source_attribute_value(source, node, name, context.request_id, control)?
+        .unwrap_or_default();
+    let mut value = source_attribute_avt_buffer(text.len(), context, control)?;
+    value.push_str(text);
+    Ok(value)
 }
 
 fn materialize_literal_variable_concat_avt(
@@ -1187,7 +1190,8 @@ fn materialize_literal_variable_concat_avt(
     context: &AttributeContext<'_>,
     control: &mut InvocationControl,
 ) -> Result<String, ExecutionFailure> {
-    let variable_value = attribute_variable_string(variable, location, context, control)?;
+    let variable_value =
+        attribute_variable_lexical(variable, location, context, control)?.into_owned();
     let mut result =
         String::with_capacity(prefix.len() + literal.len() + variable_value.len() + suffix.len());
     result.push_str(prefix);
@@ -1205,7 +1209,9 @@ fn materialize_variable_and_path_avt(
     context: &AttributeContext<'_>,
     control: &mut InvocationControl,
 ) -> Result<String, ExecutionFailure> {
-    let variable = attribute_variable_string(variable, location, context, control)?;
+    // Keep a prebuilt text root borrowed until the path writer charges
+    // its prefix. A refused append must not copy the whole variable.
+    let variable = attribute_variable_lexical(variable, location, context, control)?;
     materialize_source_path_avt(
         &[&variable, separator],
         path,
@@ -1216,20 +1222,26 @@ fn materialize_variable_and_path_avt(
     )
 }
 
-fn attribute_variable_string(
+fn attribute_variable_lexical<'a>(
     variable: &str,
     location: &crate::xdm::owned_tree_experiment::SourceLocation,
-    context: &AttributeContext<'_>,
+    context: &AttributeContext<'a>,
     control: &mut InvocationControl,
-) -> Result<String, ExecutionFailure> {
-    xslt10_variable_string_value(context.inputs, variable, context.variables, control).map_err(
-        |mut failure| {
-            if failure.location.is_none() {
-                failure.location = Some(location.clone());
-            }
-            failure
-        },
+) -> Result<std::borrow::Cow<'a, str>, ExecutionFailure> {
+    xslt10_variable_string_lexical(
+        context.inputs,
+        variable,
+        context.variables,
+        control,
+        #[cfg(test)]
+        None,
     )
+    .map_err(|mut failure| {
+        if failure.location.is_none() {
+            failure.location = Some(location.clone());
+        }
+        failure
+    })
 }
 
 fn materialize_context_integer_increment(

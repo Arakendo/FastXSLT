@@ -132,3 +132,94 @@ fn temporary_attribute_refusal_scratch_is_independent_of_width() {
         );
     }
 }
+
+fn text_source(xml: &str) -> Document {
+    Document::from_parsed(
+        parse_document(
+            "urn:joined",
+            xml.as_bytes(),
+            ParseLimits {
+                max_depth: 8,
+                max_events: 128,
+            },
+        )
+        .unwrap(),
+    )
+    .unwrap()
+}
+
+#[cfg(feature = "allocation-observation")]
+#[test]
+fn joined_text_allocation_avoids_a_second_payload() {
+    let size = 1_048_576;
+    for count in [16, 1] {
+        let child = format!("<v>{}</v>", "x".repeat(size / count));
+        let doc = text_source(&format!("<r>{}</r>", child.repeat(count)));
+        let root = doc.document_node();
+        let path = parse_location_path("r/v", doc.location(root).clone()).unwrap();
+        let mut control = InvocationControl::unbounded();
+        let stats = allocation_counter::measure(|| {
+            let tree =
+                materialize_xslt10_for_each_text_tree(&doc, root, &path, "joined", &mut control)
+                    .unwrap();
+            assert!(
+                matches!(&tree.nodes[tree.roots[0]].kind, TemporaryNodeKind::Text(text) if text.len() == size)
+            );
+        });
+        println!(
+            "children={count} total={} peak={}",
+            stats.bytes_total, stats.bytes_max
+        );
+        assert_eq!(stats.bytes_current, 0);
+        if count == 1 {
+            assert!(stats.bytes_max < (size + 4096) as u64);
+        }
+    }
+}
+
+#[test]
+fn joined_text_keeps_traversal_charges_and_drops_partial_values() {
+    let doc = text_source("<r><v>A<b>β</b><!--skip--><?pi skip?></v><v/><v>水</v></r>");
+    let root = doc.document_node();
+    let path = parse_location_path("r/v", doc.location(root).clone()).unwrap();
+    let run = |control: &mut InvocationControl| {
+        materialize_xslt10_for_each_text_tree(&doc, root, &path, "joined", control)
+    };
+    let domain = WorkDomain::XdmStringValueNode;
+    let mut measured = InvocationControl::unbounded();
+    let tree = run(&mut measured).unwrap();
+    let visits = measured.consumed(domain);
+    assert_eq!(visits, 9);
+    assert_eq!(measured.consumed(WorkDomain::XdmNode), 1);
+    let mut denied = InvocationControl::new(
+        CancellationToken::new(),
+        WorkLimits {
+            xdm_nodes: 0,
+            ..WorkLimits::unbounded()
+        },
+    );
+    assert_eq!(
+        run(&mut denied).unwrap_err().work_domain,
+        Some(WorkDomain::XdmNode)
+    );
+    assert_eq!(denied.consumed(domain), 0);
+    let limit = |n| {
+        InvocationControl::new(
+            CancellationToken::new(),
+            WorkLimits {
+                xdm_string_value_nodes: n,
+                ..WorkLimits::unbounded()
+            },
+        )
+    };
+    let mut cancel = InvocationControl::unbounded().cancelling_on_charge(domain, visits - 1);
+    assert_eq!(run(&mut cancel).unwrap_err().code, "FXCT0001");
+    assert_eq!(run(&mut limit(visits - 1)).unwrap_err().code, "FXCT0002");
+    for result in [tree, run(&mut limit(visits)).unwrap()] {
+        assert_eq!(
+            temporary_tree_string_value(&result, "joined", &mut InvocationControl::unbounded())
+                .unwrap(),
+            "Aβ水"
+        );
+    }
+}

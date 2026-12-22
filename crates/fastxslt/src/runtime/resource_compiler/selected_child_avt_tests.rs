@@ -502,3 +502,42 @@ fn escaped_prefix_before_child_text_is_literal_and_uses_only_direct_text() {
         assert_eq!(err.location.unwrap().resource, PRINCIPAL);
     }
 }
+
+#[test]
+fn mixed_child_and_descendant_avt_selects_first_text_bearing_descendant() {
+    let avt = "{a}: {.//b[text()]}{.//c} - {./@id}";
+    check_prefixed_avt(
+        avt,
+        r#"<doc><item id="&amp;"><a>雪</a><a>later</a><b><z>skip</z></b><wrap><b>X<z>β</z></b><c>Y</c></wrap><b>later</b><c>later</c></item><item><b><!--skip--></b></item></doc>"#,
+        r#"<out><v a="雪: XβY - &amp;"></v><v a=":  - "></v></out>"#,
+        "雪: XβY - &:  - ".len(),
+        9,
+    );
+    for (from, to) in [
+        ("{a}", "{a/b}"),
+        ("{a}", "{a|b}"),
+        ("{a}", "{p:a}"),
+        ("[text()]", "[1]"),
+        ("[text()]", ""),
+        ("{.//c}", "{.//c}{a}"),
+        ("{./@id}", "{@id}"),
+        (": ", "{{"),
+        (" - ", ""),
+        ("{a}", "{雪}"),
+    ] {
+        let xml = sheet("1.0", &avt.replace(from, to));
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported,
+            "{xml}"
+        );
+    }
+    let capped = |n: usize| sheet("1.0", &avt.replace(": ", &"x".repeat(n + 2 - avt.len())));
+    selected(&[(PRINCIPAL, &capped(4096))]).unwrap();
+    for xml in [capped(4097), sheet("2.0", avt)] {
+        assert_eq!(
+            selected(&[(PRINCIPAL, &xml)]).unwrap_err().category,
+            FailureCategory::Unsupported
+        );
+    }
+}

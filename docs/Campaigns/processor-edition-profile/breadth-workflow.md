@@ -12147,6 +12147,354 @@ Only Microsoft Variables__78361 left FXAR0031. Selected 2,085 → 2,086, success
 
 ## Live B46 register, 2026-12-20
 
-Active at 0/30 with zero consecutive unproductive slices. The [B45 review](evidence/b45-completion-review-2026-12-20.md) recorded Continue under standing maintainer authorization. Opening [selected 2,086](evidence/b45-s30-selected-report-2026-12-20.txt) and [ordinary 2,472](evidence/b45-s30-baseline-report-2026-12-20.txt) exact matches out of 3,173 from the [closing identity](evidence/b45-s30-run-identity-2026-12-20.json). Review at 30/30 or the first earlier trigger.
+Completed at 30/30 with zero consecutive unproductive slices. C01 through C03 closed. See the [B46 review](evidence/b46-completion-review-2026-12-21.md). The [B45 review](evidence/b45-completion-review-2026-12-20.md) recorded Continue under standing maintainer authorization. Opening [selected 2,086](evidence/b45-s30-selected-report-2026-12-20.txt) and [ordinary 2,472](evidence/b45-s30-baseline-report-2026-12-20.txt) exact matches out of 3,173 from the [closing identity](evidence/b45-s30-run-identity-2026-12-20.json). Review at 30/30 or the first earlier trigger.
 
-Next candidate is Microsoft Variables__78100 at 85..138. Inspect the three-step relative path from the principal root and direct iteration before declaring S01. Keep parameter overrides and other consumers separate.
+### B46 S01 declared, 2026-12-21
+
+Microsoft Variables__78100 refuses the global at 85..138. Admit one standalone unqualified global variable selecting three relative named child steps, consumed by one unsorted root-template loop with literal text and a single dot value read. Exclude parameters, graphs, shadowing, additional readers, predicates, qualified names and other expressions. Stop after shared lowering, focus, order, reuse, controls and exclusion tests, both conserved replays and repository/WASM gates.
+
+### B46 S01 complete, 2026-12-21
+
+Only Microsoft Variables__78100 left FXAR0031. Selected 2,086 → 2,087, successes 2,188 → 2,189, initialization failures 967 → 966. Ordinary byte-identical at 2,472. Both profiles preserved order, duplicate values, empty selections and invocation isolation under exact, short and cancelled traversal, instruction, text and serialization budgets. Focused 967 and workspace 3,382 passed with 105 ignored in the workspace. Repository, WASM, 619 source and both report hashes passed. 1/30, zero streak.
+
+[Selected](evidence/b46-s01-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s01-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s01-run-identity-2026-12-21.json).
+
+### B46 S02 declared, 2026-12-21
+
+Microsoft Variables__78111 refuses the same global path shape at 85..142. Admit only the additional bare node() value read inside the S01 loop. Preserve first-child conversion, including text, element, comment, PI and empty inputs. Exclude other selectors, additional readers, parameters, qualified names, sorting and graph changes. Stop after control and sibling-cost probes, both conserved replays and repository/WASM gates.
+
+### B46 S02 complete, 2026-12-21
+
+Only Microsoft Variables__78111 left FXAR0031. Selected 2,087 → 2,088, successes 2,189 → 2,190, initialization failures 966 → 965. Ordinary byte-identical at 2,472. The scoped value guard reuses shared first-node conversion. Both profiles charged at least 64 additional visits for 64 later siblings with no additional string-value traversal. Focused 968 and workspace 3,383 passed with 105 ignored in the workspace. Repository, WASM, 619 source and both report hashes passed. 2/30, zero streak.
+
+[Selected](evidence/b46-s02-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s02-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s02-run-identity-2026-12-21.json).
+
+### B46 S03 declared, 2026-12-21
+
+Microsoft Variables__78112 and Variables__78115 refuse qualified globals at 119..180 and 151..212. Admit two or three qualified variables with the existing relative three-step defaults and one root-template loop reading node(). Resolve each declaration and loop reference through the shared QName owner. Keep duplicate diagnostics. Exclude mixed or unbound names, additional templates, shadowing, alternate expressions, parameters, sorting and dependencies. Stop after alias, rebinding, collision, isolation, controls, negative tests, both replays and repository/WASM gates.
+
+### B46 S03 complete, 2026-12-21
+
+Only Microsoft Variables__78112 and Variables__78115 left FXAR0031. Selected 2,088 → 2,090, successes 2,190 → 2,192, initialization failures 965 → 963. Ordinary byte-identical at 2,472. Shared QName normalization preserved aliases and isolated same-local-name globals across namespaces. Duplicate expanded declarations retained FXST0022. Focused 969 and workspace 3,384 passed with 105 ignored in the workspace. Repository, WASM, 619 source and both report hashes passed. 3/30, zero streak.
+
+[Selected](evidence/b46-s03-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s03-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s03-run-identity-2026-12-21.json).
+
+Next inspect Microsoft Variables__78132 and Variables__78137 at 85..108 for text-only local shadowing and sibling template isolation. Keep parameter variants 78348 and 78352 guarded. Runtime inspection found that a supplied atomic override skips the node-set default and reaches generic FXRT0002 without a use-site span. Verify that path and diagnostic ownership before admitting parameter iteration.
+
+### B46 S04 declared, 2026-12-21
+
+Microsoft Variables__78132 and Variables__78137 refuse text globals at 85..108. Admit a standalone unqualified text variable with one empty text rule and two distinct named element matches. One or both rules shadow it with same-name text before an unsorted named child loop. Require direct variable then text() reads with optional literal text. Exclude parameters, other constructors, graph edges, qualified names, sorts and extra consumers. Stop after isolation, first-text, control, negative and reuse tests, both conserved replays and repository/WASM verification.
+
+### B46 S04 complete, 2026-12-21
+
+Only Microsoft Variables__78132 and Variables__78137 left FXAR0031. Selected 2,090 → 2,092, successes 2,192 → 2,194, initialization failures 963 → 961. Ordinary byte-identical at 2,472. Alternating sibling rules preserved global fallback and separate local text trees with first-text semantics and empty selections. Focused 970 and workspace 3,385 passed with 105 ignored in the workspace. Repository, WASM, 619 source and both report hashes passed. 4/30, zero streak.
+
+[Selected](evidence/b46-s04-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s04-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s04-run-identity-2026-12-21.json).
+
+### B46 C01 declared, 2026-12-21
+
+Lotus attribvaltemplate02 preflight found the shared variable-plus-path attribute reader forces a string copy before charged prefix append. Measure refusal with prebuilt 1 KiB and 1 MiB single-text roots under a one-byte budget. Borrow through the existing lexical reader, preserving charge order, diagnostics and ownership. Exclude other AVTs, path semantics, global initialization and profile expansion. Stop after scratch, cancellation, exact and short limits, reuse, both replays and repository/WASM checks. Remain at 4/30.
+
+### B46 C01 complete, 2026-12-21
+
+With prebuilt single-text roots of 1 KiB and 1 MiB, variable-plus-path attribute refusal under a one-byte result budget went from 1,140 and 1,048,692 peak requested scratch bytes to 116 and 116, zero retained. This excludes the prebuilt inputs and measures allocator requests only. The shared lexical reader now keeps the prefix borrowed through the existing charged append. Traversal, cancellation, exact and one-short limits and reuse passed. Both reports byte-identical to S04 at 2,092 selected and 2,472 ordinary. Focused 970 plus the allocation probe and workspace 3,386 passed with 105 ignored in the workspace. Repository, WASM, 620 source and both report hashes passed. Still 4/30, zero streak.
+
+[Selected](evidence/b46-c01-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-c01-baseline-report-2026-12-21.txt), [Identity](evidence/b46-c01-run-identity-2026-12-21.json).
+
+### B46 S05 declared, 2026-12-21
+
+Lotus attribvaltemplate02 refuses the literal at 492..546. Admit a sole local text variable followed by an empty literal result element in a named element match. Require an unqualified variable/slash/named-child AVT and a named-child attribute AVT. Exclude other separators, namespaced attributes, parameters, globals, other path grammar, additional consumers and changes to shared lowering. Stop after first-node and absent-value behavior, scope negatives, budget/cancellation and reuse tests, both replays and repository/WASM gates.
+
+### B46 S05 complete, 2026-12-21
+
+Only Lotus attribvaltemplate02 left FXAR0031. Selected 2,092 → 2,093, successes 2,194 → 2,195, initialization failures 961 → 960. Ordinary byte-identical at 2,472. Both profiles preserved first selected values, missing children and attributes, literal separators, Unicode, escaping, cancellation and reuse. Focused 971 and workspace 3,387 passed with 105 ignored in the workspace. Repository, WASM, 620 source and both report hashes passed. 5/30, zero streak.
+
+[Selected](evidence/b46-s05-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s05-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s05-run-identity-2026-12-21.json).
+
+Next inspect Microsoft Variables__78305 at 598..621 for a global text read followed by named child dispatch. Check declaration order and restrict other matched rules to empty bodies or direct named child reads. Keep parameter iteration separate.
+
+### B46 S06 declared, 2026-12-21
+
+Microsoft Variables__78305 refuses the trailing global at 598..621. Admit one standalone unqualified text variable read directly before a root rule dispatches a two-step named child path. Other match-only rules may be empty named or namespace wildcard rules, or named element rules emitting literal text and named child reads. Exclude parameters, other variable reads, local declarations, sorts, modes, nested dispatch and dependencies. Stop after order, scope, control, reuse and negative tests, both conserved replays and repository/WASM gates.
+
+### B46 S06 complete, 2026-12-21
+
+Only Microsoft Variables__78305 left FXAR0031. Selected 2,093 → 2,094, successes 2,195 → 2,196, initialization failures 960 → 959. Ordinary byte-identical at 2,472. Both declaration orders, empty dispatch, namespace isolation, first child values and budget/cancellation reuse passed. Focused 972 and workspace 3,388 passed with 105 ignored in the workspace. Repository, WASM, 620 source and both report hashes passed. 6/30, zero streak.
+
+[Selected](evidence/b46-s06-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s06-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s06-run-identity-2026-12-21.json).
+
+### B46 S07 declared, 2026-12-21
+
+Microsoft AVTs__77536 refuses the global text binding at 171..202. Reuse the S05 pair of variable/slash/child and child attribute expressions with a sole standalone text global and one named element rule containing only the empty literal. Exclude parameters, atomic or node-set defaults, shadowing, other readers, qualified names and dependencies. Stop after scope, ordering, empty and Unicode values, controls and reuse tests, both conserved replays and repository/WASM gates.
+
+### B46 S07 complete, 2026-12-21
+
+Only Microsoft AVTs__77536 left FXAR0031. Selected 2,094 → 2,095, successes 2,196 → 2,197, initialization failures 959 → 958. Ordinary byte-identical at 2,472. Shared local/global attribute recognition preserved the standalone text-tree restriction, both declaration orders, first values, Unicode, missing results, controls and reuse. Focused 973 and workspace 3,389 passed with 105 ignored in the workspace. Repository, WASM, 620 source and both report hashes passed. 7/30, zero streak.
+
+[Selected](evidence/b46-s07-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s07-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s07-run-identity-2026-12-21.json).
+
+### B46 S08 declared, 2026-12-21
+
+Lotus position27 refuses the middle branch at 771..821. Admit the LegacyNormal condition leaf position() = ceiling(last() div 2) through the existing shared focus equality compiler. Exclude inequality, reversed operands, other divisors, malformed separators, arbitrary arithmetic and processor changes. Stop after odd/even focus, singleton, per-parent reset, branch priority, control and negative tests, both replays and repository/WASM gates.
+
+### B46 S08 complete, 2026-12-21
+
+Only Lotus position27 left FXAR0031. Selected 2,095 → 2,096, successes 2,197 → 2,198, initialization failures 958 → 957. Ordinary byte-identical at 2,472. The shared conditional compiler preserved odd and even focus, per-parent reset and first-branch priority. Focused 974 and workspace 3,390 passed with 105 ignored in the workspace. Repository, WASM, 620 source and both report hashes passed. 8/30, zero streak.
+
+[Selected](evidence/b46-s08-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s08-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s08-run-identity-2026-12-21.json).
+
+### B46 C02 declared, 2026-12-21
+
+Lotus variable15 preflight found the shared for-each text-tree materializer creates an intermediate string per selected source node. Measure prebuilt source and path with one large child and multiple children, then reuse controlled string traversal to append directly to the invocation-owned text. Preserve node and traversal charging, identity, error propagation and lifetime. No new limits, compiler admission, result semantics or other constructors. Stop after allocation comparison, exact/short limits, cancellation, reuse, both replays and repository/WASM verification. Remain at 8/30.
+
+### B46 C02 complete, 2026-12-21
+
+The shared constructor appends borrowed fragments through the controlled XDM visitor after the temporary node charge. With 1 MiB total payload, one child went from 2,097,448 total and 2,097,184 peak requested bytes to 1,048,872 total and 1,048,720 peak. Sixteen children went from 3,080,992 total and 1,638,528 peak to 2,032,416 total and 1,572,992 peak. Allocation observation covers tree construction and drop with source and path prebuilt, excluding process memory. Both shapes retained zero bytes after drop. Nine string visits on mixed content, refusal before traversal, cancellation near completion and exact reuse passed. Both reports byte-identical to S08 at 2,096 selected and 2,472 ordinary. Focused 974 plus both constructor tests and workspace 3,392 passed with 105 ignored in the workspace. Repository, WASM, 620 source and both report hashes passed. Still 8/30, zero streak.
+
+[Selected](evidence/b46-c02-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-c02-baseline-report-2026-12-21.txt), [Identity](evidence/b46-c02-run-identity-2026-12-21.json).
+
+### B46 S09 declared, 2026-12-21
+
+Lotus variable15 refuses a local constructor at 379..404. Admit one local variable in an unqualified literal under a named match, joining named child values through an unsorted for-each and dot read. Require one literal xsl:text followed by a single direct variable read. Group the two local tree consumer checks together without changing the dispatch-copy rule. Exclude parameters, globals, shadowing, attributes, sorting, other readers and further grammar. Stop after mixed, empty and repeated selections, scope and copy negatives, budget/cancellation and reuse checks, both replays and repository/WASM gates.
+
+### B46 S09 complete, 2026-12-21
+
+Only Lotus variable15 left FXAR0031. Selected 2,096 → 2,097, successes 2,198 → 2,199, initialization failures 957 → 956. Ordinary byte-identical at 2,472. The shared text constructor retained mixed Unicode content, duplicates, empty selection and isolation without copy permission. Focused 975 and workspace 3,393 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 9/30, zero streak.
+
+[Selected](evidence/b46-s09-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s09-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s09-run-identity-2026-12-21.json).
+
+### B46 S10 declared, 2026-12-21
+
+Lotus select10 refuses the global at 369..432. Admit one standalone unqualified variable with a rooted named child pair and one attribute-equals-string predicate on the final step. Require a matching rooted element rule, one plain literal wrapper, an unsorted variable loop, one named child read and literal xsl:text. Exclude other predicates, parameters, multiple globals, extra consumers, qualified names, sorts and dependencies. Stop after order, missing attributes, nonmatches, duplicates, focus, controls, negative and reuse tests, both replays and repository/WASM gates.
+
+### B46 S10 complete, 2026-12-21
+
+Only Lotus select10 left FXAR0031. Selected 2,097 → 2,098, successes 2,199 → 2,200, initialization failures 956 → 955. Ordinary byte-identical at 2,472. The existing global iteration slot preserved source order, first named value, missing and nonmatching attributes, duplicates, empty results and reuse. Focused 976 and workspace 3,394 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 10/30, zero streak.
+
+[Selected](evidence/b46-s10-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s10-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s10-run-identity-2026-12-21.json).
+
+Next inspect Microsoft Elements_ValidAttribute at 130..179 for a foreign attribute on xsl:output. Check the shared XSLT 1.0 extension-attribute rule, same-local-name collisions and namespace output before deciding scope. Keep parameter iteration separate.
+
+### B46 S11 declared, 2026-12-21
+
+Microsoft Elements_ValidAttribute refuses xsl:output at 130..179. Admit one foreign extension attribute ignored by the shared compatibility rule on standalone legacy XML output with explicit indent yes/no and a single unqualified literal root. Keep namespace propagation distinct from option lookup. Exclude XML and XSLT namespace attributes, additional settings, graph composition, other methods and versions. Stop after same-local-name collisions, scoped namespaces, refusal and byte controls, both replays and repository/WASM gates.
+
+### B46 S11 complete, 2026-12-21
+
+Only Microsoft Elements_ValidAttribute left FXAR0031. Selected 2,098 → 2,099, successes 2,200 → 2,201, initialization failures 955 → 954. Ordinary byte-identical at 2,472. Both profiles kept foreign option names inert, preserved root namespace declarations and respected serialization byte limits and cancellation. Focused 977 and workspace 3,395 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 11/30, zero streak.
+
+[Selected](evidence/b46-s11-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s11-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s11-run-identity-2026-12-21.json).
+
+### B46 S12 declared, 2026-12-21
+
+Lotus lre17 refuses the local exclusion list at 617..685. Admit exactly two distinct bound nonreserved prefixes on an empty unqualified literal with a single static unqualified attribute under LegacyNormal. Reuse shared URI-based namespace exclusion. Keep single-prefix and alias admission unchanged. Exclude other list forms, dynamic attributes, qualified and nested results. Stop after URI, sibling isolation, negative and control tests, both replays and repository/WASM gates.
+
+### B46 S12 complete, 2026-12-21
+
+Lotus lre17 and lre04 left FXAR0031. The latter places the empty exclusion-bearing literal beside an existing single-prefix sibling inside a wrapper. Neither exclusion-bearing literal contains nested content. Selected 2,099 → 2,101, successes 2,201 → 2,203, initialization failures 954 → 952. Ordinary byte-identical at 2,472. URI equivalence, sibling isolation, controls and guard tests passed. Focused 978 and workspace 3,396 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 12/30, zero streak.
+
+[Selected](evidence/b46-s12-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s12-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s12-run-identity-2026-12-21.json).
+
+### B46 S13 declared, 2026-12-21
+
+Lotus output14 refuses the sole public identifier at 106..167. Admit only one bounded nonblank doctype-public on standalone inferred XML output with a single empty unqualified non-HTML literal root. Retain the identifier and existing XML serialization without a DOCTYPE when no system identifier exists. Exclude explicit methods, extra options, graph composition, HTML and XHTML expansion. Stop after exact bytes, malformed public identifiers, caps, graph and cancellation controls, both replays and repository/WASM gates.
+
+### B46 S13 complete, 2026-12-21
+
+Only Lotus output14 left FXAR0031. Selected 2,101 → 2,102, successes 2,203 → 2,204, initialization failures 952 → 951. Ordinary byte-identical at 2,472. The identifier remains in compiled settings without emitting a DOCTYPE for inferred XML. Explicit XML still requires a system identifier in the selected identifier profile. HTML, graph, malformed identifier, byte limits and cancellation controls passed. Focused 979 and workspace 3,397 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 13/30, zero streak.
+
+[Selected](evidence/b46-s13-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s13-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s13-run-identity-2026-12-21.json).
+
+### B46 S14 declared, 2026-12-21
+
+Microsoft AVTs__77570 refuses the attribute at 186..274. Admit the bounded ASCII LegacyNormal composition of a named child, a descendant with [text()], an adjacent named descendant and a relative named attribute. Require nonempty literal separators on either side of the descendant pair. Reuse shared multi-path lowering, first-node conversion and charged append. Exclude other axes, predicates, operators, qualified names, brace escapes, extra segments and versions. Stop after focus, mixed and missing values, grammar exclusions, limit and cancellation tests, both replays and repository/WASM gates.
+
+### B46 S14 complete, 2026-12-21
+
+Only Microsoft AVTs__77570 left FXAR0031. Selected 2,102 → 2,103, successes 2,204 → 2,205, initialization failures 951 → 950. Ordinary byte-identical at 2,472. Both profiles used the first matching nodes per focus, preserved separators for missing values and charged nine string visits in the mixed test. Focused 980 and workspace 3,398 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 14/30, zero streak.
+
+[Selected](evidence/b46-s14-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s14-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s14-run-identity-2026-12-21.json).
+
+### B46 S15 declared, 2026-12-21
+
+Microsoft Elements__89723 refuses xsl:element at 289..318. Admit {name()} as the sole constructor in a match-only unqualified named element rule with an unqualified literal child and empty unqualified literal grandchild. Require no default namespace on the constructor. Exclude attributes, namespace overrides, wildcard or qualified patterns, named invocation, other dynamic names and broader bodies. Stop after source focus, PI suppression, namespace isolation, negative and control tests, both conserved replays and repository/WASM gates.
+
+### B46 S15 complete, 2026-12-21
+
+Only Microsoft Elements__89723 left FXAR0031. Selected 2,103 → 2,104, successes 2,205 → 2,206, initialization failures 950 → 949. Ordinary byte-identical at 2,472. Both paths preserved the matched name, ignored the stylesheet PI and passed exact, short, cancellation and reuse controls for visits, result nodes and serialized bytes. Selected admission rejects default namespace capture and callable templates. Focused 981 and workspace 3,399 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 15/30, zero streak.
+
+[Selected](evidence/b46-s15-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s15-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s15-run-identity-2026-12-21.json).
+
+Next candidate after S15 is Lotus variable_variable03 at 433..473. Check the local temporary tree and its string read against the existing dispatch-only copy proof in local_variable_with_proof. A new SequenceTreeVariable producer must not implicitly grant CopyableVariable.
+
+### B46 S16 declared, 2026-12-21
+
+Lotus variable_variable03 refuses the local variable at 433..473. Admit one attribute-free unqualified literal containing a direct named child value in a legacy matched element rule, immediately followed by a string read of the same local inside one plain wrapper. Use selected sequence lowering and restrict the existing copy proof to dispatch. Exclude preserved space, other readers, attributes, additional bindings, globals and general constructors. Stop after first/missing child, copy separation, limits, cancellation, both replays and repository/WASM gates.
+
+### B46 S16 complete, 2026-12-21
+
+Only Lotus variable_variable03 left FXAR0031. Selected 2,104 → 2,105, successes 2,206 → 2,207, initialization failures 949 → 948. Ordinary byte-identical at 2,472. Selected body lowering preserves depth and the literal tree grants no dispatch copy proof. Both paths passed first and absent child, nested text, cancellation, exact and short limits. Focused 982 and workspace 3,400 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 16/30, zero streak.
+
+[Selected](evidence/b46-s16-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s16-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s16-run-identity-2026-12-21.json).
+
+### B46 S17 declared, 2026-12-21
+
+Lotus lre15 (617..675) and lre18 (617..688) refuse plain literal elements excluding one or two bound prefixes alongside one static unqualified attribute and qualified literal children. Admit one to four attribute-free qualified children, each empty or containing a single empty literal in its own namespace. Reuse existing URI exclusions and fixup. Exclude instructions, AVTs, unqualified children, additional depth, #default, reserved and unknown prefixes and other editions. Stop after exclusion scope, required bindings, guarded shapes, control tests, both replays and repository/WASM gates.
+
+### B46 S17 complete, 2026-12-21
+
+Only Lotus lre15 and lre18 left FXAR0031. Selected 2,105 → 2,107, successes 2,207 → 2,209, initialization failures 948 → 946. Ordinary byte-identical at 2,472. Both paths restored required bindings at qualified children, kept sibling scope intact and enforced text limits and node cancellation. Focused 983 and workspace 3,401 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 17/30, zero streak.
+
+[Selected](evidence/b46-s17-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s17-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s17-run-identity-2026-12-21.json).
+
+### B46 S18 declared, 2026-12-21
+
+Lotus lre23 refuses the empty qualified literal at 908..980. Admit local #default exclusion when the nonempty default differs from a prefixed literal and its one same-namespace static attribute in LegacyNormal. Exclude other lists, unbound or required defaults, children, other attributes, AVTs and other versions. Stop after scope, alias, required binding and control tests, both replays and repository/WASM gates.
+
+### B46 S18 complete, 2026-12-21
+
+Only Lotus lre23 left FXAR0031. Selected 2,107 → 2,108, successes 2,209 → 2,210, initialization failures 946 → 945. Ordinary byte-identical at 2,472. Both paths excluded the unused default URI and its alias locally, preserved required qualified names and restored sibling bindings. Text limits, cancellation and reuse passed. Focused 984 and workspace 3,402 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 18/30, zero streak.
+
+[Selected](evidence/b46-s18-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s18-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s18-run-identity-2026-12-21.json).
+
+Next candidates after S18 are Microsoft BVTs_bvt065 and BVTs_bvt066, both at 154..191. Check significant leading text with a public-only identifier separately from whitespace preceding a non-XHTML namespaced html element with a system identifier. Preserve the shared inference rules and graph restrictions.
+
+### B46 S19 declared, 2026-12-21
+
+Microsoft BVTs_bvt065 refuses out-default2.xsl at 154..191. Admit standalone legacy 1.0 public-only output without a method when a match-only root template emits one explicit significant xsl:text followed by an attribute-free unqualified html literal. Leave descendants to normal selected checks. Exclude whitespace-only prefixes, escaping controls, inherited preservation, namespace crossover, additional siblings, other identifiers and graph composition. Stop after exact XML, limits, cancellation, negative controls, both replays and repository/WASM gates.
+
+### B46 S19 complete, 2026-12-21
+
+Only Microsoft BVTs_bvt065 left FXAR0031. Selected 2,108 → 2,109, successes 2,210 → 2,211, initialization failures 945 → 944. Ordinary byte-identical at 2,472. Significant text including NBSP kept XML serialization and a public-only identifier emitted no DOCTYPE. Focused 985 and workspace 3,403 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 19/30, zero streak.
+
+[Selected](evidence/b46-s19-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s19-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s19-run-identity-2026-12-21.json).
+
+### B46 S20 declared, 2026-12-21
+
+Microsoft BVTs_bvt066 refuses out-default3.xsl at 154..191. Admit standalone 1.0 system-only inferred output with one preserved XML-whitespace xsl:text then an attribute-free html literal in a nonempty non-XHTML, non-XSLT namespace in a match-only root template. Admit xml:space="preserve" on that instruction only through the same proof. Exclude significant text, HTML and XHTML modes, escaping controls, extra siblings, public IDs, composition and general xml:space expansion. Stop after byte/control and refusal tests, both replays and repository/WASM gates. Count DOCTYPE evidence separately.
+
+### B46 S20 complete, 2026-12-21
+
+Only Microsoft BVTs_bvt066 left FXAR0031. Selected 2,109 → 2,110, successes 2,211 → 2,212, initialization failures 944 → 943. Bounded DOCTYPE comparison passes 4 → 5, included in XML passes and never added twice. Ordinary byte-identical at 2,472. Preserved whitespace and foreign html remained XML with the system DOCTYPE. Focused 986 and workspace 3,404 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 20/30, zero streak.
+
+[Selected](evidence/b46-s20-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s20-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s20-run-identity-2026-12-21.json).
+
+### B46 S21 declared, 2026-12-21
+
+Lotus lre03 refuses the empty literal at 1059..1132. Admit a legacy 1.0 empty unprefixed literal requiring the default namespace, one plain static attribute, and local exclusion of two distinct bound ordinary prefixes followed by #default. Exclude root declarations, other lists, dynamic attributes, qualified attributes, reserved prefixes and descendants. Stop after required binding, excluded alias, sibling, controls and refusal tests, both replays and repository/WASM gates.
+
+### B46 S21 complete, 2026-12-21
+
+Only Lotus lre03 left FXAR0031. Selected 2,110 → 2,111, successes 2,212 → 2,213, initialization failures 943 → 942. Ordinary byte-identical at 2,472. Required default survived while unused aliases were excluded only locally. Focused 987 and workspace 3,405 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 21/30, zero streak.
+
+[Selected](evidence/b46-s21-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s21-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s21-run-identity-2026-12-21.json).
+
+### B46 S22 declared, 2026-12-21
+
+Lotus lre02 (23..307) and lre22 (23..217) refuse stylesheet exclusions involving #default. Admit the two previously checked literal shapes with exclusions at a standalone version 1.0 stylesheet root, one matched NCName rule and one empty literal with one static attribute. Bind exclusions at the root. Exclude dependencies, rebinding on descendants, other top-level declarations, list shapes, versions, instructions and dynamic attributes. Stop after required and unused default controls, graph and malformed scope refusals, both replays and repository/WASM gates.
+
+### B46 S22 complete, 2026-12-21
+
+Only Lotus lre02 and lre22 left FXAR0031. Selected 2,111 → 2,113, successes 2,213 → 2,215, initialization failures 942 → 940. Ordinary byte-identical at 2,472. Root #default used the same two bounded literal checks with explicit standalone qualification. Includes, imports and local rebinding stayed guarded. Focused 988 and workspace 3,406 passed with 105 ignored in the workspace. Repository, WASM, 621 source and both report hashes passed. 22/30, zero streak.
+
+[Selected](evidence/b46-s22-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s22-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s22-run-identity-2026-12-21.json).
+
+Next candidate after S22 is Microsoft Elements_Element_ElementWithEmptyElementTag at 940..962. Check the existing SourceAttribute lowering for a direct @NCName value within a static attribute before an empty literal. Keep late, duplicate and namespace-sensitive attribute construction outside the candidate. No active slice or review trigger.
+
+### B46 C03 declared, 2026-12-21
+
+S23 inspection found that direct SourceAttribute materialization copies the borrowed value without charging retained result text. Reproduce with the existing {@ID} literal AVT. Reuse the shared precharged buffer at this one copy site and keep PI evaluation separate. Verify UTF-8, missing and qualified decoys, refusal allocation, cancellation, reuse, both reports and repository/WASM before resuming at 22/30.
+
+### B46 C03 complete, 2026-12-21
+
+Before repair, a four-byte direct attribute charged zero bytes and a 1 KiB value escaped a one-byte limit. The shared source attribute buffer now charges before copying and leaves PI target charging with its constructor. Direct allocation observations around rejected execution with source and program prebuilt measured 498 peak requested bytes and zero retained at both 1 KiB and 1 MiB. Both full reports byte-identical to S22 at 2,113 selected and 2,472 ordinary. Focused 991 and workspace 3,409 passed with 105 ignored in the workspace. Repository, WASM, 622 source and both report hashes passed. Still 22/30, zero streak.
+
+[Selected](evidence/b46-c03-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-c03-baseline-report-2026-12-21.txt), [Identity](evidence/b46-c03-run-identity-2026-12-21.json).
+
+### B46 S23 declared, 2026-12-21
+
+Microsoft Elements_Element_ElementWithEmptyElementTag refuses the literal at 940..962. Admit one matched NCName template body containing one plain literal with a static unqualified attribute populated by direct @NCName value-of then an empty plain child. Reuse shared SourceAttribute lowering. Exclude preserved space, dynamic names, namespace options, DOE, other selectors, named invocation, late and duplicate attributes. Stop after UTF-8, missing and qualified decoys, ordering, controls, both replays and repository/WASM gates.
+
+### B46 S23 complete, 2026-12-21
+
+Only Microsoft Elements_Element_ElementWithEmptyElementTag left FXAR0031. Selected 2,113 → 2,114, successes 2,215 → 2,216, initialization failures 940 → 939. Ordinary byte-identical at 2,472. Both paths handled missing values, Unicode and qualified decoys. Selected limits, cancellation, reuse and exclusions passed. Focused 992 and workspace 3,410 passed with 105 ignored in the workspace. Repository, WASM, 622 source and both report hashes passed. 23/30, zero streak.
+
+[Selected](evidence/b46-s23-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s23-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s23-run-identity-2026-12-21.json).
+
+### B46 S24 declared, 2026-12-21
+
+Microsoft Attributes_AttrNameBeginsWithXml refuses the literal at 333..338. Admit a sole empty attribute instruction on a plain unqualified literal with a static prefixed QName and explicit nonempty URI under LegacyNormal. Retain existing reserved prefix, URI, and name validation. Exclude default-namespaced parents, aliases through dynamic names, whitespace content, multiple instructions, late attributes and preserved space. Stop after fixup, rejection and control tests, both replays and repository/WASM gates.
+
+### B46 S24 complete, 2026-12-21
+
+Only Microsoft Attributes_AttrNameBeginsWithXml left FXAR0031. Selected 2,114 → 2,115, successes 2,216 → 2,217, initialization failures 939 → 938. Ordinary byte-identical at 2,472. Empty values charged no text bytes. Generated and reused prefixes, reserved name rejection, node and output limits, cancellation and reuse passed. Focused 993 and workspace 3,411 passed with 105 ignored in the workspace. Repository, WASM, 622 source and both report hashes passed. 24/30, zero streak.
+
+[Selected](evidence/b46-s24-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s24-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s24-run-identity-2026-12-21.json).
+
+### B46 S25 declared, 2026-12-21
+
+Microsoft Text__83979 refuses the plain literal at 142..148. Admit a single unqualified static xsl:attribute containing one xsl:text with explicit disable-output-escaping yes or no in a plain match-only root rule. Shared compile_text_value owns option validation and the serializer escapes the attribute as usual. Exclude preserved space, extra children, other text options, dynamic names and namespace construction. Stop after exact escaping, malformed option diagnosis, exclusions, limits, cancellation and reuse, both replays and repository/WASM gates.
+
+### B46 S25 complete, 2026-12-21
+
+Only Microsoft Text__83979 left FXAR0031. Selected 2,115 → 2,116, successes 2,217 → 2,218, initialization failures 938 → 937. Ordinary byte-identical at 2,472. Both valid escaping settings produced escaped XML attribute text, with XTSE0020 and original provenance for malformed input. Limits, cancellation and reuse passed. Focused 994 and workspace 3,412 passed with 105 ignored in the workspace. Repository, WASM, 622 source and both report hashes passed. 25/30, zero streak.
+
+[Selected](evidence/b46-s25-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s25-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s25-run-identity-2026-12-21.json).
+
+Next candidates after S25 are Lotus namespace89 at 447..512 (two exclusions with nested prefixed xsl:element names that still need the bindings) and namespace18 at 378..459 (one local exclusion with a child constructing a namespaced attribute in a different URI). Check separately against the existing shared namespace and constructor rules. No active slice or unresolved review trigger.
+
+### B46 S26 declared, 2026-12-21
+
+Lotus namespace89 refuses the wrapper at 447..512. Admit a sole plain literal under a match-only root rule with two distinct bound ordinary prefixes excluded locally and used once each by nested static name-only xsl:element constructors. Exclude rebinding, namespace overrides, AVTs, extra content, preserved space and other versions. Stop after binding placement, limits, cancellation, refusal controls, both replays and repository/WASM gates.
+
+### B46 S26 complete, 2026-12-21
+
+Only Lotus namespace89 left FXAR0031. Selected 2,116 → 2,117, successes 2,218 → 2,219, initialization failures 937 → 936. Ordinary byte-identical at 2,472. Nested constructors restored the two excluded bindings at point of use in both list orders. Focused 995 and workspace 3,413 passed with 105 ignored in the workspace. Repository, WASM, 622 source and both report hashes passed. 26/30, zero streak.
+
+[Selected](evidence/b46-s26-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s26-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s26-run-identity-2026-12-21.json).
+
+### B46 S27 declared, 2026-12-21
+
+Lotus namespace18 refuses the wrapper at 378..459. Admit a single bound ordinary exclusion on a plain match-only root literal whose plain child contains one unprefixed static text attribute with an explicit different namespace. Reuse existing literal_namespaced checks. No rebinding, alias URI capture, dynamic names, extra instructions, late or duplicate attributes. Stop after required and excluded bindings, controls and negative tests, both replays and repository/WASM gates.
+
+### B46 S27 complete, 2026-12-21
+
+Only Lotus namespace18 left FXAR0031. Selected 2,117 → 2,118, successes 2,219 → 2,220, initialization failures 936 → 935. Ordinary byte-identical at 2,472. Distinct child attribute URI, node and byte limits, cancellation, reuse and negative controls passed. Focused 996 and workspace 3,414 passed with 105 ignored in the workspace. Repository, WASM, 622 source and both report hashes passed. 27/30, zero streak.
+
+[Selected](evidence/b46-s27-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s27-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s27-run-identity-2026-12-21.json).
+
+### B46 S28 declared, 2026-12-21
+
+Lotus lre21 refuses the local xsl:extension-element-prefixes declaration at 891..953. Admit one bound ordinary prefix on the sole empty unqualified literal in a matched NCName template with one static plain attribute. Require legacy normal scope, exclude extension invocation, nested content, root declarations, prefix lists, reserved names, unbound prefixes and AVTs. Stop after alias removal, unrelated binding retention, controls, both replays and repository/WASM gates.
+
+### B46 S28 complete, 2026-12-21
+
+Only Lotus lre21 left FXAR0031. Selected 2,118 → 2,119, successes 2,220 → 2,221, initialization failures 935 → 934. Ordinary byte-identical at 2,472. Local extension declaration excluded aliases, retained unrelated bindings and admitted no execution. Focused 997 and workspace 3,415 passed with 105 ignored in the workspace. Repository, WASM, 622 source and both report hashes passed. 28/30, zero streak.
+
+[Selected](evidence/b46-s28-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s28-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s28-run-identity-2026-12-21.json).
+
+### B46 S29 declared, 2026-12-21
+
+Lotus lre20 refuses extension-element-prefixes on the stylesheet at 23..220. Admit one ordinary bound prefix on a standalone version 1.0 module with exactly one match-only NCName rule and one empty plain literal with one static plain attribute. Reuse the S28 namespace-only proof and shared extension validation. Exclude invocation, rebinding, dependencies, additional declarations, dynamic attributes and other versions. Stop after alias, refusal and graph controls, both replays and repository/WASM gates.
+
+### B46 S29 complete, 2026-12-21
+
+Only Lotus lre20 left FXAR0031. Selected 2,119 → 2,120, successes 2,221 → 2,222, initialization failures 934 → 933. Ordinary byte-identical at 2,472. Shared extension validation, required namespace and graph guards passed. Focused 998 and workspace 3,416 passed with 105 ignored in the workspace. Repository, WASM, 622 source and both report hashes passed. 29/30, zero streak.
+
+[Selected](evidence/b46-s29-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s29-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s29-run-identity-2026-12-21.json).
+
+### B46 S30 declared, 2026-12-21
+
+Microsoft Output__84306 refuses the output declaration at 86..124. Admit exactly empty version on standalone 1.0 HTML output with no other settings and one root rule copying a single /NCName path. Keep shared empty-version handling and both validation passes. Exclude whitespace-only versions, other methods, graph composition, extra declarations, other constructors, general XPath and version changes. Stop after normalized settings, byte/control and graph tests, both replays and repository/WASM gates.
+
+### B46 S30 complete, 2026-12-21
+
+Only Microsoft Output__84306 left FXAR0031. Selected 2,120 → 2,121, successes 2,222 → 2,223, initialization failures 933 → 932. Ordinary byte-identical at 2,472. Empty version normalized to absent on standalone HTML named-root copy. Literal and graph refusals remained intact. The initial Clippy length failure was resolved in the existing output-option helper. Focused 999 and workspace 3,417 passed with 105 ignored in the workspace. Repository, WASM, 622 source and both report hashes passed. 30/30, zero streak.
+
+[Selected](evidence/b46-s30-selected-report-2026-12-21.txt), [Ordinary](evidence/b46-s30-baseline-report-2026-12-21.txt), [Identity](evidence/b46-s30-run-identity-2026-12-21.json).
+
+## Live B47 register, 2026-12-21
+
+Active at 0/30 with zero consecutive unproductive slices. The [B46 review](evidence/b46-completion-review-2026-12-21.md) recorded Continue under standing maintainer authorization. Opening [selected 2,121](evidence/b46-s30-selected-report-2026-12-21.txt) and [ordinary 2,472](evidence/b46-s30-baseline-report-2026-12-21.txt) exact matches out of 3,173 from the [closing identity](evidence/b46-s30-run-identity-2026-12-21.json). Review at 30/30 or the first earlier trigger.
+
+Prioritize Lotus output_output102 (24..194) over Microsoft Output__84617 (82..112). The former can exercise existing namespace exclusion and CDATA target resolution in a single declaration. The latter involves declaration composition and standalone recovery. Verify CDATA bytes, required prefix retention and graph guards before credit. No active slice or unresolved blocker.
